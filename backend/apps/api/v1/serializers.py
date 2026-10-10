@@ -39,6 +39,7 @@ from apps.intelligence.models import (
 )
 from apps.leads.models import ImportJob, ScoringProfile
 from apps.leads.scoring_models import DEFAULT_WEIGHTS, ScoreComponent, merge_weights
+from apps.messaging.models import MailboxConnection
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
 from apps.organizations.roles import Role, capabilities_for
 
@@ -653,6 +654,127 @@ class ProspectResearchSerializer(serializers.ModelSerializer):
 
     def get_source_signal_count(self, obj: ProspectResearch) -> int:
         return obj.source_signals.count()
+
+
+class MailboxSerializer(serializers.ModelSerializer):
+    """A connected mailbox (PRD section 39).
+
+    ``secret`` is write-only in the strongest sense available: it is accepted
+    on write, never returned, and never round-tripped through an edit form.
+    There is no "show password", because the only reason to read a credential
+    back out of the database is to put it somewhere less safe.
+
+    What *is* returned is everything needed to judge the mailbox without it:
+    whether a credential is stored, whether it has been verified, what it may
+    send today, and what its domain publishes.
+    """
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    secret = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    has_secret = serializers.BooleanField(read_only=True)
+    domain = serializers.CharField(read_only=True)
+    allowance_today = serializers.SerializerMethodField()
+    is_warming_up = serializers.BooleanField(read_only=True)
+    can_send_now = serializers.SerializerMethodField()
+    bounce_rate = serializers.FloatField(read_only=True)
+    complaint_rate = serializers.FloatField(read_only=True)
+    reputation_warning = serializers.CharField(read_only=True)
+    domain_ready = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = MailboxConnection
+        fields = [
+            "id",
+            "provider",
+            "email_address",
+            "display_name",
+            "reply_to",
+            "status",
+            "last_error",
+            "verified_at",
+            "host",
+            "port",
+            "use_tls",
+            "username",
+            "secret",
+            "has_secret",
+            "domain",
+            "daily_limit",
+            "hourly_limit",
+            "warmup_started_on",
+            "allowance_today",
+            "is_warming_up",
+            "send_window_start",
+            "send_window_end",
+            "send_days",
+            "timezone_name",
+            "can_send_now",
+            "sent_total",
+            "bounced_total",
+            "complained_total",
+            "bounce_rate",
+            "complaint_rate",
+            "reputation_warning",
+            "last_sent_at",
+            "domain_report",
+            "domain_checked_at",
+            "domain_ready",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "status",
+            "last_error",
+            "verified_at",
+            "has_secret",
+            "domain",
+            "allowance_today",
+            "is_warming_up",
+            "can_send_now",
+            "sent_total",
+            "bounced_total",
+            "complained_total",
+            "bounce_rate",
+            "complaint_rate",
+            "reputation_warning",
+            "last_sent_at",
+            "domain_report",
+            "domain_checked_at",
+            "domain_ready",
+            "created_at",
+        ]
+
+    def get_allowance_today(self, obj: MailboxConnection) -> int:
+        return obj.allowance_for()
+
+    def get_can_send_now(self, obj: MailboxConnection) -> bool:
+        return obj.within_sending_window()
+
+    def create(self, validated_data: dict) -> MailboxConnection:
+        secret = validated_data.pop("secret", "")
+        mailbox = MailboxConnection(**validated_data)
+        mailbox.set_secret(secret)
+        mailbox.save()
+        return mailbox
+
+    def update(self, instance: MailboxConnection, validated_data: dict) -> MailboxConnection:
+        secret = validated_data.pop("secret", None)
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        if secret:
+            # Only when a new one is supplied. An empty field in an edit form
+            # means "leave it alone", never "clear the credential".
+            instance.set_secret(secret)
+            # A new credential has not been proved to work, so the mailbox
+            # stops being connected until it is verified again. Leaving the
+            # old status would let a customer paste a typo over a working key
+            # and be told everything is fine until the next campaign.
+            from apps.messaging.models import MailboxStatus
+
+            instance.status = MailboxStatus.PENDING
+            instance.verified_at = None
+        instance.save()
+        return instance
 
 
 class SuppressionEntrySerializer(serializers.ModelSerializer):

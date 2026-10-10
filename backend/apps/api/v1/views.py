@@ -6,7 +6,7 @@ from typing import Any
 
 from django.db import transaction
 from django.db.models import Q
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -53,6 +53,9 @@ from apps.leads import services as lead_services
 from apps.leads import tasks as tasks_leads
 from apps.leads.models import ImportJob, ScoringProfile
 from apps.leads.scoring_models import default_weights
+from apps.messaging import dns_checks
+from apps.messaging import services as messaging_services
+from apps.messaging.models import MailboxConnection
 from apps.organizations import onboarding as onboarding_state
 from apps.organizations import services
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
@@ -379,6 +382,89 @@ class OnboardingView(APIView):
         """
         organization = onboarding_state.mark_complete(request.organization)
         return Response(onboarding_state.onboarding_state(organization).as_dict())
+
+
+class MailboxViewSet(TenantScopedViewSet):
+    """Connected mailboxes (PRD section 39).
+
+    The credential is write-only in both directions: it is accepted on create
+    and update, and never appears in a response. There is no "show password"
+    and no round-trip edit form, because the only reason to read one back out
+    of the database is to put it somewhere less safe.
+
+    Creating a mailbox does not connect it. ``verify`` does, by opening a real
+    connection and authenticating -- a mailbox marked connected because a form
+    validated is a mailbox that fails at launch.
+    """
+
+    queryset = MailboxConnection.objects.all()
+    serializer_class = s.MailboxSerializer
+    required_capability = Capability.CAMPAIGN_VIEW
+    write_capability = Capability.INTEGRATION_MANAGE
+    search_fields = ["email_address", "display_name"]
+
+    def perform_create(self, serializer: Any) -> None:
+        mailbox = serializer.save(organization=self.request.organization)
+        messaging_services.apply_provider_defaults(mailbox)
+        mailbox.save()
+
+        record_audit(
+            organization=self.request.organization,
+            action=AuditAction.INTEGRATION_CREATED,
+            actor=self.request.user,
+            target=mailbox,
+            metadata={"provider": mailbox.provider, "address": mailbox.email_address},
+            request=self.request,
+        )
+
+    @extend_schema(request=None, responses={200: s.MailboxSerializer})
+    @action(detail=True, methods=["post"], url_path="verify")
+    def verify(self, request: Request, **kwargs: Any) -> Response:
+        """Open a real connection and authenticate.
+
+        Runs inline rather than queued: it takes a second or two and the
+        person who just pasted a credential is waiting to find out whether
+        they got it right.
+        """
+        mailbox = messaging_services.verify_mailbox(mailbox=self.get_object())
+        return Response(s.MailboxSerializer(mailbox).data)
+
+    @extend_schema(request=None, responses={200: s.MailboxSerializer})
+    @action(detail=True, methods=["post"], url_path="check-domain")
+    def check_domain(self, request: Request, **kwargs: Any) -> Response:
+        """Re-read the domain's SPF, DKIM and DMARC records."""
+        mailbox = messaging_services.refresh_domain_report(mailbox=self.get_object())
+        return Response(s.MailboxSerializer(mailbox).data)
+
+
+class DomainCheckView(APIView):
+    """Check any domain's email authentication (PRD section 39).
+
+    Separate from the mailbox so it can be used before one exists -- somebody
+    deciding whether to connect a domain should be able to see what it
+    publishes first. It reads public DNS and nothing else, so it needs no
+    mailbox and holds no credential.
+    """
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.CAMPAIGN_VIEW
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("domain", str, required=True),
+            OpenApiParameter("provider", str, required=False),
+        ],
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request: Request) -> Response:
+        domain = (request.query_params.get("domain") or "").strip()
+        if not domain:
+            raise ValidationError({"domain": ["Give a domain to check."]})
+
+        report = dns_checks.check_domain(
+            domain, provider=(request.query_params.get("provider") or "").strip().lower()
+        )
+        return Response(report.as_dict())
 
 
 class UnsubscribeView(APIView):

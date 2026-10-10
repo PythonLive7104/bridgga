@@ -27,8 +27,10 @@ buildable steps of section 25 together. **Phase 2 is complete.**
 Phase 3 has begun with the compliance core (sections 62-63): suppression by
 hash so erasure and opt-out can both be honoured, a send guard that fails
 closed, never-expiring one-click unsubscribe links, consent records and the
-regional policy table. No campaigns yet -- that is next, and it is built on
-top of this rather than beside it.
+regional policy table; and mailbox connections (section 39) with encrypted
+credentials, warmup ramps, sending windows and an SPF/DKIM/DMARC checker that
+says what to publish rather than that something is wrong. The send path has
+one door and the compliance guard is behind it. No campaigns yet.
 
 ---
 

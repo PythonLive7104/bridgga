@@ -35,6 +35,7 @@ router.register("signals", views.SignalViewSet, basename="leadsignal")
 router.register("saved-searches", views.SavedSearchViewSet, basename="savedsearch")
 router.register("compliance/suppressions", views.SuppressionViewSet, basename="suppressionentry")
 router.register("compliance/policies", views.RegionalPolicyViewSet, basename="regionalpolicy")
+router.register("messaging/mailboxes", views.MailboxViewSet, basename="mailboxconnection")
 
 urlpatterns = [
     path("me", views.MeView.as_view(), name="me"),
@@ -81,6 +82,9 @@ urlpatterns = [
     # Reached from an email client by somebody who is not signed in. The
     # signed token is the whole of the authorisation (PRD section 63).
     path("unsubscribe/<str:token>", views.UnsubscribeView.as_view(), name="unsubscribe"),
+    # Reads public DNS only, so it needs no mailbox and holds no
+    # credential (PRD section 39).
+    path("messaging/domain-check", views.DomainCheckView.as_view(), name="domain-check"),
     path("onboarding", views.OnboardingView.as_view(), name="onboarding"),
     path("billing/subscription", views.SubscriptionView.as_view(), name="subscription"),
     path("billing/balance", views.CreditBalanceView.as_view(), name="credit-balance"),

@@ -52,3 +52,14 @@ openpyxl>=3.1
 anthropic>=0.69
 openai>=3.26
 pydantic>=2.12
+
+# Email infrastructure (Phase 3, PRD section 39). dnspython reads the SPF,
+# DKIM and DMARC records a domain publishes, which is how the product tells a
+# customer why their mail is going to spam before they send any.
+dnspython>=2.8
+
+# Credential encryption. Mailbox passwords and OAuth refresh tokens are the
+# most sensitive rows in the database: one of them is a customer's entire
+# mailbox. cryptography is already present transitively; it is declared here
+# because apps.common.encryption depends on it directly.
+cryptography>=46.0

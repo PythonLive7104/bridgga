@@ -67,6 +67,15 @@ def env_list(key: str, default: str = "") -> list[str]:
 # --------------------------------------------------------------------------- #
 
 SECRET_KEY = env("DJANGO_SECRET_KEY", "insecure-dev-key-override-in-every-real-env")
+
+# Keys for encrypting stored credentials -- mailbox passwords and OAuth
+# refresh tokens (PRD section 39). Comma-separated, newest first: the first
+# encrypts, the rest only decrypt, which is what makes a rotation a deploy
+# rather than a migration. Unset, apps.common.encryption derives one from
+# SECRET_KEY and says so loudly; production refuses to start without it.
+CREDENTIALS_ENCRYPTION_KEYS = [
+    key.strip() for key in env("CREDENTIALS_ENCRYPTION_KEYS", "").split(",") if key.strip()
+]
 DEBUG = False
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
@@ -122,6 +131,7 @@ LOCAL_APPS = [
     "apps.contacts",
     "apps.leads",
     "apps.compliance",
+    "apps.messaging",
     "apps.ai",
     "apps.audit",
     "apps.billing",
