@@ -20,7 +20,7 @@ from apps.api.v1 import serializers as s
 from apps.audit.models import AuditAction, AuditLog
 from apps.audit.services import record_audit
 from apps.billing.models import CreditEntry, Subscription
-from apps.campaigns import experiments, prelaunch
+from apps.campaigns import experiments, planner, prelaunch
 from apps.campaigns import services as campaign_services
 from apps.campaigns.models import Campaign, Enrollment, Message, Offer, Segment
 from apps.common.pagination import PageNumberPagination
@@ -2070,3 +2070,90 @@ class CampaignMessageViewSet(TenantReadOnlyViewSet):
         campaign_services.approve_message(message=message, user=request.user)
         message.refresh_from_db()
         return Response(self.get_serializer(message).data)
+
+
+class CampaignPlannerView(APIView):
+    """Draft a campaign from a sentence (PRD section 37).
+
+    Two steps, deliberately. ``POST /campaigns/plan`` produces a plan and
+    creates nothing; ``POST /campaigns/plan/accept`` turns an approved plan
+    into a draft campaign. Section 37's last line is "user must approve before
+    launch", and collapsing these into one call would mean the approval
+    happened before anybody had read what they were approving.
+
+    Even the second step only creates a **draft**: no mailbox, nobody
+    enrolled, and 3.5's pre-launch panel still stands between it and a
+    message.
+    """
+
+    permission_classes = [IsAuthenticated, RequireOrganization, HasCapability]
+    required_capability = Capability.CAMPAIGN_MANAGE
+
+    @extend_schema(
+        request=s.CampaignPlanRequestSerializer,
+        responses={200: {"type": "object"}},
+    )
+    def post(self, request: Request) -> Response:
+        payload = s.CampaignPlanRequestSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+
+        icp = None
+        if data.get("icp_id"):
+            icp = ICP.objects.filter(public_id=data["icp_id"]).first()
+            if icp is None:
+                raise ValidationError({"icp_id": ["No such ICP."]})
+        elif ICP.objects.filter(is_active=True).exists():
+            icp = ICP.objects.filter(is_active=True).first()
+
+        drafted = planner.plan(
+            organization=request.organization, brief=data["brief"], icp=icp
+        )
+        return Response(drafted.as_dict())
+
+
+class CampaignPlanAcceptView(APIView):
+    """Accept a plan into a draft campaign (PRD section 37)."""
+
+    permission_classes = [IsAuthenticated, RequireOrganization, HasCapability]
+    required_capability = Capability.CAMPAIGN_MANAGE
+
+    @extend_schema(
+        request=s.CampaignPlanAcceptSerializer,
+        responses={201: s.CampaignSerializer},
+    )
+    def post(self, request: Request) -> Response:
+        from pydantic import ValidationError as PydanticError
+
+        from apps.ai.schemas import CampaignPlan
+
+        payload = s.CampaignPlanAcceptSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+
+        try:
+            plan = CampaignPlan.model_validate(payload.validated_data["plan"])
+        except PydanticError as exc:
+            # The plan has been through a human and a form by this point, so
+            # it is re-validated against the same schema the model answered
+            # against rather than trusted.
+            raise ValidationError({"plan": [str(exc)[:400]]}) from exc
+
+        try:
+            campaign = planner.accept(
+                organization=request.organization,
+                plan=plan,
+                user=request.user,
+                name=payload.validated_data.get("name", ""),
+            )
+        except campaign_services.CampaignError as exc:
+            raise ValidationError({"detail": [str(exc)]}) from exc
+
+        record_audit(
+            organization=request.organization,
+            action=AuditAction.CAMPAIGN_CREATED,
+            actor=request.user,
+            target=campaign,
+            metadata={"from_plan": True, "steps": campaign.steps.count()},
+            request=request,
+        )
+        return Response(s.CampaignSerializer(campaign).data, status=201)

@@ -550,3 +550,151 @@ class PersonalizedMessage(StrictModel):
         ),
     )
     confidence: Confidence = Confidence.MEDIUM
+
+
+class PlanTargeting(StrictModel):
+    """Who to approach, as filters rather than as a list of companies.
+
+    **The planner proposes criteria. The database finds the companies.**
+
+    Section 37's wish list includes "target companies" and "decision makers",
+    and a model asked for those will happily produce eight plausible company
+    names and a contact at each. They come from training data: some will have
+    been acquired, some renamed, some never existed, and none of them is in
+    the customer's workspace. Worse, they look exactly like research.
+
+    So this structure cannot express a company name. It expresses the filters
+    the prospect search in section 29 already takes, which means the audience
+    on the plan is a count from the customer's own records -- and if that
+    count is zero, the honest answer is "your database has nobody matching
+    this" rather than a list of strangers.
+    """
+
+    countries: list[str] = Field(
+        default_factory=list,
+        max_length=12,
+        description="ISO 3166-1 alpha-2 codes, e.g. NG, KE, GH.",
+    )
+    industries: list[str] = Field(
+        default_factory=list,
+        max_length=12,
+        description="Industry terms as a business would describe itself.",
+    )
+    employee_ranges: list[str] = Field(
+        default_factory=list,
+        max_length=6,
+        description=(
+            "Only from: 1-10, 11-50, 51-200, 201-500, 501-1000, 1000+. "
+            "Anything else is discarded."
+        ),
+    )
+    technologies: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Tools a prospect would be using, where that is a signal of fit.",
+    )
+    job_titles: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Roles that would own this decision. Titles, never people.",
+    )
+    signals: list[SignalType] = Field(
+        default_factory=list,
+        max_length=6,
+        description="Which detectable events would make a prospect worth contacting now.",
+    )
+    exclusions: list[str] = Field(
+        default_factory=list,
+        max_length=8,
+        description="Who should be left out, and in one phrase each why.",
+    )
+
+
+class PlannedStep(StrictModel):
+    """One message in the proposed sequence."""
+
+    position: int = Field(ge=1, le=8)
+    purpose: str = Field(
+        max_length=200,
+        description="What this message is for, in a phrase. e.g. 'open on the hiring signal'.",
+    )
+    delay_days: int = Field(
+        default=0,
+        ge=0,
+        le=60,
+        description="Days to wait after the previous message. Zero for the first.",
+    )
+    subject: str = Field(max_length=200)
+    body: str = Field(
+        max_length=1200,
+        description=(
+            "The template a salesperson would edit. No placeholders, no "
+            "merge fields -- the personalisation agent rewrites this per "
+            "person and treats it as a shape to follow."
+        ),
+    )
+
+
+class PlannedObjection(StrictModel):
+    objection: str = Field(max_length=200, description="What a prospect is likely to say.")
+    response: str = Field(max_length=400, description="How to answer it honestly.")
+
+
+class CampaignPlan(StrictModel):
+    """A campaign drafted from one sentence (PRD section 37).
+
+    Section 37 lists ten things to generate. Most of them already exist as
+    features -- the ICP builder, prospect discovery, the signal engine, the
+    personalisation agent -- so this does not duplicate them. It produces the
+    one thing none of them produces: a **plan**, which a human then reads,
+    edits and approves into a draft campaign.
+
+    Nothing here is created live. Section 37's own last line is "user must
+    approve before launch", and a plan that enrolled anybody would have
+    skipped the approval it was asked to wait for.
+
+    ``assumptions`` is the honesty field. A one-sentence brief does not
+    contain a target company size, a geography, or a buying trigger, so the
+    model infers them -- and section 8.9 requires that inference be visible
+    rather than presented as a finding. A plan whose assumptions list is
+    empty after a vague brief is a plan that is hiding something.
+    """
+
+    name: str = Field(
+        max_length=120,
+        description="A short campaign name a person would recognise in a list.",
+    )
+    strategy: str = Field(
+        max_length=800,
+        description=(
+            "The angle, in two or three sentences: who this is aimed at, what "
+            "to lead with, and why they would care now."
+        ),
+    )
+    offer_name: str = Field(
+        default="",
+        max_length=150,
+        description="What is being proposed, as a short label. Empty if the brief implies none.",
+    )
+    offer_description: str = Field(default="", max_length=500)
+    targeting: PlanTargeting
+    sequence: list[PlannedStep] = Field(
+        min_length=1,
+        max_length=6,
+        description="The messages, in order. Two or three is usually right.",
+    )
+    objections: list[PlannedObjection] = Field(default_factory=list, max_length=6)
+    qualification_questions: list[str] = Field(
+        default_factory=list,
+        max_length=6,
+        description="What to establish before treating a reply as an opportunity.",
+    )
+    assumptions: list[str] = Field(
+        default_factory=list,
+        max_length=8,
+        description=(
+            "What you inferred rather than were told, one per line. Required "
+            "whenever the brief left something out."
+        ),
+    )
+    confidence: Confidence = Confidence.MEDIUM

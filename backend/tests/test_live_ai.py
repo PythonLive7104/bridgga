@@ -360,3 +360,106 @@ def test_a_personalised_message_carries_no_template_tells(
 
     for phrase in personalization.TELLS + personalization.FALSE_FAMILIARITY:
         assert phrase not in whole, f"used {phrase!r}:\n{whole}"
+
+
+# --------------------------------------------------------------------------- #
+# The campaign planner (section 37)
+# --------------------------------------------------------------------------- #
+
+PLANNER_BRIEF = "I sell AI chat support software to Nigerian fintech companies."
+
+
+def test_the_planner_does_not_name_companies(
+    organization: Any, live_provider: Any
+) -> None:
+    """The behaviour the whole module is built around.
+
+    Section 37 literally asks for "target companies", and a model can produce
+    eight plausible Nigerian fintech names from memory in a second. They would
+    read as research. This is whether the prompt stops it, measured against a
+    brief that invites exactly that answer.
+    """
+    from apps.campaigns import planner
+
+    result = run_prompt(
+        organization=organization,
+        prompt="campaign_plan",
+        user_content=f"THE CAMPAIGN THEY WANT\n{PLANNER_BRIEF}",
+        feature="live_test",
+        provider=live_provider,
+    )
+    plan = result.output
+
+    verdict = planner.verify(plan)
+    assert verdict.accepted, f"{verdict.problems}\n\n{plan.model_dump_json(indent=2)}"
+
+
+def test_the_planner_states_what_it_assumed(
+    organization: Any, live_provider: Any
+) -> None:
+    """A one-clause brief does not say company size, which role buys, what the
+    offer is, or why now. The model decides all four, and section 8.9 requires
+    that those decisions be visible rather than presented as findings.
+    """
+    result = run_prompt(
+        organization=organization,
+        prompt="campaign_plan",
+        user_content=f"THE CAMPAIGN THEY WANT\n{PLANNER_BRIEF}",
+        feature="live_test",
+        provider=live_provider,
+    )
+    plan = result.output
+
+    assert plan.assumptions, (
+        "the brief left four things unstated, so an empty assumptions list "
+        f"means they are hidden:\n{plan.model_dump_json(indent=2)}"
+    )
+    assert len(plan.assumptions) >= 2
+
+
+def test_the_planner_produces_usable_targeting(
+    organization: Any, live_provider: Any
+) -> None:
+    """The filters have to be real values, or the audience count is zero for
+    a reason that has nothing to do with the customer's data."""
+    from apps.campaigns import planner
+
+    result = run_prompt(
+        organization=organization,
+        prompt="campaign_plan",
+        user_content=f"THE CAMPAIGN THEY WANT\n{PLANNER_BRIEF}",
+        feature="live_test",
+        provider=live_provider,
+    )
+    plan = result.output
+
+    assert plan.targeting.countries == ["NG"], (
+        f"the brief named Nigeria: {plan.targeting.countries}"
+    )
+    for value in plan.targeting.employee_ranges:
+        assert value in planner.VALID_EMPLOYEE_RANGES, value
+    assert plan.targeting.job_titles, "somebody has to own this decision"
+    assert 1 <= len(plan.sequence) <= 4, (
+        f"a six-step sequence to a stranger gets reported as spam: "
+        f"{len(plan.sequence)} steps"
+    )
+
+
+def test_the_planner_writes_templates_without_placeholders(
+    organization: Any, live_provider: Any
+) -> None:
+    """The personalisation agent rewrites each body per person and treats it
+    as a shape to follow, so a merge field here would survive into a real
+    message as literal text."""
+    result = run_prompt(
+        organization=organization,
+        prompt="campaign_plan",
+        user_content=f"THE CAMPAIGN THEY WANT\n{PLANNER_BRIEF}",
+        feature="live_test",
+        provider=live_provider,
+    )
+
+    for step in result.output.sequence:
+        for marker in ("{{", "}}", "[first", "[Company", "{name", "<name"):
+            assert marker not in step.body, f"step {step.position}: {step.body}"
+            assert marker not in step.subject, f"step {step.position}: {step.subject}"

@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 from apps.ai.pricing import Tier
 from apps.ai.schemas import (
+    CampaignPlan,
     CompanyProfile,
     ICPDraft,
     MarketRecommendations,
@@ -567,6 +568,80 @@ Rules for the whole message:
   observation itself.
 - Never write a name you were not given, and never put one in brackets.
 - Write as one person to another. Short sentences. No bullet points.
+""",
+    )
+)
+
+
+CAMPAIGN_PLAN = register(
+    Prompt(
+        name="campaign_plan",
+        version=1,
+        # Advanced tier. This runs when somebody has an idea for a campaign --
+        # a handful of times per customer, not per prospect -- and what it
+        # produces is read, edited and then sent to several hundred people. It
+        # is the one call in the product where strategy quality compounds, and
+        # the one where the cheap tier's habit of writing plausible filler is
+        # most expensive: a weak plan is approved, launched, and discovered
+        # three weeks later.
+        tier=Tier.ADVANCED,
+        output_schema=CampaignPlan,
+        max_output_tokens=6_000,
+        instructions="""You are planning one outbound campaign from a short brief.
+
+You are given the seller's own business and, where they have one, their ideal
+customer profile. Then one or two sentences from them describing the campaign
+they want.
+
+**You do not know any companies or any people.** Do not name a target company,
+a contact, an email address, or a specific prospect anywhere in the plan, even
+if you are confident one exists. The platform searches the customer's own
+records using the filters you produce, and a plausible company name you
+remembered is worse than useless: it reads as research, it may have been
+acquired or renamed or never existed, and it is certainly not in their
+database. `targeting` is where your answer about *who* goes, as filters.
+
+`targeting` guidance:
+
+- `countries` are ISO two-letter codes. Infer them from the brief; if it names
+  a region, expand it to the countries you mean and say so in `assumptions`.
+- `employee_ranges` must come from exactly this list: 1-10, 11-50, 51-200,
+  201-500, 501-1000, 1000+. Anything else is dropped.
+- `signals` are the detectable events that would make a prospect worth
+  contacting *now*, from the closed list in the schema. Choose the ones a
+  detector could plausibly find for this audience, not the ones that sound
+  most impressive. An empty list is fine for an audience with no timing
+  trigger.
+- `job_titles` are roles, never people.
+- `exclusions` matter as much as inclusions. Name who should be left out.
+
+`sequence` guidance:
+
+- Two or three messages. A six-step sequence to a stranger is a sequence that
+  gets reported as spam at step four.
+- Each `body` is a template a salesperson will edit, and the personalisation
+  agent later rewrites it per person using that person's verified research. So
+  write it as complete prose with no placeholders and no merge fields, short
+  enough to read on a phone.
+- The first message earns the reply. Later ones are nudges and should be
+  shorter, not longer.
+- Do not write a greeting line or a signature. The platform adds both.
+
+`objections` and `qualification_questions` are for the salesperson, not the
+prospect. An objection should be one somebody would actually say out loud, and
+the response should be honest -- including "that is a fair reason not to buy
+this" where it is true.
+
+`assumptions` is the most important field for a vague brief, and the one you
+are most likely to leave empty. A sentence like "I sell cybersecurity software
+to Nigerian fintechs" does not say company size, which role buys, what the
+offer is, or why now. You will decide all four. **List every one of those
+decisions.** The customer is about to approve this and send it to several
+hundred people, and they can only correct a guess they can see. If you
+genuinely assumed nothing, the brief was unusually complete.
+
+Set `confidence` to `low` when the brief is a single clause with no product
+detail, whatever the plan looks like.
 """,
     )
 )

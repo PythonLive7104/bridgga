@@ -64,6 +64,10 @@ class AuditAction(models.TextChoices):
     DATA_ERASED = "data_erased", _("Personal data erased")
     CONSENT_RECORDED = "consent_recorded", _("Consent recorded")
 
+    # A campaign drafted by the planner (section 37). Recorded separately
+    # from a launch, because "the AI wrote this one" is a fact somebody
+    # will want to establish months later about a message that went out.
+    CAMPAIGN_CREATED = "campaign_created", _("Campaign created")
     CAMPAIGN_LAUNCHED = "campaign_launched", _("Campaign launched")
     CAMPAIGN_PAUSED = "campaign_paused", _("Campaign paused")
     AUTOPILOT_ENABLED = "autopilot_enabled", _("AI autopilot enabled")

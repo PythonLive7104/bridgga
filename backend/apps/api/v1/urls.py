@@ -41,8 +41,22 @@ router.register("campaign-messages", views.CampaignMessageViewSet, basename="cam
 router.register("campaigns-segments", views.SegmentViewSet, basename="segment")
 router.register("campaigns-offers", views.OfferViewSet, basename="offer")
 
+CAMPAIGN_PLANNER_PATHS = [
+    # Two steps on purpose (PRD section 37): the first drafts and creates
+    # nothing, the second accepts an edited plan into a draft campaign.
+    path("campaigns/plan", views.CampaignPlannerView.as_view(), name="campaign-plan"),
+    path(
+        "campaigns/plan/accept",
+        views.CampaignPlanAcceptView.as_view(),
+        name="campaign-plan-accept",
+    ),
+]
+
 urlpatterns = [
     path("me", views.MeView.as_view(), name="me"),
+    # Before the router for the same reason as the invitation route below:
+    # otherwise "plan" is matched as a campaign's public_id.
+    *CAMPAIGN_PLANNER_PATHS,
     # Declared before the router so "accept" is not matched as a public_id.
     path(
         "invitations/accept",

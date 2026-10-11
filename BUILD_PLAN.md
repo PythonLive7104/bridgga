@@ -13,7 +13,7 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1 and 2 are complete. Phase 3: 3.1, 3.2, 3.3, 3.3h, 3.4 and 3.5 are done. **3.6 is the current work.** 1005 tests on SQLite — no step should lower that.
+Phases 0, 1 and 2 are complete. Phase 3: 3.1, 3.2, 3.3, 3.3h, 3.4, 3.5 and 3.6 are done. **3.7 is the current work.** 1035 tests on SQLite — no step should lower that.
 
 See **Gate U** below for when outside users can test this. The answer is not a phase: it is a deploy and a spend cap.
 
@@ -203,7 +203,15 @@ This is the product's actual differentiator (§101). Build it carefully.
    | A French prospect blocked a launch with "no policy is configured for FR" while an EU row sat right there | `EU_MEMBER_STATES` maps a member state onto the EU policy. Membership is a fact; writing a national policy from memory would not be |
 
    **Known gap, and deliberately not filled by guesswork:** 5 of the 13 launch markets with a `CountryProfile` have no `RegionalPolicy` — **UG, TZ, RW, SN, CI**. Campaigns to them are blocked with "no sending policy is configured for that market", which is the correct fail-closed behaviour and an honest message. Filling them is legal research, not code, and inventing the law would be worse than the gap. It belongs with the §62 legal review in the long-lead list.
-6. AI Campaign Planner — natural language in, draft campaign out, approval required (§37).
+6. AI Campaign Planner — natural language in, draft campaign out, approval required (§37). **Done.** 30 tests plus 4 live-model tests, [ADR 0015](docs/adr/0015-the-planner-proposes-filters-not-companies.md).
+
+   **The planner proposes filters; the database finds the companies.** §37 literally asks it to generate "target companies" and "decision makers", and that is the one thing it must not do. A model produces eight plausible Nigerian fintech names in a second — some acquired, some renamed, some never real, none in the customer's workspace — and the output is indistinguishable from research, which is why somebody would email them. `PlanTargeting` has no field a company name could go in, and `verify()` rejects any plan whose prose contains an address or a domain, because the prompt forbidding it is only a request.
+
+   The audience is a `COUNT` against the customer's own records — the one number on the plan that is a fact. It runs twice, with and without the timing signals, so "nothing matches this" and "things match but none has the trigger" can be told apart: the first needs discovery or an import, the second needs patience or a wider filter.
+
+   Two steps on purpose: `POST /campaigns/plan` creates nothing, `POST /campaigns/plan/accept` turns an **edited** plan into a draft with no mailbox and nobody enrolled. §37's last line is "user must approve before launch", and 3.5's panel still stands between that draft and a message. Advanced tier at **$0.033 per plan**, which is justified by running a handful of times per customer rather than per prospect.
+
+   Against the live model it named no companies, and its `assumptions` caught a contradiction planted in the brief: told "AI chat agent" while TryNoBot's stored profile says bot and fraud detection, it planned the real product and said why. Two findings in the test infrastructure as well — the stub's placeholder builder ignored `min_length` and `ge`, so any schema with a required list or a bounded int produced a pydantic error naming the schema rather than the cause.
 7. Delivery plus provider webhook ingestion: bounces, complaints, opens; sender-reputation monitoring.
 8. Reply sync (Gmail / Graph / IMAP / inbound webhooks), thread matching, `Conversation` model.
 9. **Unified Inbox** (§43) with AI summary, recommended response, CRM stage, next action.

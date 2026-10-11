@@ -1557,3 +1557,24 @@ class OfferSerializer(serializers.ModelSerializer):
         model = Offer
         fields = ["id", "name", "description", "is_active", "created_at"]
         read_only_fields = ["id", "created_at"]
+
+
+class CampaignPlanRequestSerializer(serializers.Serializer):
+    """One or two sentences describing the campaign (PRD section 37)."""
+
+    brief = serializers.CharField(max_length=2000)
+    icp_id = serializers.UUIDField(required=False, allow_null=True)
+
+
+class CampaignPlanAcceptSerializer(serializers.Serializer):
+    """An approved plan, as edited by a person.
+
+    The plan comes back from the client rather than being read from the job
+    that produced it, so the strategy and the copy can be corrected first.
+    That is the point: what ends up on the campaign should be text a human
+    approved, and an uneditable plan would make the model the author of what
+    gets sent.
+    """
+
+    plan = serializers.JSONField()
+    name = serializers.CharField(required=False, allow_blank=True, max_length=200)

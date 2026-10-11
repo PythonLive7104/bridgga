@@ -81,12 +81,34 @@ def build_placeholder(schema: type[BaseModel]) -> BaseModel:
             continue
         if field.default_factory is not None:
             continue
-        values[name] = _placeholder_for(field.annotation, name)
+        values[name] = _placeholder_for(
+            field.annotation,
+            name,
+            min_items=_constraint(field, "min_length"),
+            minimum=_constraint(field, "ge") or _constraint(field, "gt"),
+        )
 
     return schema(**values)
 
 
-def _placeholder_for(annotation: Any, field_name: str) -> Any:
+def _constraint(field: Any, name: str) -> int:
+    """One numeric constraint off a field, or zero.
+
+    Read from the field's own metadata rather than assumed away. A schema
+    with ``min_length=1`` on a required list, or ``ge=1`` on an int, used to
+    make this builder raise a pydantic error naming the schema and not the
+    cause -- and the test reading that error had nothing to do with either.
+    """
+    for meta in getattr(field, "metadata", ()) or ():
+        value = getattr(meta, name, None)
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+    return 0
+
+
+def _placeholder_for(
+    annotation: Any, field_name: str, *, min_items: int = 0, minimum: int = 0
+) -> Any:
     import types
     import typing
 
@@ -98,9 +120,12 @@ def _placeholder_for(annotation: Any, field_name: str) -> Any:
         non_none = [arg for arg in args if arg is not type(None)]
         if not non_none:
             return None
-        return _placeholder_for(non_none[0], field_name)
+        return _placeholder_for(non_none[0], field_name, min_items=min_items, minimum=minimum)
 
     if origin in (list, set, tuple):
+        if min_items and args:
+            items = [_placeholder_for(args[0], field_name) for _ in range(min_items)]
+            return set(items) if origin is set else tuple(items) if origin is tuple else items
         return []
     if origin is dict:
         return {}
@@ -116,9 +141,9 @@ def _placeholder_for(annotation: Any, field_name: str) -> Any:
         if issubclass(annotation, bool):
             return False
         if issubclass(annotation, int):
-            return 0
+            return minimum
         if issubclass(annotation, float):
-            return 0.0
+            return float(minimum)
         if issubclass(annotation, datetime):
             return datetime(2026, 1, 1, tzinfo=UTC)
         if issubclass(annotation, str):
