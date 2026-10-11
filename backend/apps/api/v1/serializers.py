@@ -19,6 +19,15 @@ from apps.accounts.models import User
 from apps.ai.schemas import SignalType
 from apps.audit.models import AuditLog
 from apps.billing.models import CreditEntry, Plan, Subscription
+from apps.campaigns.models import (
+    Campaign,
+    Enrollment,
+    Message,
+    Offer,
+    Segment,
+    SequenceStep,
+    Variant,
+)
 from apps.companies.models import Company, CompanyEvent, LeadSignal, SavedSearch
 from apps.compliance.models import (
     ConsentBasis,
@@ -1298,3 +1307,253 @@ class SavedSearchSerializer(serializers.ModelSerializer):
             "last_result_count",
             "created_at",
         ]
+
+
+# --------------------------------------------------------------------------- #
+# Campaigns (PRD section 36)
+# --------------------------------------------------------------------------- #
+
+
+class VariantSerializer(serializers.ModelSerializer):
+    """One way of writing a step (PRD section 8.10)."""
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    problems = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Variant
+        fields = ["id", "label", "subject", "body", "is_active", "problems"]
+        read_only_fields = ["id", "problems"]
+
+    def get_problems(self, obj: Variant) -> list[str]:
+        return obj.problems()
+
+
+class SequenceStepSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    variants = VariantSerializer(many=True, read_only=True)
+    problems = serializers.SerializerMethodField()
+
+    class Meta:
+        model = SequenceStep
+        fields = [
+            "id",
+            "position",
+            "name",
+            "delay_days",
+            "delay_hours",
+            "subject",
+            "body",
+            "variants",
+            "problems",
+        ]
+        read_only_fields = ["id", "position", "variants", "problems"]
+
+    def get_problems(self, obj: SequenceStep) -> list[str]:
+        return obj.problems()
+
+
+class CampaignSerializer(serializers.ModelSerializer):
+    """A campaign (PRD section 36).
+
+    ``status`` is read-only. A campaign moves between statuses through
+    ``launch``, ``pause`` and ``stop``, each of which has rules and side
+    effects: planning messages, cancelling them, recording who approved it.
+    A writable status field would be a way to start a campaign without any of
+    that happening.
+    """
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    steps = SequenceStepSerializer(many=True, read_only=True)
+    mailbox_ids = serializers.SlugRelatedField(
+        slug_field="public_id",
+        source="mailboxes",
+        many=True,
+        required=False,
+        queryset=MailboxConnection.objects.all(),
+    )
+    icp_id = serializers.SlugRelatedField(
+        slug_field="public_id",
+        source="icp",
+        required=False,
+        allow_null=True,
+        queryset=ICP.objects.all(),
+    )
+    enrolled = serializers.SerializerMethodField()
+    problems = serializers.SerializerMethodField()
+    can_launch = serializers.BooleanField(read_only=True)
+    launched_by_email = serializers.CharField(source="launched_by.email", read_only=True)
+
+    class Meta:
+        model = Campaign
+        fields = [
+            "id",
+            "name",
+            "status",
+            "channel",
+            "icp_id",
+            "countries",
+            "industries",
+            "mailbox_ids",
+            "approval_mode",
+            "review_first_count",
+            "personalize_mode",
+            "daily_cap",
+            "stop_on_reply",
+            "starts_at",
+            "ends_at",
+            "steps",
+            "enrolled",
+            "problems",
+            "can_launch",
+            "launched_at",
+            "launched_by_email",
+            "stopped_at",
+            "stop_reason",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "status",
+            "steps",
+            "enrolled",
+            "problems",
+            "can_launch",
+            "launched_at",
+            "launched_by_email",
+            "stopped_at",
+            "stop_reason",
+            "created_at",
+        ]
+
+    def get_enrolled(self, obj: Campaign) -> int:
+        return obj.enrollments.count()
+
+    def get_problems(self, obj: Campaign) -> list[str]:
+        return obj.problems()
+
+
+class EnrollmentSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    person_name = serializers.CharField(source="person.full_name", read_only=True)
+    person_email = serializers.CharField(source="person.email", read_only=True)
+    company_name = serializers.CharField(source="company.name", read_only=True)
+    mailbox = serializers.CharField(source="mailbox.email_address", read_only=True)
+    segment_name = serializers.CharField(source="segment.name", read_only=True)
+    offer_name = serializers.CharField(source="offer.name", read_only=True)
+
+    class Meta:
+        model = Enrollment
+        fields = [
+            "id",
+            "person_name",
+            "person_email",
+            "company_name",
+            "mailbox",
+            "segment_name",
+            "offer_name",
+            "status",
+            "last_position",
+            "enrolled_at",
+            "finished_at",
+            "stop_reason",
+        ]
+        read_only_fields = fields
+
+
+class CampaignMessageSerializer(serializers.ModelSerializer):
+    """One planned or delivered message.
+
+    ``personalized`` and ``personalization_note`` are returned together on
+    purpose: "the agent did not write this one" is only useful alongside why,
+    and a customer judging whether personalisation is worth paying for needs
+    to see the ones it declined and the reasons.
+    """
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    variant_label = serializers.CharField(source="variant.label", read_only=True)
+    offer_name = serializers.CharField(source="offer.name", read_only=True)
+    segment_name = serializers.CharField(source="segment.name", read_only=True)
+    step_position = serializers.IntegerField(source="step.position", read_only=True)
+
+    class Meta:
+        model = Message
+        fields = [
+            "id",
+            "to_address",
+            "subject",
+            "body",
+            "status",
+            "scheduled_for",
+            "step_position",
+            "variant_label",
+            "offer_name",
+            "segment_name",
+            "personalized",
+            "personalization_note",
+            "window_note",
+            "attempted_at",
+            "sent_at",
+            "error",
+            "blocked_reason",
+            "skip_reason",
+        ]
+        read_only_fields = fields
+
+
+class EnrollRequestSerializer(serializers.Serializer):
+    """Who to add, and which arm they belong to."""
+
+    person_ids = serializers.ListField(
+        child=serializers.UUIDField(), allow_empty=False, max_length=2000
+    )
+    segment_id = serializers.UUIDField(required=False, allow_null=True)
+    offer_ids = serializers.ListField(
+        child=serializers.UUIDField(), required=False, allow_empty=True, max_length=8
+    )
+
+
+class StepWriteSerializer(serializers.Serializer):
+    """Adding a step. Position is assigned, never chosen.
+
+    A caller that picks its own position can collide with an existing one, and
+    the unique constraint would reject the whole request with a database
+    error rather than a sentence.
+    """
+
+    name = serializers.CharField(required=False, allow_blank=True, max_length=120)
+    subject = serializers.CharField(required=False, allow_blank=True, max_length=500)
+    body = serializers.CharField(required=False, allow_blank=True)
+    delay_days = serializers.IntegerField(required=False, min_value=0, max_value=365)
+    delay_hours = serializers.IntegerField(required=False, min_value=0, max_value=23)
+
+
+class VariantWriteSerializer(serializers.Serializer):
+    step_id = serializers.UUIDField()
+    label = serializers.CharField(max_length=60)
+    subject = serializers.CharField(required=False, allow_blank=True, max_length=500)
+    body = serializers.CharField(required=False, allow_blank=True)
+
+
+class CampaignActionSerializer(serializers.Serializer):
+    """A reason, for the actions that end something."""
+
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=255)
+
+
+class SegmentSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+
+    class Meta:
+        model = Segment
+        fields = ["id", "name", "description", "criteria", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+
+class OfferSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+
+    class Meta:
+        model = Offer
+        fields = ["id", "name", "description", "is_active", "created_at"]
+        read_only_fields = ["id", "created_at"]

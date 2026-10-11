@@ -58,6 +58,20 @@ from apps.messaging.models import MailboxConnection, MailboxProvider, MailboxSta
 pytestmark = pytest.mark.django_db
 
 
+@pytest.fixture(autouse=True)
+def regional_policies() -> None:
+    """The nine policies from section 62, seeded for every test here.
+
+    Reference data the product ships with, like the country profiles. Without
+    it ``policy_for`` fails closed on every market and no campaign can launch
+    -- which is correct behaviour and makes every test in this file about the
+    unseeded state instead of the thing it is testing.
+    """
+    from apps.compliance.policy_seed import seed_policies
+
+    seed_policies()
+
+
 MATERIAL = """PROSPECT
 Company: Accra Adworks
 Industry: marketing agency
@@ -493,6 +507,36 @@ def test_the_material_contains_only_verified_research(organization: Any, make_pe
     assert "Managing Director" in material
     # No research exists for this company yet, so there is nothing to claim.
     assert "VERIFIED RESEARCH" not in material
+
+
+def test_buying_signals_appear_in_the_material(organization: Any, make_person: Any) -> None:
+    """Regression. Every test company here had no signals, so the branch that
+    renders them was never executed -- and it read a field that does not
+    exist. It raised the first time it met a real workspace.
+    """
+    from django.utils import timezone
+
+    from apps.companies.signal_models import LeadSignal, SignalType
+
+    person = make_person("kwame@accraadworks.example")
+    with tenant_context(organization=organization):
+        LeadSignal.objects.create(
+            organization=organization,
+            company=person.company,
+            signal_type=SignalType.HIRING,
+            title="Hiring two paid media buyers",
+            description="Two roles posted on the careers page.",
+            fingerprint="test-fingerprint",
+            expires_at=timezone.now() + timedelta(days=30),
+            evidence=[{"quote": "We are hiring two paid media buyers"}],
+        )
+
+        material = personalization.build_material(person=person, company=person.company)
+
+    assert "BUYING SIGNALS" in material
+    assert "Hiring two paid media buyers" in material
+    assert "Two roles posted on the careers page." in material
+    assert "We are hiring two paid media buyers" in material
 
 
 def test_the_offer_appears_in_the_material(organization: Any, make_person: Any) -> None:

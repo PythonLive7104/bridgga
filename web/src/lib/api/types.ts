@@ -537,3 +537,156 @@ export interface OnboardingState {
   /** The order is the server's to own, so the client never hardcodes it. */
   order: string[];
 }
+
+// --------------------------------------------------------------------------
+// Campaigns (PRD section 36)
+// --------------------------------------------------------------------------
+
+export type CampaignStatus =
+  "draft" | "scheduled" | "running" | "paused" | "completed" | "stopped";
+
+export type ApprovalMode = "manual" | "review_first" | "automatic";
+
+export type PersonalizeMode = "none" | "first_step" | "every_step";
+
+export interface CampaignVariant {
+  id: string;
+  label: string;
+  subject: string;
+  body: string;
+  is_active: boolean;
+  problems: string[];
+}
+
+export interface SequenceStep {
+  id: string;
+  position: number;
+  name: string;
+  delay_days: number;
+  delay_hours: number;
+  subject: string;
+  body: string;
+  variants: CampaignVariant[];
+  problems: string[];
+}
+
+export interface Campaign {
+  id: string;
+  name: string;
+  status: CampaignStatus;
+  channel: "email" | "whatsapp";
+  icp_id: string | null;
+  countries: string[];
+  industries: string[];
+  mailbox_ids: string[];
+  approval_mode: ApprovalMode;
+  review_first_count: number;
+  personalize_mode: PersonalizeMode;
+  daily_cap: number;
+  stop_on_reply: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+  steps: SequenceStep[];
+  enrolled: number;
+  problems: string[];
+  can_launch: boolean;
+  launched_at: string | null;
+  launched_by_email: string | null;
+  stopped_at: string | null;
+  stop_reason: string;
+  created_at: string;
+}
+
+/**
+ * One thing to know before launching.
+ *
+ * `severity` is the whole point. `blocking` means the launch is refused by
+ * the server, and the only way past it is to change the facts the note
+ * describes -- there is no override, because the risk is not the customer's
+ * alone. `warning` means it will probably go worse than expected, which is
+ * their call to make.
+ */
+export interface PreLaunchNote {
+  code: string;
+  severity: "blocking" | "warning";
+  message: string;
+  count: number;
+  fix: string;
+}
+
+export interface PreLaunchSample {
+  to: string;
+  subject: string;
+  body: string;
+  personalized: boolean;
+  note: string;
+  variant: string;
+}
+
+export interface PreLaunchPanel {
+  audience: number;
+  active: number;
+  steps: number;
+  /** The upper bound: `stop_on_reply` means the real number is lower. */
+  max_messages: number;
+  daily_capacity: number;
+  days_to_first_pass: number;
+  estimated_ai_cost_micro_usd: number;
+  personalize_mode: PersonalizeMode;
+  personalized_steps: number;
+  notes: PreLaunchNote[];
+  samples: PreLaunchSample[];
+  can_launch: boolean;
+}
+
+export interface CampaignEnrollment {
+  id: string;
+  person_name: string;
+  person_email: string;
+  company_name: string | null;
+  mailbox: string;
+  segment_name: string | null;
+  offer_name: string | null;
+  status: string;
+  last_position: number;
+  enrolled_at: string;
+  finished_at: string | null;
+  stop_reason: string;
+}
+
+export interface CampaignMessage {
+  id: string;
+  to_address: string;
+  subject: string;
+  body: string;
+  status: "awaiting_approval" | "planned" | "sent" | "failed" | "blocked" | "skipped";
+  scheduled_for: string;
+  step_position: number;
+  variant_label: string | null;
+  offer_name: string | null;
+  segment_name: string | null;
+  personalized: boolean;
+  personalization_note: string;
+  window_note: string;
+  attempted_at: string | null;
+  sent_at: string | null;
+  error: string;
+  blocked_reason: string;
+  skip_reason: string;
+}
+
+export interface CampaignSegment {
+  id: string;
+  name: string;
+  description: string;
+  criteria: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface CampaignOffer {
+  id: string;
+  name: string;
+  description: string;
+  is_active: boolean;
+  created_at: string;
+}

@@ -56,6 +56,20 @@ from apps.messaging.models import MailboxConnection, MailboxProvider, MailboxSta
 pytestmark = pytest.mark.django_db
 
 
+@pytest.fixture(autouse=True)
+def regional_policies() -> None:
+    """The nine policies from section 62, seeded for every test here.
+
+    Reference data the product ships with, like the country profiles. Without
+    it ``policy_for`` fails closed on every market and no campaign can launch
+    -- which is correct behaviour and makes every test in this file about the
+    unseeded state instead of the thing it is testing.
+    """
+    from apps.compliance.policy_seed import seed_policies
+
+    seed_policies()
+
+
 # --------------------------------------------------------------------------- #
 # Fixtures
 # --------------------------------------------------------------------------- #

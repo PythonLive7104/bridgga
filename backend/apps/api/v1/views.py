@@ -20,6 +20,9 @@ from apps.api.v1 import serializers as s
 from apps.audit.models import AuditAction, AuditLog
 from apps.audit.services import record_audit
 from apps.billing.models import CreditEntry, Subscription
+from apps.campaigns import experiments, prelaunch
+from apps.campaigns import services as campaign_services
+from apps.campaigns.models import Campaign, Enrollment, Message, Offer, Segment
 from apps.common.pagination import PageNumberPagination
 from apps.common.permissions import HasCapability, RequireOrganization
 from apps.common.tenancy import unscoped
@@ -31,6 +34,7 @@ from apps.companies.models import Company, LeadSignal, SavedSearch
 from apps.compliance import services as compliance_services
 from apps.compliance import tokens as unsubscribe_tokens
 from apps.compliance.models import RegionalPolicy, SuppressionEntry, SuppressionReason
+from apps.contacts.models import Person
 from apps.intelligence import (
     agents,
     audit_agents,
@@ -1731,3 +1735,338 @@ class SavedSearchViewSet(TenantScopedViewSet):
             if page is not None
             else Response(serializer.data)
         )
+
+
+class SegmentViewSet(TenantScopedViewSet):
+    """Named slices of an audience (PRD section 8.10)."""
+
+    queryset = Segment.objects.all()
+    serializer_class = s.SegmentSerializer
+    required_capability = Capability.CAMPAIGN_VIEW
+    write_capability = Capability.CAMPAIGN_MANAGE
+    search_fields = ["name", "description"]
+
+
+class OfferViewSet(TenantScopedViewSet):
+    """Things being proposed to prospects (PRD section 8.10)."""
+
+    queryset = Offer.objects.all()
+    serializer_class = s.OfferSerializer
+    required_capability = Capability.CAMPAIGN_VIEW
+    write_capability = Capability.CAMPAIGN_MANAGE
+    search_fields = ["name", "description"]
+
+
+class CampaignViewSet(TenantScopedViewSet):
+    """Campaigns and everything done to one (PRD sections 36 and 8.4).
+
+    **Launch, pause and stop are actions, not a writable status field.** Each
+    has rules and consequences -- planning messages for the whole audience,
+    cancelling them, recording who approved it -- and a `PATCH {"status":
+    "running"}` would be a way to start sending without any of them running.
+
+    ``launch`` additionally needs its own capability. Section 8.4 makes
+    starting a campaign a deliberate human act, and the person who may draft
+    one is not necessarily the person who may send four hundred emails under
+    the company's name.
+    """
+
+    queryset = Campaign.objects.all()
+    serializer_class = s.CampaignSerializer
+    required_capability = Capability.CAMPAIGN_VIEW
+    write_capability = Capability.CAMPAIGN_MANAGE
+    search_fields = ["name"]
+    filterset_fields = ["status", "channel"]
+
+    def get_queryset(self) -> Any:
+        return (
+            super()
+            .get_queryset()
+            .select_related("icp", "launched_by")
+            .prefetch_related("steps__variants", "mailboxes")
+        )
+
+    def perform_create(self, serializer: Any) -> None:
+        serializer.save(organization=self.request.organization, created_by=self.request.user)
+
+    # --- the sequence ----------------------------------------------------
+
+    @extend_schema(request=s.StepWriteSerializer, responses={201: s.SequenceStepSerializer})
+    @action(detail=True, methods=["post"], url_path="steps")
+    def add_step(self, request: Request, **kwargs: Any) -> Response:
+        """Append a step. Position is assigned, never chosen by the caller."""
+        campaign = self.get_object()
+        payload = s.StepWriteSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+
+        step = campaign_services.add_step(campaign=campaign, **payload.validated_data)
+        return Response(s.SequenceStepSerializer(step).data, status=201)
+
+    @extend_schema(request=s.VariantWriteSerializer, responses={201: s.VariantSerializer})
+    @action(detail=True, methods=["post"], url_path="variants")
+    def add_variant(self, request: Request, **kwargs: Any) -> Response:
+        """Add a way of writing a step (section 8.10).
+
+        Refused once messages exist for that step, because a third arm
+        introduced halfway through is exposed to a different week, a different
+        warmup state and a different audience remainder.
+        """
+        campaign = self.get_object()
+        payload = s.VariantWriteSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = dict(payload.validated_data)
+
+        step = campaign.steps.filter(public_id=data.pop("step_id")).first()
+        if step is None:
+            raise ValidationError({"step_id": ["No such step on this campaign."]})
+
+        try:
+            variant = campaign_services.add_variant(step=step, **data)
+        except campaign_services.CampaignError as exc:
+            raise ValidationError({"detail": [str(exc)]}) from exc
+        return Response(s.VariantSerializer(variant).data, status=201)
+
+    # --- the audience ----------------------------------------------------
+
+    @extend_schema(request=s.EnrollRequestSerializer, responses={200: {"type": "object"}})
+    @action(detail=True, methods=["post"])
+    def enroll(self, request: Request, **kwargs: Any) -> Response:
+        """Add people, and report who could not be added.
+
+        Returns rather than fails for a suppressed or unusable person:
+        enrolling three hundred people will legitimately skip some, and that
+        is a list to show rather than an error to retry.
+        """
+        campaign = self.get_object()
+        payload = s.EnrollRequestSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        data = payload.validated_data
+
+        people = list(Person.objects.filter(public_id__in=data["person_ids"]))
+        segment = None
+        if data.get("segment_id"):
+            segment = Segment.objects.filter(public_id=data["segment_id"]).first()
+            if segment is None:
+                raise ValidationError({"segment_id": ["No such segment."]})
+        offers = list(Offer.objects.filter(public_id__in=data.get("offer_ids") or []))
+
+        try:
+            report = campaign_services.enroll(
+                campaign=campaign, people=people, segment=segment, offers=offers
+            )
+        except campaign_services.CampaignError as exc:
+            raise ValidationError({"detail": [str(exc)]}) from exc
+
+        return Response(report.as_dict())
+
+    @extend_schema(responses={200: s.EnrollmentSerializer(many=True)})
+    @action(detail=True, methods=["get"], url_path="enrollments")
+    def enrollments(self, request: Request, **kwargs: Any) -> Response:
+        campaign = self.get_object()
+        rows = (
+            Enrollment.objects.filter(campaign=campaign)
+            .select_related("person", "company", "mailbox", "segment", "offer")
+            .order_by("-enrolled_at")
+        )
+        page = self.paginate_queryset(rows)
+        serializer = s.EnrollmentSerializer(page if page is not None else rows, many=True)
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
+
+    @extend_schema(responses={200: s.CampaignMessageSerializer(many=True)})
+    @action(detail=True, methods=["get"])
+    def messages(self, request: Request, **kwargs: Any) -> Response:
+        campaign = self.get_object()
+        rows = (
+            Message.objects.filter(campaign=campaign)
+            .select_related("step", "variant", "offer", "segment")
+            .order_by("scheduled_for")
+        )
+        page = self.paginate_queryset(rows)
+        serializer = s.CampaignMessageSerializer(page if page is not None else rows, many=True)
+        if page is not None:
+            return self.get_paginated_response(serializer.data)
+        return Response(serializer.data)
+
+    # --- before launch (section 36) --------------------------------------
+
+    @extend_schema(
+        parameters=[OpenApiParameter("samples", bool, required=False)],
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=True, methods=["get"], url_path="pre-launch")
+    def pre_launch(self, request: Request, **kwargs: Any) -> Response:
+        """The five things section 36 asks for before anything is sent.
+
+        ``samples=false`` skips writing sample messages, which cost a model
+        call each. A client polling this for the audience count should pass
+        it; the screen a person reads before launching should not.
+        """
+        campaign = self.get_object()
+        with_samples = (request.query_params.get("samples") or "true").lower() not in {
+            "false",
+            "0",
+            "no",
+        }
+        panel = prelaunch.build(campaign=campaign, with_samples=with_samples)
+        return Response(panel.as_dict())
+
+    # --- the lifecycle ----------------------------------------------------
+
+    @extend_schema(request=None, responses={200: s.CampaignSerializer})
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="launch",
+        permission_classes=[IsAuthenticated, RequireOrganization, HasCapability],
+    )
+    def launch(self, request: Request, **kwargs: Any) -> Response:
+        """Start sending. A human does this (section 8.4).
+
+        Refuses with the pre-launch panel's blocking notes rather than
+        starting something that is not permitted -- the same checks that
+        render the page gate the action, so the page is not advisory.
+        """
+        campaign = self.get_object()
+        try:
+            campaign = campaign_services.launch(campaign=campaign, user=request.user)
+        except campaign_services.CampaignError as exc:
+            raise ValidationError({"detail": [str(exc)]}) from exc
+
+        record_audit(
+            organization=self.request.organization,
+            action=AuditAction.CAMPAIGN_LAUNCHED,
+            actor=request.user,
+            target=campaign,
+            metadata={
+                "status": campaign.status,
+                "audience": campaign.enrollments.count(),
+                "steps": campaign.steps.count(),
+            },
+            request=request,
+        )
+        return Response(self.get_serializer(campaign).data)
+
+    def get_permissions(self) -> Any:
+        """``launch`` needs its own capability.
+
+        The person who may draft a campaign is not necessarily the person who
+        may send four hundred emails under the company's name, and section 66
+        gives launching its own entry in the capability list for that reason.
+        """
+        if self.action == "launch":
+            self.required_capability = Capability.CAMPAIGN_LAUNCH
+        return super().get_permissions()
+
+    @extend_schema(request=s.CampaignActionSerializer, responses={200: s.CampaignSerializer})
+    @action(detail=True, methods=["post"])
+    def pause(self, request: Request, **kwargs: Any) -> Response:
+        """Stop sending, keep the plan.
+
+        Planned messages are left alone: a pause is reversible, the scheduler
+        already refuses to send for a campaign that is not running, and
+        deleting the plan would mean resuming has to rebuild it -- and
+        anything rebuilt can come back different.
+        """
+        campaign = self.get_object()
+        payload = s.CampaignActionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        try:
+            campaign = campaign_services.pause(
+                campaign=campaign, reason=payload.validated_data.get("reason", "")
+            )
+        except campaign_services.CampaignError as exc:
+            raise ValidationError({"detail": [str(exc)]}) from exc
+
+        record_audit(
+            organization=self.request.organization,
+            action=AuditAction.CAMPAIGN_PAUSED,
+            actor=request.user,
+            target=campaign,
+            metadata={"reason": payload.validated_data.get("reason", "")},
+            request=request,
+        )
+        return Response(self.get_serializer(campaign).data)
+
+    @extend_schema(request=s.CampaignActionSerializer, responses={200: s.CampaignSerializer})
+    @action(detail=True, methods=["post"])
+    def stop(self, request: Request, **kwargs: Any) -> Response:
+        """End a campaign for good, and cancel what had not gone out.
+
+        Final, unlike a pause: leaving the planned messages would mean a
+        stopped campaign still had dated mail in the queue, which is the sort
+        of thing that sends six months later.
+        """
+        campaign = self.get_object()
+        payload = s.CampaignActionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        campaign = campaign_services.stop(
+            campaign=campaign, reason=payload.validated_data.get("reason", "")
+        )
+
+        record_audit(
+            organization=self.request.organization,
+            action=AuditAction.CAMPAIGN_PAUSED,
+            actor=request.user,
+            target=campaign,
+            metadata={"stopped": True, "reason": payload.validated_data.get("reason", "")},
+            request=request,
+        )
+        return Response(self.get_serializer(campaign).data)
+
+    # --- arms (section 8.10) ---------------------------------------------
+
+    @extend_schema(responses={200: {"type": "object"}})
+    @action(detail=True, methods=["get"])
+    def experiment(self, request: Request, **kwargs: Any) -> Response:
+        """Which arm produced what, and what cannot be concluded yet.
+
+        Reports every outcome with no source as unavailable and names the
+        phase that would supply it, rather than as a zero -- a column of
+        zeros reads as "nobody replied" when it means "we are not listening"
+        (sections 8.8 and 8.9).
+        """
+        campaign = self.get_object()
+        report = experiments.results(organization=self.request.organization, campaign=campaign)
+        return Response(report.as_dict())
+
+
+class CampaignMessageViewSet(TenantReadOnlyViewSet):
+    """Planned and delivered messages, with approval (PRD section 36).
+
+    Read-only apart from ``approve``. A message's text was written and
+    verified at plan time and is what a human signed off; letting it be
+    edited through the API would mean the thing approved and the thing sent
+    could differ.
+    """
+
+    queryset = Message.objects.all()
+    serializer_class = s.CampaignMessageSerializer
+    required_capability = Capability.CAMPAIGN_VIEW
+    filterset_fields = ["status", "campaign__public_id", "personalized"]
+    search_fields = ["to_address", "subject"]
+
+    def get_queryset(self) -> Any:
+        return (
+            super().get_queryset().select_related("step", "variant", "offer", "segment", "campaign")
+        )
+
+    @extend_schema(request=None, responses={200: s.CampaignMessageSerializer})
+    @action(
+        detail=True,
+        methods=["post"],
+        permission_classes=[IsAuthenticated, RequireOrganization, HasCapability],
+    )
+    def approve(self, request: Request, **kwargs: Any) -> Response:
+        """Release a message for sending.
+
+        Under ``REVIEW_FIRST``, approving the last of the few that were asked
+        for releases the rest -- otherwise the mode is ``MANUAL`` wearing a
+        different label, because the whole audience is planned at launch.
+        """
+        self.required_capability = Capability.CAMPAIGN_LAUNCH
+        message = self.get_object()
+        campaign_services.approve_message(message=message, user=request.user)
+        message.refresh_from_db()
+        return Response(self.get_serializer(message).data)

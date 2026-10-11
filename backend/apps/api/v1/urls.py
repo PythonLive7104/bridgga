@@ -36,6 +36,10 @@ router.register("saved-searches", views.SavedSearchViewSet, basename="savedsearc
 router.register("compliance/suppressions", views.SuppressionViewSet, basename="suppressionentry")
 router.register("compliance/policies", views.RegionalPolicyViewSet, basename="regionalpolicy")
 router.register("messaging/mailboxes", views.MailboxViewSet, basename="mailboxconnection")
+router.register("campaigns", views.CampaignViewSet, basename="campaign")
+router.register("campaign-messages", views.CampaignMessageViewSet, basename="campaignmessage")
+router.register("campaigns-segments", views.SegmentViewSet, basename="segment")
+router.register("campaigns-offers", views.OfferViewSet, basename="offer")
 
 urlpatterns = [
     path("me", views.MeView.as_view(), name="me"),

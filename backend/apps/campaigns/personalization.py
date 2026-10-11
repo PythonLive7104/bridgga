@@ -329,7 +329,9 @@ def build_material(*, person: Any, company: Any, offer: Any = None) -> str:
         if signals:
             parts += ["", "BUYING SIGNALS"]
             for signal in signals:
-                parts.append(f"- {signal.get_signal_type_display()}: {signal.summary}")
+                parts.append(f"- {signal.get_signal_type_display()}: {signal.title}")
+                if signal.description:
+                    parts.append(f"  {signal.description}")
                 for entry in signal.evidence or []:
                     if isinstance(entry, dict) and entry.get("quote"):
                         parts.append(f'  quote: "{entry["quote"]}"')

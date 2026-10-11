@@ -34,6 +34,16 @@ class Organization(BaseModel):
     timezone = models.CharField(_("timezone"), max_length=64, default="UTC")
 
     website = models.URLField(_("website"), blank=True)
+    #: Required in the footer of every marketing message to the United States
+    #: and Canada (CAN-SPAM, CASL -- see ``RegionalPolicy``). Stored here
+    #: rather than per campaign because it is a fact about the business, and
+    #: a per-campaign copy is a per-campaign chance to get it wrong.
+    #:
+    #: ``delivery.send_message`` has accepted a postal address since 3.2 and
+    #: nothing supplied one, so the footer omitted it on every message. The
+    #: pre-launch panel now blocks a launch whose audience includes a country
+    #: that requires it while this is empty.
+    postal_address = models.CharField(_("postal address"), max_length=300, blank=True)
     is_active = models.BooleanField(_("active"), default=True)
 
     #: When this organization finished the section 25 path. The *progress*

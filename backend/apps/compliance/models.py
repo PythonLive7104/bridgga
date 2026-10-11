@@ -333,6 +333,46 @@ class RegionalPolicy(BaseModel):
         return items
 
 
+#: EU member states, which are covered by the ``EU`` policy row.
+#:
+#: Membership is a fact rather than a legal judgement, so mapping a member
+#: state onto the GDPR/ePrivacy row is safe in a way that writing a national
+#: policy from memory would not be. Found needed when a French prospect
+#: blocked a launch with "no policy is configured for FR" while an EU row sat
+#: right there.
+EU_MEMBER_STATES = frozenset(
+    {
+        "AT",
+        "BE",
+        "BG",
+        "CY",
+        "CZ",
+        "DE",
+        "DK",
+        "EE",
+        "ES",
+        "FI",
+        "FR",
+        "GR",
+        "HR",
+        "HU",
+        "IE",
+        "IT",
+        "LT",
+        "LU",
+        "LV",
+        "MT",
+        "NL",
+        "PL",
+        "PT",
+        "RO",
+        "SE",
+        "SI",
+        "SK",
+    }
+)
+
+
 def policy_for(code: str) -> Any:
     """The policy for a country, or the strict default.
 
@@ -340,9 +380,15 @@ def policy_for(code: str) -> Any:
     requires prior consent, because the alternative is that forgetting to add
     a country silently permits cold outbound into it.
     """
-    policy = RegionalPolicy.objects.filter(code=(code or "").upper()).first()
+    code = (code or "").upper()
+    policy = RegionalPolicy.objects.filter(code=code).first()
     if policy is not None:
         return policy
+
+    if code in EU_MEMBER_STATES:
+        shared = RegionalPolicy.objects.filter(code="EU").first()
+        if shared is not None:
+            return shared
     return RegionalPolicy(
         code=(code or "??").upper()[:5],
         name="Unconfigured market",
@@ -359,6 +405,7 @@ def policy_for(code: str) -> Any:
 
 
 __all__ = [
+    "EU_MEMBER_STATES",
     "PERMANENT_REASONS",
     "ConsentBasis",
     "ConsentRecord",

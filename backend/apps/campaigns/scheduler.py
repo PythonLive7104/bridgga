@@ -693,6 +693,10 @@ def send_one(message: Any, *, now: datetime | None = None, provider: Any = None)
                 ),
                 provider=provider,
                 at=now,
+                # CAN-SPAM and CASL require this in the footer. Passed from
+                # the organization because the footer is built in the
+                # delivery layer, which has no business reaching for it.
+                postal_address=locked.organization.postal_address,
             )
         except NotSendable as exc:
             # ``mailbox_verdict`` asked this question a moment ago and said

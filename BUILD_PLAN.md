@@ -13,7 +13,7 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1 and 2 are complete. Phase 3: 3.1, 3.2, 3.3, 3.3h and 3.4 are done. **3.5 is the current work.** 972 tests on SQLite — no step should lower that.
+Phases 0, 1 and 2 are complete. Phase 3: 3.1, 3.2, 3.3, 3.3h, 3.4 and 3.5 are done. **3.6 is the current work.** 1005 tests on SQLite — no step should lower that.
 
 See **Gate U** below for when outside users can test this. The answer is not a phase: it is a deploy and a spend cap.
 
@@ -186,7 +186,23 @@ This is the product's actual differentiator (§101). Build it carefully.
    **Measured against the live model**: `gpt-5-mini` at roughly **$0.0015 per message**, so a 400-prospect campaign on `FIRST_STEP` costs about **$0.60** and on `EVERY_STEP` about $1.80 for three steps. Restraint confirmed: given a prospect with nothing notable, the model left the opening empty and wrote "No specific recent activity... was provided", which is the correct answer and the one a stub cannot have an opinion about.
 
    The live run also found a flaw no unit test would have: the platform wrote "Hi Kwame," and the model opened with "Kwame, I saw you are hiring...", so the message said his name twice in two lines — grounded, truthful, and obviously machine-made to the one person who mattered. Prompt v2 says the greeting is added by the platform, and `strip_salutation()` is the belt to that braces, because a prompt instruction is a request.
-5. **Pre-launch panel** (§36): estimated audience, estimated AI cost, message volume, compliance warnings, sample messages. Launch is explicitly human-approved (§8.4).
+5. **Pre-launch panel** (§36): estimated audience, estimated AI cost, message volume, compliance warnings, sample messages. Launch is explicitly human-approved (§8.4). **Done.** 24 tests, plus the campaign API and the first campaign screens.
+
+   **The panel is not advisory.** The same checks that render the page gate `launch()`, and there is no flag to skip them — the way past a blocking note is to change the fact it describes. A panel that says "you may not email these 41 people" beside a working button is a panel nobody reads twice.
+
+   Blocking and warning are different claims, and the line is not severity but whose problem it is. Blocked: nothing enrolled or written; recipients in a consent-required country with none on record; no postal address while the audience includes the US or Canada. Warned: SPF that does not name the sender, a mailbox still warming up, an audience that takes three weeks to work through. `CAMPAIGN_LAUNCH` is its own capability, so a sales rep can read a campaign and cannot send it.
+
+   **This is the only place consent is enforced.** The 3.1 guard checks suppression, which is a fact about one address; consent is a judgement about a jurisdiction and an audience, and this is where it can be put in front of someone who can act on it.
+
+   Three real gaps closed on the way, all found against the workspace rather than by a test:
+
+   | Found | Fix |
+   |---|---|
+   | `delivery.send_message` accepted a `postal_address` that **nothing ever supplied**, so the footer omitted it on every message — a CAN-SPAM and CASL requirement | `Organization.postal_address`, passed by the scheduler, and a blocking note when it is missing and the audience needs it |
+   | `build_material()` read `LeadSignal.summary`, a field that does not exist. Every test company had no signals, so the branch never ran until it met a real workspace | Reads `title` and `description`; a test now creates a signal |
+   | A French prospect blocked a launch with "no policy is configured for FR" while an EU row sat right there | `EU_MEMBER_STATES` maps a member state onto the EU policy. Membership is a fact; writing a national policy from memory would not be |
+
+   **Known gap, and deliberately not filled by guesswork:** 5 of the 13 launch markets with a `CountryProfile` have no `RegionalPolicy` — **UG, TZ, RW, SN, CI**. Campaigns to them are blocked with "no sending policy is configured for that market", which is the correct fail-closed behaviour and an honest message. Filling them is legal research, not code, and inventing the law would be worse than the gap. It belongs with the §62 legal review in the long-lead list.
 6. AI Campaign Planner — natural language in, draft campaign out, approval required (§37).
 7. Delivery plus provider webhook ingestion: bounces, complaints, opens; sender-reputation monitoring.
 8. Reply sync (Gmail / Graph / IMAP / inbound webhooks), thread matching, `Conversation` model.
@@ -208,10 +224,11 @@ Asked 2026-10-11, and worth stating as a gate because it is not any phase's exit
 | A hosted environment with a real domain and TLS | **absent** — the only gate that matters |
 | Per-organization AI spend cap | **absent** — each signup is ~$0.12 for the three onboarding calls, plus per-prospect research. Ten testers browsing freely is real money |
 | The §89 dashboard funnel re-pointed, or hidden | **misleading** — it shows "First campaign / First reply / First customer", which a tester cannot reach and will ask about |
+| A mailbox connection screen | **absent** — 3.2 is API only, so nobody can reach the pre-launch panel unaided |
 
 **What is already testable the moment it is hosted** — and it is the half worth feedback on, because the Phase 2 exit gate asks exactly this question: the free website audit with no signup, then signup → website → AI company profile → correct it → ICP → markets → scored prospects carrying signals, evidence and a reason to contact.
 
-**What is not**: anything involving sending. 3.1 through 3.4 are backend and API only; the first campaign screens arrive with 3.5.
+**What is not**: launching a campaign end to end. 3.5 added the campaign list, the pre-launch panel and the launch, pause and stop actions, so a campaign can now be reviewed and started from the browser. Connecting a mailbox still has no screen, which means a tester cannot get as far as the panel without help.
 
 ---
 

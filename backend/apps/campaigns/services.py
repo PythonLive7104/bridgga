@@ -237,7 +237,10 @@ def launch(*, campaign: Any, user: Any = None, now: Any = None) -> Any:
     Planning the first message for everybody happens here, so the pre-launch
     panel's numbers and what actually goes out come from the same code.
     """
-    from apps.campaigns import scheduler
+    # Imported here rather than at module scope: ``prelaunch`` reads
+    # ``estimate`` from this module, and the panel is the thing that decides
+    # whether this function may proceed.
+    from apps.campaigns import prelaunch, scheduler
 
     now = now or timezone.now()
     if campaign.status not in LAUNCHABLE_STATUSES:
@@ -245,9 +248,19 @@ def launch(*, campaign: Any, user: Any = None, now: Any = None) -> Any:
             f"A {campaign.get_status_display().lower()} campaign cannot be launched."
         )
 
-    problems = campaign.problems()
-    if problems:
-        raise CampaignError(" ".join(problems))
+    # The pre-launch panel is not advisory. A panel that says "you may not
+    # send to these 41 people" next to a working launch button is a panel
+    # nobody reads twice, so the same checks that render the page gate the
+    # action -- and there is no flag to skip them, because the way past a
+    # blocking note is to change the facts it describes.
+    #
+    # Samples are skipped: they cost a model call each and nothing here reads
+    # them.
+    panel = prelaunch.build(campaign=campaign, with_samples=False)
+    if panel.blocking:
+        raise CampaignError(
+            " ".join(f"{note.message} {note.fix}".strip() for note in panel.blocking).strip()
+        )
 
     starting_later = campaign.starts_at is not None and campaign.starts_at > now
     campaign.status = CampaignStatus.SCHEDULED if starting_later else CampaignStatus.RUNNING
