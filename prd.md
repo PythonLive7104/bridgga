@@ -312,6 +312,40 @@ Privacy, consent, opt-out, suppression, data provenance, and regional requiremen
 
 The product should learn from actual conversion outcomes rather than only engagement metrics.
 
+## 8.8 Qualified opportunities and paying customers are the only success metrics
+
+Added 2026-10-11. Sharpens 8.1 from a preference into a rule.
+
+Optimize for qualified opportunities and paying customers. **Not emails sent**, and not any proxy for it: delivery rate, open rate, reply volume, or prospects discovered. Those are diagnostics. They belong in a panel a user opens to debug a campaign, never on a dashboard as a headline number and never in a success claim.
+
+The rule binds the product's own screens as much as its reporting. A campaign analytics view whose largest number is message volume has failed this rule regardless of what else is on the page, because the largest number on a screen is what the user optimizes.
+
+Practical consequence: when outcome data does not exist yet, the correct display is an empty state that names what is missing, not the activity metric that happens to be available. See 8.9.
+
+## 8.9 AI scores are claims, never facts
+
+Added 2026-10-11. Sharpens 8.3, and is the strictest rule in this document.
+
+A lead score, a buying signal, a market recommendation, and a reason to contact are all **interpretations**. Each must carry, wherever it is displayed:
+
+- the evidence it rests on, linkable to its source;
+- its confidence, shown next to the score rather than behind a click;
+- an explicit mark where something could not be assessed.
+
+**An unmeasured input is not a zero.** A score of 82 computed from three of eight components is a different claim from 82 computed from all eight, and the product must say which it is. A claim with no evidence behind it is discarded rather than shown with a caveat.
+
+## 8.10 Campaign experiments are a core feature, not analytics
+
+Added 2026-10-11.
+
+The product must record, for every message sent, which **target segment**, which **offer**, and which **message variant** it belonged to — and then report which combinations produced qualified replies, demos, and paid conversions.
+
+This is a core feature rather than a reporting layer for one reason: **the recording cannot be added retroactively.** Which offer a prospect received is unrecoverable if it was never stored. Every campaign that runs before this exists is permanently unanalysable, so the capture side must ship with the campaign engine, not after it.
+
+Capture and attribution may ship separately — capture with campaigns, the outcome join when the CRM and revenue chain exist (sections 44 and 46) — but capture may not wait for attribution.
+
+A result with too little traffic to be conclusive must be labelled as directional, and the label must be computed from the sample rather than chosen by whoever is reporting it.
+
 ---
 
 # 9. Core User Journey

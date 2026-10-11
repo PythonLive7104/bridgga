@@ -9,10 +9,17 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 | 2026-10-10 | **`prd1.md` (v2.0) was reviewed and set aside.** It re-scoped the product to conversion diagnosis and demoted outbound. Owner's decision: stay on `prd.md` and finish Phase 3. Review notes are in the session record if the pivot is revisited. |
 | 2026-10-10 | **Bridgga will not handle website-visitor data.** No tracking snippet, no event ingestion, no visitor identifiers. This rules out v2.0's funnel measurement as specified, and rules it out for any future feature too. If funnel numbers are ever needed, they come as daily totals read from the customer's own analytics tool, which stays the only holder of visitor-level data. |
 | 2026-10-10 | **Prospect discovery, the signal engine and opportunity scoring stay in active development.** v2.0 would have frozen them. |
+| 2026-10-11 | **Three rules added to `prd.md` as §8.8, §8.9 and §8.10.** §8.8 makes "qualified opportunities and paying customers, never emails sent" binding on the product's own screens. §8.9 makes evidence, confidence and explicit un-assessed marks mandatory wherever an AI claim appears. §8.10 makes campaign experiments a core feature. **§8.10 reorders the build**: see 3.3b below. §8.8 and §8.9 were already the PRD's position and are largely built; §8.10 was neither. |
 
 ### Progress
 
 Phases 0, 1 and 2 are complete. Phase 3: 3.1, 3.2 and 3.3 are done. **3.4 is the current work.** 894 tests on SQLite, 896 on Postgres — no step should lower that.
+
+**§8.10 inserts a step.** Campaign experiments have to be captured now, not reported later: which offer a prospect received is unrecoverable if it was never stored, so every campaign that runs before this exists is permanently unanalysable. It lands as **3.3h** before 3.4, because 3.4 is the personalisation agent and a message variant is exactly the thing 3.4 produces.
+
+| Step | Work | Done when |
+|---|---|---|
+| 3.3h | `Segment`, `Offer` and message `Variant` recorded on every `Message` at plan time. Assignment is deterministic from the enrolment, so a re-plan cannot move somebody between arms. Outcome fields left null and joined in Phase 4 — **capture ships now, attribution ships with the CRM** (§8.10 permits the split, and only in that direction). A `directional` flag computed from the sample size, never chosen | A message can say which segment, offer and variant it belonged to, and two campaigns' arms can be compared on reply rate with the directional label computed |
 
 Phase 3.3 has no API or UI. Campaigns are reachable from the shell and the scheduler only. The surface lands with **3.5**, the pre-launch panel, which is where §36's estimates belong; `services.estimate()` already returns them.
 
