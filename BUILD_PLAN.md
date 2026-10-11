@@ -21,6 +21,12 @@ Phases 0, 1 and 2 are complete. Phase 3: 3.1, 3.2 and 3.3 are done. **3.4 is the
 |---|---|---|
 | 3.3h | `Segment`, `Offer` and message `Variant` recorded on every `Message` at plan time. Assignment is deterministic from the enrolment, so a re-plan cannot move somebody between arms. Outcome fields left null and joined in Phase 4 — **capture ships now, attribution ships with the CRM** (§8.10 permits the split, and only in that direction). A `directional` flag computed from the sample size, never chosen | A message can say which segment, offer and variant it belonged to, and two campaigns' arms can be compared on reply rate with the directional label computed |
 
+   **Done.** 30 tests, [ADR 0014](docs/adr/0014-arms-are-derived-not-drawn.md). Arms are a pure function of the enrolment's `public_id` — not `random` (a person would get variant A of step one and variant B of step two, and every row would look fine), and not Python's `hash()` (salted per process, so it would be stable in CI and inconsistent across four workers). The dimension name is part of the hash key, or the offer and variant splits would be perfectly correlated and neither readable alone.
+
+   `OUTCOME_SOURCES` is the list of what is still owed: replies need 3.8, qualified needs §44, demos need §45, paid needs §46. Until each lands the report says **unavailable and names the phase**, never zero — a column of zeros reads as "nobody replied" when it means "we were not listening". `ranked()` never sorts by volume, and `summarise()` leads with the caveat when every arm is under 30 messages, because §8.8's reasoning about prominence applies to the first clause of a sentence as much as to a dashboard tile.
+
+   Two guards: a dimension with messages against it cannot be deleted (the messages would survive as unattributable), and a variant cannot be added once messages exist for that step (the new arm would be exposed to a different week and warmup state).
+
 Phase 3.3 has no API or UI. Campaigns are reachable from the shell and the scheduler only. The surface lands with **3.5**, the pre-launch panel, which is where §36's estimates belong; `services.estimate()` already returns them.
 
 **Frontend direction:** explee.com-class craft (minimal chrome, outcome-led hero, animated pipeline demo, metric-bearing proof, transparent unit pricing) applied to this PRD's own positioning. See Part C.

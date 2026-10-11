@@ -21,6 +21,7 @@ import structlog
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
+from apps.campaigns import assignment
 from apps.campaigns.models import (
     LAUNCHABLE_STATUSES,
     ApprovalMode,
@@ -87,6 +88,33 @@ def add_step(
     )
 
 
+def add_variant(*, step: Any, label: str, subject: str = "", body: str = "") -> Any:
+    """Add a way of writing this step (section 8.10).
+
+    Refuses once messages have been planned against the step. Adding a third
+    variant halfway through would mean the arms were exposed to different
+    windows of the campaign -- different days, a different mailbox warmup
+    state, a different audience remainder -- and the comparison would be
+    between those things as much as between the copy.
+    """
+    from apps.campaigns.experiment_models import Variant
+
+    if Message.all_objects.filter(step=step).exists():
+        raise CampaignError(
+            "Messages have already been written for this step, so adding a "
+            "variant now would compare arms that ran at different times. "
+            "Add variants before launching."
+        )
+
+    return Variant.objects.create(
+        organization=step.organization,
+        step=step,
+        label=label,
+        subject=subject,
+        body=body,
+    )
+
+
 def _pick_mailbox(campaign: Any, *, at: Any = None) -> Any:
     """The mailbox a new enrolment should be assigned to.
 
@@ -113,18 +141,37 @@ def _pick_mailbox(campaign: Any, *, at: Any = None) -> Any:
     return min(usable, key=lambda m: (counts.get(m.pk, 0), m.pk))
 
 
-def enroll(*, campaign: Any, people: Any, leads: Any = None) -> EnrollReport:
+def enroll(
+    *,
+    campaign: Any,
+    people: Any,
+    leads: Any = None,
+    segment: Any = None,
+    offers: Any = None,
+) -> EnrollReport:
     """Put people into a campaign, reporting who could not be.
 
     Returns rather than raises for an unusable person: enrolling three hundred
     people will legitimately skip some, and that is a list to show, not three
     hundred exceptions to handle.
+
+    ``segment`` labels this batch (section 8.10). It applies to everybody in
+    the call rather than being derived per person, because a segment is a
+    description of who the caller decided to approach -- "Kenyan logistics
+    SaaS" is a statement about the list, and two batches with different
+    segments are two calls.
+
+    ``offers`` is the set to split across. One offer means everybody gets it;
+    several means each person is assigned one deterministically and keeps it
+    for the whole sequence. Assignment happens here, at enrolment, so the arm
+    is fixed before a single message is written.
     """
     from apps.compliance.guard import Suppressed, assert_sendable
     from apps.contacts.models import UNSENDABLE_CONTACT_STATUSES
 
     report = EnrollReport()
     lead_by_person = {lead.person_id: lead for lead in (leads or [])}
+    offer_list = [offer for offer in (offers or []) if offer.is_active]
 
     for person in people:
         label = person.email or str(person)
@@ -156,6 +203,7 @@ def enroll(*, campaign: Any, people: Any, leads: Any = None) -> EnrollReport:
                     company=person.company,
                     lead=lead_by_person.get(person.pk),
                     mailbox=_pick_mailbox(campaign),
+                    segment=segment,
                     email_at_enrollment=person.email,
                 )
         except IntegrityError:
@@ -163,6 +211,13 @@ def enroll(*, campaign: Any, people: Any, leads: Any = None) -> EnrollReport:
             # re-running an enrolment with an overlapping list is normal.
             report.duplicates.append(label)
             continue
+
+        # After the insert, because the assignment is keyed on the
+        # enrolment's own public id -- which is what makes it reproducible
+        # rather than a coin flip somebody has to remember to store.
+        if offer_list:
+            enrollment.offer = assignment.assign_offer(enrollment=enrollment, offers=offer_list)
+            enrollment.save(update_fields=["offer", "updated_at"])
 
         report.enrolled.append(enrollment)
 
@@ -381,6 +436,7 @@ __all__ = [
     "CampaignError",
     "EnrollReport",
     "add_step",
+    "add_variant",
     "approve_message",
     "enroll",
     "estimate",

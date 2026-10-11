@@ -19,6 +19,7 @@ from apps.campaigns.campaign_models import (
     SequenceStep,
     next_position,
 )
+from apps.campaigns.experiment_models import Offer, Segment, Variant
 from apps.campaigns.message_models import (
     ATTEMPTED_STATUSES,
     OPEN_ENROLLMENT_STATUSES,
@@ -44,6 +45,9 @@ __all__ = [
     "EnrollmentStatus",
     "Message",
     "MessageStatus",
+    "Offer",
+    "Segment",
     "SequenceStep",
+    "Variant",
     "next_position",
 ]

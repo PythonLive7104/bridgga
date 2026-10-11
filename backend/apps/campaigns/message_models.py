@@ -92,6 +92,28 @@ class Enrollment(TenantOwnedModel):
         related_name="enrollments",
     )
 
+    # --- experiment arms (section 8.10) -----------------------------------
+    #: Who this person is, as a human classified them while building the
+    #: audience. Never randomised -- see ``experiment_models``.
+    segment = models.ForeignKey(
+        "campaigns.Segment",
+        verbose_name=_("segment"),
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="enrollments",
+    )
+    #: What this person is being offered, assigned once and held for the
+    #: whole sequence.
+    offer = models.ForeignKey(
+        "campaigns.Offer",
+        verbose_name=_("offer"),
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="enrollments",
+    )
+
     status = models.CharField(
         _("status"),
         max_length=14,
@@ -210,6 +232,36 @@ class Message(TenantOwnedModel):
         related_name="campaign_messages",
     )
 
+    # --- experiment arms (section 8.10) -----------------------------------
+    #: Copied from the enrolment and the step at plan time, not read through
+    #: them. If somebody moves an enrolment to a different offer next month,
+    #: what was already sent must keep saying what it actually was -- the
+    #: same reasoning as ``to_address`` and the stored body.
+    segment = models.ForeignKey(
+        "campaigns.Segment",
+        verbose_name=_("segment"),
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="messages",
+    )
+    offer = models.ForeignKey(
+        "campaigns.Offer",
+        verbose_name=_("offer"),
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="messages",
+    )
+    variant = models.ForeignKey(
+        "campaigns.Variant",
+        verbose_name=_("variant"),
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="messages",
+    )
+
     status = models.CharField(
         _("status"),
         max_length=18,
@@ -270,6 +322,11 @@ class Message(TenantOwnedModel):
             # The per-mailbox allowance count.
             models.Index(fields=["mailbox", "attempted_at"], name="message_mailbox_attempt_idx"),
             models.Index(fields=["campaign", "status"], name="message_campaign_status_idx"),
+            # The arm report groups on these three.
+            models.Index(
+                fields=["organization", "segment", "offer", "variant"],
+                name="message_arm_idx",
+            ),
         ]
 
     def __str__(self) -> str:

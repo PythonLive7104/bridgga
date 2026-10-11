@@ -58,6 +58,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.campaigns import assignment
 from apps.campaigns.models import (
     ATTEMPTED_STATUSES,
     SENDABLE_STATUSES,
@@ -443,6 +444,14 @@ def plan_next(enrollment: Any, *, now: datetime | None = None) -> Any | None:
     address = enrollment.email_at_enrollment or (enrollment.person.email or "")
     status = MessageStatus.AWAITING_APPROVAL if _needs_approval(campaign) else MessageStatus.PLANNED
 
+    # The experiment arm (section 8.10). Derived from the enrolment, so a
+    # re-plan returns the same variant and cannot silently move somebody
+    # between arms -- which would make the comparison measure a mixture
+    # nobody designed. Copied onto the message rather than read through the
+    # enrolment, so the record survives the enrolment being changed later.
+    variant = assignment.assign_variant(enrollment=enrollment, step=step)
+    subject, body = assignment.copy_for(step=step, variant=variant)
+
     message, created = Message.all_objects.get_or_create(
         enrollment=enrollment,
         step=step,
@@ -454,11 +463,14 @@ def plan_next(enrollment: Any, *, now: datetime | None = None) -> Any | None:
             "status": status,
             "scheduled_for": scheduled_for,
             "to_address": address,
+            "segment": enrollment.segment,
+            "offer": enrollment.offer,
+            "variant": variant,
             # Phase 3.4 replaces these with personalised text. Until then the
-            # template is used as written, so what is stored is still exactly
-            # what will be sent.
-            "subject": step.subject,
-            "body": step.body,
+            # template -- or the variant's copy -- is used as written, so what
+            # is stored is still exactly what will be sent.
+            "subject": subject,
+            "body": body,
             "window_note": note[:255],
         },
     )
