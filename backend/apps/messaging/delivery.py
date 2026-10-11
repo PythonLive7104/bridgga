@@ -108,6 +108,7 @@ def send_message(
     channel: str = "email",
     ignore_window: bool = False,
     postal_address: str = "",
+    at: Any = None,
 ) -> SendResult:
     """Send one message, or explain why it was not sent.
 
@@ -116,6 +117,13 @@ def send_message(
     to record, not an exception to handle four hundred times. A broken
     mailbox *does* raise, because it is not a per-recipient condition and
     continuing would fail identically for everybody.
+
+    ``at`` is the moment the caller is reasoning about, and it defaults to
+    now. A scheduler that decided a mailbox was inside its window and then
+    had this function re-read the wall clock would be two components
+    disagreeing about what time it is -- which at a window boundary means a
+    message approved at 17:59:59 raises here, and in a batch that takes the
+    rest of the pass down with it.
     """
     organization = mailbox.organization
 
@@ -137,8 +145,8 @@ def send_message(
         )
         return SendResult(sent=False, to=message.to, blocked_reason=exc.reason)
 
-    # 2. The mailbox's own limits.
-    check_mailbox(mailbox, ignore_window=ignore_window)
+    # 2. The mailbox's own limits, against the caller's clock.
+    check_mailbox(mailbox, at=at, ignore_window=ignore_window)
 
     # 3. The opt-out, on every message, as a header and in the body.
     token = unsubscribe_tokens.make_token(

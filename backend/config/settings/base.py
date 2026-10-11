@@ -132,6 +132,7 @@ LOCAL_APPS = [
     "apps.leads",
     "apps.compliance",
     "apps.messaging",
+    "apps.campaigns",
     "apps.ai",
     "apps.audit",
     "apps.billing",
@@ -393,6 +394,7 @@ CELERY_TASK_ROUTES = {
     "apps.leads.tasks.*": {"queue": "enrich"},
     "apps.ai.tasks.*": {"queue": "ai"},
     "apps.messaging.tasks.*": {"queue": "send"},
+    "apps.campaigns.tasks.*": {"queue": "send"},
     "apps.analytics.tasks.*": {"queue": "analytics"},
 }
 

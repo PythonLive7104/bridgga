@@ -2,6 +2,20 @@
 
 Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references like **§32** point at PRD sections.
 
+### Decisions log
+
+| Date | Decision |
+|---|---|
+| 2026-10-10 | **`prd1.md` (v2.0) was reviewed and set aside.** It re-scoped the product to conversion diagnosis and demoted outbound. Owner's decision: stay on `prd.md` and finish Phase 3. Review notes are in the session record if the pivot is revisited. |
+| 2026-10-10 | **Bridgga will not handle website-visitor data.** No tracking snippet, no event ingestion, no visitor identifiers. This rules out v2.0's funnel measurement as specified, and rules it out for any future feature too. If funnel numbers are ever needed, they come as daily totals read from the customer's own analytics tool, which stays the only holder of visitor-level data. |
+| 2026-10-10 | **Prospect discovery, the signal engine and opportunity scoring stay in active development.** v2.0 would have frozen them. |
+
+### Progress
+
+Phases 0, 1 and 2 are complete. Phase 3: 3.1, 3.2 and 3.3 are done. **3.4 is the current work.** 894 tests on SQLite, 896 on Postgres — no step should lower that.
+
+Phase 3.3 has no API or UI. Campaigns are reachable from the shell and the scheduler only. The surface lands with **3.5**, the pre-launch panel, which is where §36's estimates belong; `services.estimate()` already returns them.
+
 **Frontend direction:** explee.com-class craft (minimal chrome, outcome-led hero, animated pipeline demo, metric-bearing proof, transparent unit pricing) applied to this PRD's own positioning. See Part C.
 
 ---
@@ -120,7 +134,30 @@ This is the product's actual differentiator (§101). Build it carefully.
 
 1. **Compliance core first** (§62–63): SuppressionEntry, a mandatory suppression check in the send path that cannot be bypassed, unsubscribe tokens and landing page, consent records, regional policy config. Before the first message can be sent, not after.
 2. Mailbox connections: Gmail OAuth, Microsoft Graph, generic SMTP/IMAP, SES/SendGrid/Mailgun/Postmark (§39). Domain verification plus an SPF/DKIM/DMARC checker with guidance.
-3. Campaign, Sequence, and Message models (§36); scheduler with per-mailbox rate limits, warmup ramp, sending windows, recipient-timezone awareness.
+3. Campaign, Sequence, and Message models (§36); scheduler with per-mailbox rate limits, warmup ramp, sending windows, recipient-timezone awareness. **Current work**, in seven steps:
+
+   | Step | Work | Done when |
+   |---|---|---|
+   | 3.3a | `Campaign` and `Sequence` models with the §36 field set; draft → scheduled → running → paused → completed/stopped lifecycle | A campaign can be drafted and its steps ordered |
+   | 3.3b | `Enrollment` — who is in a campaign, which step they are on, why they left. Re-enrolment blocked, per the Phase 3 exit gate | The same person cannot be enrolled twice, and an unsubscribe ends the enrolment |
+   | 3.3c | `Message` — one row per planned send, created before sending, not after. **Unique on (enrolment, sequence step)**, so a duplicate send is impossible by schema rather than by care | Two schedulers running at once cannot send the same follow-up twice |
+   | 3.3d | Scheduler: due selection under row locks; per-mailbox daily and hourly caps counted from `Message` rows; 3.2's warmup ramp and sending window | A mailbox at its cap stops, and the messages it skipped stay planned rather than being lost |
+   | 3.3e | Recipient-timezone targeting. The mailbox window is the hard limit (it protects the sending domain); the recipient's local business hours are the target inside it. When both cannot hold, the mailbox wins and the reason is recorded | A Lagos recipient and a London mailbox produce a send time that is defensible, and says which rule bent |
+   | 3.3f | Celery task on the `send` queue plus a beat entry, calling `delivery.send_message` — the single send door from 3.2. Nothing else may send | The architecture test in `test_compliance.py` still passes |
+   | 3.3g | Tests, plus an ADR for the timezone conflict rule in 3.3e | Suite green on SQLite and Postgres |
+
+   **Done.** 54 tests. Verification against the TryNoBot workspace found four defects no unit test had:
+
+   | Found | Fix |
+   |---|---|
+   | `plan_next` planned step 2 before step 1 had been sent, so a single beat tick would plan a whole sequence and anchor every delay to the enrolment date | One message outstanding per enrolment at a time |
+   | A failed send got no timestamp, so the allowance counted it as free — the opposite of true | Split `attempted_at` from `sent_at`; the allowance counts attempts |
+   | `delivery.send_message` re-read the wall clock, so a message approved at 17:59:59 raised at 18:00:00 — and the exception escaped the pass, taking every remaining message with it | One clock passed through; a mid-pass refusal is held, not raised |
+   | **Two campaigns emailed the same two people twice in one morning.** Every test passed: nothing is duplicated *within* a campaign, which is all `unique(campaign, person)` can see | `person_verdict()` — a 48h floor between messages to one person across every campaign. See ADR 0013's addendum |
+
+   Two ordering decisions came out of the same verification: suppression is asked before the frequency hold, because "never again" outranks "not yet"; and a campaign that has written messages cannot be deleted, because those messages are the §62 record of what was sent.
+
+   The 3.3e rule is [ADR 0013](docs/adr/0013-two-clocks-and-the-mailbox-wins.md): the mailbox window is a hard constraint, the recipient's local hours a preference, and giving up the preference is always recorded on the message.
 4. `PersonalizationAgent` plus approval modes and sample-message preview.
 5. **Pre-launch panel** (§36): estimated audience, estimated AI cost, message volume, compliance warnings, sample messages. Launch is explicitly human-approved (§8.4).
 6. AI Campaign Planner — natural language in, draft campaign out, approval required (§37).
