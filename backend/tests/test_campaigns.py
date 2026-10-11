@@ -45,6 +45,7 @@ from apps.campaigns.models import (
     EnrollmentStatus,
     Message,
     MessageStatus,
+    PersonalizeMode,
     SequenceStep,
 )
 from apps.common.tenancy import tenant_context
@@ -138,6 +139,10 @@ def campaign(organization: Any, owner: Any, mailbox: Any) -> Campaign:
             name="Second depot, Q4",
             created_by=owner,
             approval_mode=ApprovalMode.AUTOMATIC,
+            # Personalisation off: this suite is about scheduling and arms,
+            # and leaving it on would mean every assertion about message text
+            # was really an assertion about the AI stub.
+            personalize_mode=PersonalizeMode.NONE,
         )
         created.mailboxes.add(mailbox)
         services.add_step(

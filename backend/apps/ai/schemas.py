@@ -477,3 +477,76 @@ class ReplyClassification(StrictModel):
     # the rest of the reply is categorised (PRD section 63).
     contains_opt_out: bool = False
     suggested_next_step: str = ""
+
+
+class PersonalizedMessage(StrictModel):
+    """One outbound message written for one person (PRD section 38).
+
+    **The riskiest output in the product.** Everything else an agent produces
+    is shown to the customer, who can disbelieve it. This is sent to a
+    stranger under the customer's name, four hundred times, and nobody reads
+    all four hundred. A fluent invention here is a lie told on the customer's
+    behalf to someone who will remember it.
+
+    So the message is split into the part that makes a claim about the
+    recipient and the part that talks about the seller, because only the first
+    can be checked. ``opening`` is the only field permitted to assert anything
+    about the prospect, and every assertion in it must be supported by
+    ``grounded_in``, which the platform verifies against the material in code.
+    ``body`` and ``call_to_action`` describe the seller's own offer, where the
+    seller is the authority.
+
+    ``omitted_personalization`` is the restraint valve. A prospect about whom
+    nothing specific is known should receive a clearly generic message, not an
+    invented observation -- so saying "nothing specific was available" is a
+    correct answer, and the field exists to make it an easy one.
+    """
+
+    subject: str = Field(
+        max_length=120,
+        description=(
+            "Subject line. Specific and lower-case-ish like a human wrote it. "
+            "No 'Quick question', no company name padding, no emoji."
+        ),
+    )
+    opening: str = Field(
+        default="",
+        max_length=400,
+        description=(
+            "One or two sentences referencing something specific and true "
+            "about the recipient or their company. The ONLY field allowed to "
+            "make a claim about them. Leave empty rather than writing a "
+            "generic flourish."
+        ),
+    )
+    body: str = Field(
+        max_length=900,
+        description=(
+            "What the seller offers and why it connects to the opening. About "
+            "the seller, not about the prospect."
+        ),
+    )
+    call_to_action: str = Field(
+        max_length=200,
+        description=(
+            "One specific, low-friction ask. A question they can answer in a "
+            "line, not a demo booking."
+        ),
+    )
+    grounded_in: list[Evidence] = Field(
+        default_factory=list,
+        max_length=4,
+        description=(
+            "Verbatim quotes from the supplied material supporting every claim "
+            "in `opening`. An opening with a claim and no quote is discarded."
+        ),
+    )
+    omitted_personalization: str = Field(
+        default="",
+        max_length=300,
+        description=(
+            "If `opening` is empty or deliberately generic, what was missing. "
+            "Empty when the opening is specific and supported."
+        ),
+    )
+    confidence: Confidence = Confidence.MEDIUM

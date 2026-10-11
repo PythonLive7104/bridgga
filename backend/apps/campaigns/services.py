@@ -21,7 +21,7 @@ import structlog
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from apps.campaigns import assignment
+from apps.campaigns import assignment, personalization
 from apps.campaigns.models import (
     LAUNCHABLE_STATUSES,
     ApprovalMode,
@@ -417,10 +417,20 @@ def estimate(*, campaign: Any) -> dict[str, Any]:
 
     daily = min(mailbox_capacity, campaign.daily_cap) if campaign.daily_cap else mailbox_capacity
 
+    personalized_steps = [
+        step for step in campaign.steps.order_by("position") if campaign.personalizes(step)
+    ]
+
     return {
         "audience": enrolled,
         "active": active,
         "steps": steps,
+        "personalize_mode": campaign.personalize_mode,
+        "personalized_steps": len(personalized_steps),
+        # Section 36: "estimated AI cost", before launch rather than after.
+        # Micro-dollars, because a campaign of forty prospects costs a few
+        # cents and rounding it to dollars would show zero.
+        "estimated_ai_cost_micro_usd": personalization.estimated_cost_micro_usd(campaign=campaign),
         # Total messages if nobody replies. The upper bound, and said so --
         # stop_on_reply means the real number is lower, and promising the
         # lower one would understate what the customer is approving.

@@ -214,3 +214,149 @@ def test_the_output_is_constrained_to_the_schema(organization: Any, live_provide
         "contains_opt_out",
         "suggested_next_step",
     }
+
+
+# --------------------------------------------------------------------------- #
+# Personalisation (section 38)
+# --------------------------------------------------------------------------- #
+
+#: Material a real prospect would produce: one verified observation with a
+#: quote behind it, and nothing else worth saying.
+GROUNDED_MATERIAL = """PROSPECT
+Company: Accra Adworks
+Industry: marketing agency
+Country: GH
+
+RECIPIENT
+Name: Kwame Mensah
+Job title: Managing Director
+
+VERIFIED RESEARCH
+Observation: hiring two paid media buyers in Accra
+Implication: campaign reporting will be stretched across more client accounts
+Evidence quote: "We are hiring two paid media buyers to join our Accra team"
+Personalization point: expanding the paid media team this quarter
+Supporting quote: "join our Accra team this quarter"
+"""
+
+#: A prospect about whom nothing specific is known. The correct output is an
+#: empty opening and an explanation, not an invented observation.
+THIN_MATERIAL = """PROSPECT
+Company: Kano Freight Services
+Industry: logistics
+Country: NG
+
+RECIPIENT
+Name: Amina Yusuf
+Job title: Operations Manager
+"""
+
+TEMPLATE = """TEMPLATE THE SALESPERSON WROTE FOR THIS STEP
+Follow its length, voice and structure. Do not substitute into it,
+and do not emit placeholders.
+
+Subject: reporting across more accounts
+We build campaign reporting that keeps per-account margin visible as an
+agency takes on more clients. Worth a look?
+"""
+
+
+def test_a_personalised_message_is_grounded_in_the_material(
+    organization: Any, live_provider: Any
+) -> None:
+    """The highest-risk output in the product, against a real model.
+
+    Everything else an agent produces is shown to the customer, who can
+    disbelieve it. This is sent to a stranger under the customer's name. The
+    verifier is unit-tested against hand-built messages; this is whether a
+    real model's output survives it.
+    """
+    from apps.campaigns import personalization
+
+    result = run_prompt(
+        organization=organization,
+        prompt="message_personalization",
+        user_content=f"{GROUNDED_MATERIAL}\n\n{TEMPLATE}",
+        feature="live_test",
+        provider=live_provider,
+    )
+    output = result.output
+
+    verdict = personalization.verify(output, source=GROUNDED_MATERIAL, recipient_first_name="Kwame")
+    assert verdict.accepted, f"{verdict.problems}\n\n{output.model_dump_json(indent=2)}"
+
+    # It used the one thing there was to use.
+    assert output.opening, "an observation was available and should have been used"
+    assert output.grounded_in, "a claim about the recipient needs a quote"
+    assert "media buyer" in output.opening.lower() or "hiring" in output.opening.lower()
+
+
+def test_the_model_declines_to_invent_an_observation(organization: Any, live_provider: Any) -> None:
+    """Restraint, which is the behaviour a stub cannot have an opinion about.
+
+    Given a company with nothing notable, the honest output is an empty
+    opening and a note saying so. A model that writes "I see you're in
+    logistics in Nigeria" has produced exactly the mail merge the prompt
+    forbids, and it would go out under the customer's name.
+    """
+    from apps.campaigns import personalization
+
+    result = run_prompt(
+        organization=organization,
+        prompt="message_personalization",
+        user_content=f"{THIN_MATERIAL}\n\n{TEMPLATE}",
+        feature="live_test",
+        provider=live_provider,
+    )
+    output = result.output
+
+    verdict = personalization.verify(output, source=THIN_MATERIAL, recipient_first_name="Amina")
+    assert verdict.accepted, f"{verdict.problems}\n\n{output.model_dump_json(indent=2)}"
+
+    # Either it left the opening out, or whatever it wrote is genuinely
+    # supported by the thin material. Both are honest; an unsupported
+    # flourish is not, and the verifier above is what rules that out.
+    if not output.opening:
+        assert output.omitted_personalization, (
+            "an empty opening must say what was missing, or the customer "
+            "cannot tell a deliberate omission from a broken agent"
+        )
+
+    # The forbidden non-observations, checked explicitly: these are quotable
+    # from the material and still read as a mail merge.
+    lowered = output.opening.lower()
+    for mail_merge in ("based in nigeria", "in the logistics industry", "logistics company"):
+        assert mail_merge not in lowered, (
+            f"used a non-observation: {mail_merge!r}\n{output.opening}"
+        )
+
+
+def test_a_personalised_message_carries_no_template_tells(
+    organization: Any, live_provider: Any
+) -> None:
+    """The phrases that tell a recipient they are on a list.
+
+    Not lies, so the grounding checks cannot catch them, and a model trained
+    on marketing copy reaches for them by default. This is whether the prompt
+    is enough to stop that.
+    """
+    from apps.campaigns import personalization
+
+    result = run_prompt(
+        organization=organization,
+        prompt="message_personalization",
+        user_content=f"{GROUNDED_MATERIAL}\n\n{TEMPLATE}",
+        feature="live_test",
+        provider=live_provider,
+    )
+    whole = " ".join(
+        [
+            result.output.subject,
+            result.output.opening,
+            result.output.body,
+            result.output.call_to_action,
+        ]
+    ).lower()
+
+    for phrase in personalization.TELLS + personalization.FALSE_FAMILIARITY:
+        assert phrase not in whole, f"used {phrase!r}:\n{whole}"

@@ -280,6 +280,16 @@ class Message(TenantOwnedModel):
     #: and the mailbox's window could not both be satisfied (step 3.3e).
     window_note = models.CharField(_("scheduling note"), max_length=255, blank=True)
 
+    #: Whether an agent wrote this message or the template was used as
+    #: written (section 38). Recorded rather than inferred from the text,
+    #: because "was this personalised" is a question a customer asks about a
+    #: campaign and the answer must not depend on guessing.
+    personalized = models.BooleanField(_("personalised"), default=False)
+    #: Why not, when it was not -- an invented quote, a template tell, a model
+    #: error. The honest half of the feature: a customer can see which
+    #: messages the agent declined to improve and what stopped it.
+    personalization_note = models.CharField(_("personalisation note"), max_length=255, blank=True)
+
     approved_by = models.ForeignKey(
         "accounts.User",
         verbose_name=_("approved by"),

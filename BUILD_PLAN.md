@@ -13,7 +13,9 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1 and 2 are complete. Phase 3: 3.1, 3.2 and 3.3 are done. **3.4 is the current work.** 894 tests on SQLite, 896 on Postgres — no step should lower that.
+Phases 0, 1 and 2 are complete. Phase 3: 3.1, 3.2, 3.3, 3.3h and 3.4 are done. **3.5 is the current work.** 972 tests on SQLite — no step should lower that.
+
+See **Gate U** below for when outside users can test this. The answer is not a phase: it is a deploy and a spend cap.
 
 **§8.10 inserts a step.** Campaign experiments have to be captured now, not reported later: which offer a prospect received is unrecoverable if it was never stored, so every campaign that runs before this exists is permanently unanalysable. It lands as **3.3h** before 3.4, because 3.4 is the personalisation agent and a message variant is exactly the thing 3.4 produces.
 
@@ -171,7 +173,19 @@ This is the product's actual differentiator (§101). Build it carefully.
    Two ordering decisions came out of the same verification: suppression is asked before the frequency hold, because "never again" outranks "not yet"; and a campaign that has written messages cannot be deleted, because those messages are the §62 record of what was sent.
 
    The 3.3e rule is [ADR 0013](docs/adr/0013-two-clocks-and-the-mailbox-wins.md): the mailbox window is a hard constraint, the recipient's local hours a preference, and giving up the preference is always recorded on the message.
-4. `PersonalizationAgent` plus approval modes and sample-message preview.
+4. `PersonalizationAgent` plus approval modes and sample-message preview. **Done.** 34 tests plus 3 live-model tests.
+
+   The agent is **not allowed to know anything**. It is given the seller's profile, the *already verified* reason-to-contact from 2.13, the *already verified* personalization points, the recipient's record, the offer, and the salesperson's template as a shape to follow. It may argue about the seller's product, because the seller is the authority there. It may not introduce one new fact about the prospect — and `build_material()` is the definition of truth that `verify()` checks against, so anything added to it widens what the agent may assert.
+
+   `PersonalizedMessage` splits the message so it can be checked: `opening` is the only field permitted to claim anything about the recipient, and `body`/`call_to_action` describe the seller's own offer. Five rejections, in order of how badly they land on a real person: a fabricated supporting quote (one is enough to lose the whole message — a model that invents its own evidence has made the grounding check agree with it), an opening with no surviving quote, an invented number, a claimed relationship that never existed, and template leakage.
+
+   **A rejected message falls back to the template**, which a human wrote, with the reason recorded on `Message.personalization_note`. A campaign that halts over one bad sentence is worse than one that sends the copy its owner authored.
+
+   `PersonalizeMode` defaults to `FIRST_STEP`: personalisation is one paid call per *message*, so a three-step sequence to four hundred people is twelve hundred calls. The opening has to survive a stranger's two-second judgement; a follow-up is read in the context of the first and works better short. `estimate()` now reports the §36 AI cost before launch, and `preview()` writes real samples from real enrolments without creating any `Message` rows.
+
+   **Measured against the live model**: `gpt-5-mini` at roughly **$0.0015 per message**, so a 400-prospect campaign on `FIRST_STEP` costs about **$0.60** and on `EVERY_STEP` about $1.80 for three steps. Restraint confirmed: given a prospect with nothing notable, the model left the opening empty and wrote "No specific recent activity... was provided", which is the correct answer and the one a stub cannot have an opinion about.
+
+   The live run also found a flaw no unit test would have: the platform wrote "Hi Kwame," and the model opened with "Kwame, I saw you are hiring...", so the message said his name twice in two lines — grounded, truthful, and obviously machine-made to the one person who mattered. Prompt v2 says the greeting is added by the platform, and `strip_salutation()` is the belt to that braces, because a prompt instruction is a request.
 5. **Pre-launch panel** (§36): estimated audience, estimated AI cost, message volume, compliance warnings, sample messages. Launch is explicitly human-approved (§8.4).
 6. AI Campaign Planner — natural language in, draft campaign out, approval required (§37).
 7. Delivery plus provider webhook ingestion: bounces, complaints, opens; sender-reputation monitoring.
@@ -180,6 +194,24 @@ This is the product's actual differentiator (§101). Build it carefully.
 10. Abuse prevention (§64): complaint-rate and volume thresholds to warn, throttle, pause campaign, review, suspend.
 
 **Exit gate:** launch a small real campaign from a connected mailbox, see delivery and bounce events, receive a real reply in the Unified Inbox, and confirm an unsubscribe suppresses that person globally and blocks re-enrollment.
+
+---
+
+### Gate U — when outside users can test this
+
+Asked 2026-10-11, and worth stating as a gate because it is not any phase's exit criterion and would otherwise never arrive.
+
+**The blocker is not a feature. Nothing is deployed.** `infra/` holds a local docker-compose and `ci.yml` has two jobs, `backend` and `frontend`, with no deploy step — Phase 1.13 listed "staging deploy" and it was not built. Until that exists, no external tester can reach the product at all.
+
+| Needed | State |
+|---|---|
+| A hosted environment with a real domain and TLS | **absent** — the only gate that matters |
+| Per-organization AI spend cap | **absent** — each signup is ~$0.12 for the three onboarding calls, plus per-prospect research. Ten testers browsing freely is real money |
+| The §89 dashboard funnel re-pointed, or hidden | **misleading** — it shows "First campaign / First reply / First customer", which a tester cannot reach and will ask about |
+
+**What is already testable the moment it is hosted** — and it is the half worth feedback on, because the Phase 2 exit gate asks exactly this question: the free website audit with no signup, then signup → website → AI company profile → correct it → ICP → markets → scored prospects carrying signals, evidence and a reason to contact.
+
+**What is not**: anything involving sending. 3.1 through 3.4 are backend and API only; the first campaign screens arrive with 3.5.
 
 ---
 

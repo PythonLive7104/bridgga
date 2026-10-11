@@ -16,6 +16,7 @@ from apps.campaigns.campaign_models import (
     Campaign,
     CampaignStatus,
     Channel,
+    PersonalizeMode,
     SequenceStep,
     next_position,
 )
@@ -46,6 +47,7 @@ __all__ = [
     "Message",
     "MessageStatus",
     "Offer",
+    "PersonalizeMode",
     "Segment",
     "SequenceStep",
     "Variant",

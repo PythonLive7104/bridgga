@@ -58,7 +58,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.campaigns import assignment
+from apps.campaigns import assignment, personalization
 from apps.campaigns.models import (
     ATTEMPTED_STATUSES,
     SENDABLE_STATUSES,
@@ -452,6 +452,27 @@ def plan_next(enrollment: Any, *, now: datetime | None = None) -> Any | None:
     variant = assignment.assign_variant(enrollment=enrollment, step=step)
     subject, body = assignment.copy_for(step=step, variant=variant)
 
+    # Personalisation (section 38). Done here, at plan time, rather than when
+    # the message is sent -- so that the text a human approves is the text
+    # that goes out, and so the paid model call sits in the planning task
+    # instead of inside a send pass where it would slow delivery and spend
+    # money per attempt rather than per message.
+    #
+    # It never raises: a rejected or failed personalisation returns the
+    # template, which a human wrote. ``Message.personalization_note`` records
+    # what happened.
+    written = None
+    if campaign.personalizes(step):
+        written = personalization.personalize(
+            organization=enrollment.organization,
+            person=enrollment.person,
+            step=step,
+            subject=subject,
+            body=body,
+            offer=enrollment.offer,
+        )
+        subject, body = written.subject, written.body
+
     message, created = Message.all_objects.get_or_create(
         enrollment=enrollment,
         step=step,
@@ -472,6 +493,8 @@ def plan_next(enrollment: Any, *, now: datetime | None = None) -> Any | None:
             "subject": subject,
             "body": body,
             "window_note": note[:255],
+            "personalized": bool(written and written.personalized),
+            "personalization_note": (written.note if written else "")[:255],
         },
     )
 

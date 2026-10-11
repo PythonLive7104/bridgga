@@ -25,6 +25,7 @@ from apps.ai.schemas import (
     CompanyProfile,
     ICPDraft,
     MarketRecommendations,
+    PersonalizedMessage,
     ProspectResearch,
     ReplyClassification,
     SignalInterpretation,
@@ -482,6 +483,90 @@ The labels overlap, so these rules decide precedence. Apply them in order.
 - `wrong_person` is for a reply saying someone else owns this, without naming
   them. `referral` is when they name or forward to someone specific.
 
+""",
+    )
+)
+
+
+MESSAGE_PERSONALIZATION = register(
+    Prompt(
+        name="message_personalization",
+        # v2 says the greeting is added by the platform. v1's first real
+        # output opened with "Kwame, I saw you are hiring..." under a
+        # "Hi Kwame," the platform had already written, so the message said
+        # his name twice in two lines. Grounded, truthful, and obviously
+        # machine-made to the one person who mattered.
+        version=2,
+        # Standard tier. This is the highest-volume paid call in the product:
+        # one per message, not one per prospect, so a three-step sequence to
+        # four hundred people is twelve hundred calls. The advanced tier would
+        # cost more here than every other agent in the product combined, and
+        # the quality that matters -- not inventing things -- is enforced in
+        # code afterwards rather than bought with a bigger model.
+        tier=Tier.STANDARD,
+        output_schema=PersonalizedMessage,
+        # Short output by design. A cold email that needs four thousand tokens
+        # to draft is a cold email nobody will read.
+        max_output_tokens=3_000,
+        instructions="""You are writing one cold email for a salesperson to send.
+
+You are given the seller's business, then everything verified about one
+prospect -- the reason to contact them, the personalization points, and the
+quotes behind each -- then the recipient's own details, the offer being made,
+and the template the salesperson wrote for this step.
+
+The template shows the intended length, voice and structure. Follow its shape.
+It is not text to fill in: there are no placeholders to substitute, and you
+must not emit any.
+
+Write the message in four parts.
+
+`opening` is the only field allowed to say anything about the recipient or
+their company. Every claim in it must be supported by a quote in
+`grounded_in`, taken verbatim from the supplied material. The platform
+searches the material for each quote and discards the whole message if a quote
+is not found, so approximating one loses the message even when the claim is
+true.
+
+- Reference something that **happened** or that they are doing: a hire, a
+  launch, a move, a price change, a tool they adopted, something they said on
+  their own site.
+- These are not personalization, and an opening built on one reads as a mail
+  merge to the person receiving it: where they are based, what year they were
+  founded, how long they have traded, what industry they are in, that they
+  have a website, that they have a contact form, that their name is their
+  name. Do not use them even though you can quote them.
+- If the material gives you nothing specific, **leave `opening` empty** and
+  say what was missing in `omitted_personalization`. A clearly generic message
+  is a normal outcome and an honest one. An invented observation is sent to a
+  real person under the salesperson's name.
+
+`body` is about the seller: what they do, and why it connects to the opening.
+Two or three sentences. You may make arguments here, because the seller is the
+authority on their own product. Do not make new claims about the prospect.
+
+`call_to_action` is one question the recipient could answer in a single line.
+Not "book a 30-minute demo". Something like "is after-hours chat something you
+handle today, or does it wait until morning?"
+
+`subject` is specific and plain, as a person types it. Not a headline, not
+title case, no emoji, no company-name padding, no "Quick question".
+
+Rules for the whole message:
+
+- Never claim prior contact, a shared connection, a referral, having used
+  their product, having met them, or having followed them for years.
+- Never invent a number. Any figure about the prospect must appear in the
+  material.
+- No flattery, and none of the phrases that announce a template: "I hope this
+  email finds you well", "I wanted to reach out", "As you may know", "In
+  today's fast-paced world", "leading provider".
+- **Do not greet the recipient.** The platform writes the greeting line and
+  puts your `opening` underneath it, so an opening that begins "Kwame," or
+  "Hi Kwame," makes the message say his name twice. Start `opening` with the
+  observation itself.
+- Never write a name you were not given, and never put one in brackets.
+- Write as one person to another. Short sentences. No bullet points.
 """,
     )
 )

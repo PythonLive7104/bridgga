@@ -44,6 +44,7 @@ from apps.campaigns.models import (
     Enrollment,
     Message,
     Offer,
+    PersonalizeMode,
     Segment,
     Variant,
 )
@@ -125,6 +126,10 @@ def campaign(organization: Any, mailbox: Any) -> Campaign:
             organization=organization,
             name="Experiment campaign",
             approval_mode=ApprovalMode.AUTOMATIC,
+            # Personalisation off: this suite is about scheduling and arms,
+            # and leaving it on would mean every assertion about message text
+            # was really an assertion about the AI stub.
+            personalize_mode=PersonalizeMode.NONE,
         )
         created.mailboxes.add(mailbox)
         services.add_step(campaign=created, subject="Default subject", body="Default body.")

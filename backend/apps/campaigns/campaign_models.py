@@ -71,6 +71,26 @@ class ApprovalMode(models.TextChoices):
     AUTOMATIC = "automatic", _("Send automatically")
 
 
+class PersonalizeMode(models.TextChoices):
+    """How much of a sequence gets written per person (section 38).
+
+    This is a cost control as much as a quality one. Personalisation is one
+    paid model call *per message*, not per prospect, so a three-step sequence
+    to four hundred people is twelve hundred calls -- the highest-volume spend
+    in the product by a wide margin.
+
+    ``FIRST_STEP`` is the default because that is where the money earns its
+    keep. The opening message has to survive a stranger's two-second
+    judgement; a follow-up is read in the context of the first and works
+    better when it is short and plainly a nudge. Personalising every step
+    triples the bill to improve the message that matters least.
+    """
+
+    NONE = "none", _("Use the template as written")
+    FIRST_STEP = "first_step", _("Personalise the first message only")
+    EVERY_STEP = "every_step", _("Personalise every message")
+
+
 class Channel(models.TextChoices):
     EMAIL = "email", _("Email")
     #: Section 40, gated on template approval. Present so that a campaign's
@@ -117,6 +137,12 @@ class Campaign(TenantOwnedModel):
         max_length=16,
         choices=ApprovalMode.choices,
         default=ApprovalMode.REVIEW_FIRST,
+    )
+    personalize_mode = models.CharField(
+        _("personalisation"),
+        max_length=12,
+        choices=PersonalizeMode.choices,
+        default=PersonalizeMode.FIRST_STEP,
     )
     #: How many messages ``REVIEW_FIRST`` holds back for sign-off.
     review_first_count = models.PositiveSmallIntegerField(_("messages to review"), default=5)
@@ -200,6 +226,14 @@ class Campaign(TenantOwnedModel):
                 set(),
             )
         return super().delete(*args, **kwargs)
+
+    def personalizes(self, step: Any) -> bool:
+        """Whether this step's messages are written per person."""
+        if self.personalize_mode == PersonalizeMode.EVERY_STEP:
+            return True
+        if self.personalize_mode == PersonalizeMode.FIRST_STEP:
+            return bool(getattr(step, "is_first", False))
+        return False
 
     @property
     def is_sendable(self) -> bool:
@@ -307,6 +341,7 @@ __all__ = [
     "Campaign",
     "CampaignStatus",
     "Channel",
+    "PersonalizeMode",
     "SequenceStep",
     "next_position",
 ]
