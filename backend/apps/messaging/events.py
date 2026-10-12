@@ -144,9 +144,7 @@ def recount(mailbox: Any) -> Any:
     from apps.campaigns.models import ATTEMPTED_STATUSES, Message
     from apps.messaging.models import MailboxConnection
 
-    sent = Message.all_objects.filter(
-        mailbox=mailbox, status__in=ATTEMPTED_STATUSES
-    ).count()
+    sent = Message.all_objects.filter(mailbox=mailbox, status__in=ATTEMPTED_STATUSES).count()
     bounced = (
         MessageEvent.all_objects.filter(mailbox=mailbox, event_type=EventType.BOUNCED)
         .values("recipient")
@@ -237,9 +235,7 @@ def apply_effects(event: MessageEvent) -> list[str]:
     return suppressed
 
 
-def ingest(
-    *, mailbox: Any, events: list[InboundEvent], provider: str = ""
-) -> IngestReport:
+def ingest(*, mailbox: Any, events: list[InboundEvent], provider: str = "") -> IngestReport:
     """Store and act on a batch of provider events.
 
     Each event is handled in its own transaction. One malformed event in a

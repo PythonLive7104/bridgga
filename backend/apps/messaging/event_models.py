@@ -84,9 +84,7 @@ class BounceKind(models.TextChoices):
 
 #: Events that change what the product may do: counted against reputation, or
 #: acted on by suppressing somebody.
-CONSEQUENTIAL_EVENTS = frozenset(
-    {EventType.BOUNCED, EventType.COMPLAINED, EventType.UNSUBSCRIBED}
-)
+CONSEQUENTIAL_EVENTS = frozenset({EventType.BOUNCED, EventType.COMPLAINED, EventType.UNSUBSCRIBED})
 
 #: Events that count toward a mailbox's reputation figures (section 39).
 #: ``DEFERRED`` is excluded: a greylisted message usually arrives on the
@@ -216,9 +214,7 @@ class MessageEvent(TenantOwnedModel):
                 fields=["mailbox", "event_type", "occurred_at"],
                 name="event_mailbox_type_idx",
             ),
-            models.Index(
-                fields=["organization", "recipient"], name="event_org_recipient_idx"
-            ),
+            models.Index(fields=["organization", "recipient"], name="event_org_recipient_idx"),
         ]
 
     def __str__(self) -> str:

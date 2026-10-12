@@ -40,6 +40,7 @@ router.register("campaigns", views.CampaignViewSet, basename="campaign")
 router.register("campaign-messages", views.CampaignMessageViewSet, basename="campaignmessage")
 router.register("campaigns-segments", views.SegmentViewSet, basename="segment")
 router.register("campaigns-offers", views.OfferViewSet, basename="offer")
+router.register("conversations", views.ConversationViewSet, basename="conversation")
 
 WEBHOOK_PATHS = [
     # Public and unauthenticated by necessity: a provider cannot hold a
@@ -49,6 +50,14 @@ WEBHOOK_PATHS = [
         "webhooks/<str:provider>/<str:token>",
         views.ProviderWebhookView.as_view(),
         name="provider-webhook",
+    ),
+    # Separate path from the delivery webhook above: a provider posts
+    # delivery events and forwarded replies to different URLs, and reading a
+    # reply out of a bounce payload would be guesswork.
+    path(
+        "inbound/<str:provider>/<str:token>",
+        views.InboundWebhookView.as_view(),
+        name="inbound-webhook",
     ),
 ]
 

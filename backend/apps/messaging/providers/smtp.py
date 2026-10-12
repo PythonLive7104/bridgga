@@ -121,8 +121,16 @@ class SmtpProvider(EmailProvider):
             message["Reply-To"] = mailbox.reply_to
 
         for key, value in (headers or {}).items():
-            if value:
-                message[key] = value
+            if not value:
+                continue
+            # Replace, not append. ``message[key] = value`` on an
+            # ``EmailMessage`` *adds* a header, so a caller supplying
+            # ``Message-ID`` -- which 3.8 does, so a reply can be threaded
+            # back to the message it answers -- would produce two of them.
+            # Two Message-ID headers is malformed and some receiving servers
+            # reject it outright.
+            del message[key]
+            message[key] = value
 
         message.set_content(text)
         if html:

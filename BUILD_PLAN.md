@@ -13,7 +13,7 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1 and 2 are complete. Phase 3: 3.1 through 3.7 are done. **3.8 is the current work.** 1080 tests on SQLite — no step should lower that.
+Phases 0, 1 and 2 are complete. Phase 3: 3.1 through 3.8 are done. **3.9 is the current work** — the Unified Inbox (§43), which is the screen over what 3.8 just started recording. 1149 tests on SQLite — no step should lower that.
 
 See **Gate U** below for when outside users can test this. The answer is not a phase: it is a deploy and a spend cap.
 
@@ -227,7 +227,23 @@ This is the product's actual differentiator (§101). Build it carefully.
    Verified over real HTTP: five spoofing attempts (unsigned, forged, hour-old replay, body swapped after signing, guessed token) all returned an identical 400 with zero events and zero suppressions; a genuine hard bounce suppressed the address, marked the person, moved the counter, and the 3.1 guard then refused to send to them.
 
    Two test-infrastructure findings as well. `workday()` rounded *down* to the hour, so run during business hours it returned a moment already past and six scheduler tests failed — it had only ever been run outside those hours. And DRF throttle state lives in the cache and outlived a test, so a suite that hammers an anonymous endpoint spent the burst allowance and the *next* file got 429s; `_clear_throttles` in `conftest.py` removes that whole class of order-dependent failure.
-8. Reply sync (Gmail / Graph / IMAP / inbound webhooks), thread matching, `Conversation` model.
+8. Reply sync (Gmail / Graph / IMAP / inbound webhooks), thread matching, `Conversation` model. **Done.** 64 tests, [ADR 0017](docs/adr/0017-a-reply-is-not-whatever-arrives.md).
+
+   Three things make this harder than it sounds, and each has a wrong answer that looks right in testing.
+
+   **Everything that arrives looks like a reply.** An out-of-office, a bounce delivered as mail, a list digest and a genuine answer all land in the same folder. `is_human` is what separates them: a machine message never stops a sequence and never puts a thread in "needs a response", but it *is* stored — "back on the 14th" is worth knowing. Headers are checked before the subject, because a human can genuinely write "I am out of the office next week" and a header cannot be written by accident.
+
+   **Every reply contains our own footer**, which says "To stop receiving these". A keyword check against the whole body matches *every reply we ever receive* and would suppress somebody for writing "sure, happy to talk". So the opt-out check reads `new_text` — quoted history and signature stripped — and only its **first paragraph**, because quote-stripping will eventually meet a client nobody has seen. Two layers, because a false opt-out loses a prospect silently and a missed one is a compliance failure.
+
+   **Threading is sometimes a guess.** Four strategies recorded in descending certainty, and **only a certain match stops a sequence**: a wrong stop drops somebody out of a campaign invisibly, while a missed stop is one extra follow-up that is visible and recoverable.
+
+   To make exact threading possible at all, `Message.rfc_message_id` is now chosen at **plan time** from the row's own `public_id` and handed to the provider. Relying on the id the provider returns leaves a gap: a worker that dies between the send succeeding and the id being saved has put a message in somebody's inbox whose answer we can never recognise. That exposed a latent bug — `message[key] = value` on a Python `EmailMessage` *appends*, so supplying a `Message-ID` through the existing header loop produced two of them, which is malformed and rejected by some servers.
+
+   A conversation is keyed on `(person, mailbox)`, not the campaign: somebody emailed by two campaigns who answers once has had one conversation with the business. IMAP opens the folder **read-only** (the mailbox may be one a human reads by hand), the cursor is derived from the newest stored reply rather than a stored pointer, and Gmail/Graph refuse with a message naming the IMAP route that works today.
+
+   One xfailing test records what keyword matching cannot do: *"How does your unsubscribe handling work for our own campaigns?"* is indistinguishable from a request, and §42's classification agent in 4.1 is where that gets resolved.
+
+   Verified against the workspace with a reply quoting the real footer back: threaded exactly, **not** read as an opt-out, reduced to the one sentence the person wrote, enrolment moved to `replied`, follow-up cancelled. An out-of-office left its enrolment active. A "remove me" suppressed and the 3.1 guard then refused the address. The first reply re-delivered stored nothing.
 9. **Unified Inbox** (§43) with AI summary, recommended response, CRM stage, next action.
 10. Abuse prevention (§64): complaint-rate and volume thresholds to warn, throttle, pause campaign, review, suspend.
 

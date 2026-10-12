@@ -308,6 +308,12 @@ class MailboxConnection(TenantOwnedModel):
         return bool(self.domain_report.get("ready_to_send"))
 
 
+from apps.messaging.conversation_models import (  # noqa: E402
+    Conversation,
+    ConversationState,
+    InboundMessage,
+    MatchStrategy,
+)
 from apps.messaging.event_models import (  # noqa: E402
     BounceKind,
     EventType,
@@ -322,9 +328,13 @@ __all__ = [
     "WARMUP_DAILY_INCREASE",
     "WARMUP_START",
     "BounceKind",
+    "Conversation",
+    "ConversationState",
     "EventType",
+    "InboundMessage",
     "MailboxConnection",
     "MailboxProvider",
     "MailboxStatus",
+    "MatchStrategy",
     "MessageEvent",
 ]

@@ -58,9 +58,7 @@ logger = structlog.get_logger(__name__)
 
 #: The employee ranges the data model actually stores. A model that invents
 #: "50-100" would produce a filter that matches nothing, silently.
-VALID_EMPLOYEE_RANGES = frozenset(
-    {"1-10", "11-50", "51-200", "201-500", "501-1000", "1000+"}
-)
+VALID_EMPLOYEE_RANGES = frozenset({"1-10", "11-50", "51-200", "201-500", "501-1000", "1000+"})
 
 #: An address or a domain in the prose means the model named a prospect, which
 #: is the one thing the plan is not allowed to contain.
@@ -115,9 +113,7 @@ def verify(plan: CampaignPlan) -> PlanVerdict:
         )
 
     bad_ranges = [
-        value
-        for value in plan.targeting.employee_ranges
-        if value not in VALID_EMPLOYEE_RANGES
+        value for value in plan.targeting.employee_ranges if value not in VALID_EMPLOYEE_RANGES
     ]
     if bad_ranges:
         problems.append(
@@ -183,9 +179,7 @@ def audience_estimate(*, organization: Any, plan: CampaignPlan) -> dict[str, Any
             technologies=filters.technologies,
             contactable_only=True,
         )
-        without_signals = search_companies(
-            organization=organization, filters=relaxed
-        ).count()
+        without_signals = search_companies(organization=organization, filters=relaxed).count()
 
     note = ""
     if matching == 0 and without_signals == 0:
@@ -233,9 +227,7 @@ class Planned:
         }
 
 
-def plan(
-    *, organization: Any, brief: str, icp: Any = None, provider: Any = None
-) -> Planned:
+def plan(*, organization: Any, brief: str, icp: Any = None, provider: Any = None) -> Planned:
     """Draft a campaign from a sentence. Creates nothing.
 
     Raises nothing either: a model failure or a rejected plan comes back as
@@ -277,9 +269,7 @@ def plan(
             organization_id=str(organization.public_id),
             problems=verdict.problems[:3],
         )
-        return Planned(
-            plan=drafted, problems=verdict.problems, accepted=False, job=result.job
-        )
+        return Planned(plan=drafted, problems=verdict.problems, accepted=False, job=result.job)
 
     return Planned(
         plan=drafted,
@@ -289,9 +279,7 @@ def plan(
     )
 
 
-def accept(
-    *, organization: Any, plan: CampaignPlan, user: Any = None, name: str = ""
-) -> Any:
+def accept(*, organization: Any, plan: CampaignPlan, user: Any = None, name: str = "") -> Any:
     """Turn an approved plan into a draft campaign.
 
     A **draft**: no mailbox attached, nobody enrolled, nothing scheduled.

@@ -584,8 +584,7 @@ class PlanTargeting(StrictModel):
         default_factory=list,
         max_length=6,
         description=(
-            "Only from: 1-10, 11-50, 51-200, 201-500, 501-1000, 1000+. "
-            "Anything else is discarded."
+            "Only from: 1-10, 11-50, 51-200, 201-500, 501-1000, 1000+. Anything else is discarded."
         ),
     )
     technologies: list[str] = Field(

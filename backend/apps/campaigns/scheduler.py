@@ -498,6 +498,14 @@ def plan_next(enrollment: Any, *, now: datetime | None = None) -> Any | None:
         },
     )
 
+    if created and not message.rfc_message_id:
+        # Derived from the row's own id, so an inbound In-Reply-To resolves
+        # to exactly one message with no heuristics. Set after creation
+        # because it needs the public_id the insert generated.
+        domain = enrollment.mailbox.domain or "localhost"
+        message.rfc_message_id = f"<{message.public_id}@{domain}>"
+        message.save(update_fields=["rfc_message_id", "updated_at"])
+
     if created and enrollment.last_position < step.position:
         enrollment.last_position = step.position
         enrollment.save(update_fields=["last_position", "updated_at"])
@@ -690,6 +698,11 @@ def send_one(message: Any, *, now: datetime | None = None, provider: Any = None)
                     campaign_id=str(campaign.public_id),
                     message_id=str(locked.public_id),
                     person=locked.person,
+                    # So the reply can be threaded back to this row. The
+                    # provider replaces its own generated id with this one.
+                    headers=(
+                        {"Message-ID": locked.rfc_message_id} if locked.rfc_message_id else {}
+                    ),
                 ),
                 provider=provider,
                 at=now,

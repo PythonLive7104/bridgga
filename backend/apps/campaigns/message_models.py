@@ -276,6 +276,17 @@ class Message(TenantOwnedModel):
     subject = models.CharField(_("subject"), max_length=500, blank=True)
     body = models.TextField(_("body"), blank=True)
 
+    #: The RFC 5322 ``Message-ID`` this message is sent with, set at plan
+    #: time rather than read back from the provider (section 38, 3.8).
+    #:
+    #: Threading a reply means matching its ``In-Reply-To`` against something
+    #: we sent. Relying on the id the provider *returns* leaves a gap: if the
+    #: worker dies between the send succeeding and the id being saved, the
+    #: message is in somebody's inbox and we can never recognise the answer.
+    #: Deciding it beforehand closes that, and because it embeds this row's
+    #: own ``public_id`` the match is an exact lookup rather than a guess.
+    rfc_message_id = models.CharField(_("Message-ID"), max_length=255, blank=True, db_index=True)
+
     #: Why ``scheduled_for`` is what it is, when the recipient's local hours
     #: and the mailbox's window could not both be satisfied (step 3.3e).
     window_note = models.CharField(_("scheduling note"), max_length=255, blank=True)

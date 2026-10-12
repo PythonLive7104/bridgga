@@ -49,7 +49,7 @@ from apps.intelligence.models import (
 )
 from apps.leads.models import ImportJob, ScoringProfile
 from apps.leads.scoring_models import DEFAULT_WEIGHTS, ScoreComponent, merge_weights
-from apps.messaging.models import MailboxConnection
+from apps.messaging.models import Conversation, InboundMessage, MailboxConnection
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
 from apps.organizations.roles import Role, capabilities_for
 
@@ -685,9 +685,7 @@ class MailboxSerializer(serializers.ModelSerializer):
     #: Write-only for the same reason as the sending credential. Unlike the
     #: credential, a customer has to paste this one *into* the provider's
     #: console, so the URL it belongs to is returned and the secret is not.
-    webhook_secret = serializers.CharField(
-        write_only=True, required=False, allow_blank=True
-    )
+    webhook_secret = serializers.CharField(write_only=True, required=False, allow_blank=True)
     has_webhook_secret = serializers.BooleanField(read_only=True)
     webhook_url = serializers.SerializerMethodField()
     domain = serializers.CharField(read_only=True)
@@ -1618,3 +1616,94 @@ class CampaignPlanAcceptSerializer(serializers.Serializer):
 
     plan = serializers.JSONField()
     name = serializers.CharField(required=False, allow_blank=True, max_length=200)
+
+
+class InboundMessageSerializer(serializers.ModelSerializer):
+    """One arrived email (PRD sections 42, 43).
+
+    ``new_text`` is returned alongside ``body`` because they answer different
+    questions: the body is the record, and the new text is what this person
+    wrote *this time*. An inbox preview built from the body shows our own
+    quoted footer back to us.
+    """
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    matched_with_certainty = serializers.BooleanField(read_only=True)
+    replying_to_subject = serializers.CharField(source="replying_to.subject", read_only=True)
+
+    class Meta:
+        model = InboundMessage
+        fields = [
+            "id",
+            "from_address",
+            "from_name",
+            "subject",
+            "body",
+            "new_text",
+            "is_human",
+            "auto_reply_kind",
+            "opt_out_detected",
+            "matched_by",
+            "matched_with_certainty",
+            "replying_to_subject",
+            "source",
+            "received_at",
+        ]
+        read_only_fields = fields
+
+
+class ConversationSerializer(serializers.ModelSerializer):
+    """A thread with one person (PRD section 43)."""
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    person_name = serializers.CharField(source="person.full_name", read_only=True)
+    person_email = serializers.CharField(source="person.email", read_only=True)
+    company_name = serializers.CharField(source="company.name", read_only=True)
+    campaign_name = serializers.CharField(source="campaign.name", read_only=True)
+    mailbox = serializers.CharField(source="mailbox.email_address", read_only=True)
+    owner_email = serializers.CharField(source="owner.email", read_only=True)
+    has_human_reply = serializers.BooleanField(read_only=True)
+    latest = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Conversation
+        fields = [
+            "id",
+            "person_name",
+            "person_email",
+            "company_name",
+            "campaign_name",
+            "mailbox",
+            "subject",
+            "state",
+            "matched_by",
+            "inbound_count",
+            "human_inbound_count",
+            "has_human_reply",
+            "first_sent_at",
+            "last_inbound_at",
+            "last_outbound_at",
+            "closed_at",
+            "owner_email",
+            "latest",
+            "created_at",
+        ]
+        read_only_fields = [field for field in fields if field not in {"state", "subject"}]
+
+    def get_latest(self, obj: Conversation) -> dict | None:
+        """The most recent arrival, so a list does not need a second request.
+
+        Prefers the latest *human* message: a thread whose newest entry is an
+        out-of-office should still preview what the person actually said.
+        """
+        messages = list(obj.inbound.order_by("-received_at")[:5])
+        if not messages:
+            return None
+        latest = next((m for m in messages if m.is_human), messages[0])
+        return {
+            "from_address": latest.from_address,
+            "preview": latest.new_text[:280],
+            "is_human": latest.is_human,
+            "auto_reply_kind": latest.auto_reply_kind,
+            "received_at": latest.received_at,
+        }

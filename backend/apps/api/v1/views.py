@@ -63,7 +63,7 @@ from apps.leads.models import ImportJob, ScoringProfile
 from apps.leads.scoring_models import default_weights
 from apps.messaging import dns_checks
 from apps.messaging import services as messaging_services
-from apps.messaging.models import MailboxConnection
+from apps.messaging.models import Conversation, MailboxConnection
 from apps.organizations import onboarding as onboarding_state
 from apps.organizations import services
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
@@ -2124,9 +2124,7 @@ class CampaignPlannerView(APIView):
         elif ICP.objects.filter(is_active=True).exists():
             icp = ICP.objects.filter(is_active=True).first()
 
-        drafted = planner.plan(
-            organization=request.organization, brief=data["brief"], icp=icp
-        )
+        drafted = planner.plan(organization=request.organization, brief=data["brief"], icp=icp)
         return Response(drafted.as_dict())
 
 
@@ -2261,10 +2259,194 @@ class ProviderWebhookView(APIView):
             return Response({"received": 0, "ignored": 1})
 
         with unscoped():
-            report = event_services.ingest(
-                mailbox=mailbox, events=inbound, provider=provider
-            )
+            report = event_services.ingest(mailbox=mailbox, events=inbound, provider=provider)
         return Response({"received": len(inbound), **report.as_dict()})
 
     def _refused(self) -> Response:
         return Response({"type": "webhook_refused", "detail": "Refused."}, status=400)
+
+
+class ConversationViewSet(TenantScopedViewSet):
+    """Threads with people (PRD sections 42 and 43).
+
+    Read-mostly: the only writable field is ``state``, because everything
+    else about a conversation is a consequence of messages arriving. A
+    writable ``inbound_count`` would be a number somebody could set to
+    something untrue.
+    """
+
+    queryset = Conversation.objects.all()
+    serializer_class = s.ConversationSerializer
+    required_capability = Capability.CONVERSATION_VIEW
+    write_capability = Capability.CONVERSATION_REPLY
+    search_fields = ["subject", "person__full_name", "person__email"]
+    filterset_fields = ["state", "campaign__public_id"]
+    # Page numbers, for the same reason as the ranked prospect list.
+    # CursorPagination imposes (-created_at, -id) on whatever it is handed,
+    # which would sort an inbox by when each thread was *opened* rather than
+    # by who replied most recently -- and "newest reply first" is the whole
+    # point of an inbox. It also wants a total, which cursors cannot give.
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self) -> Any:
+        return (
+            super()
+            .get_queryset()
+            .select_related("person", "company", "campaign", "mailbox", "owner")
+            .prefetch_related("inbound")
+        )
+
+    @extend_schema(responses={200: s.InboundMessageSerializer(many=True)})
+    @action(detail=True, methods=["get"])
+    def messages(self, request: Request, **kwargs: Any) -> Response:
+        """Everything that arrived in this thread, oldest first."""
+        conversation = self.get_object()
+        rows = conversation.inbound.select_related("replying_to").order_by("received_at")
+        return Response(s.InboundMessageSerializer(rows, many=True).data)
+
+    @extend_schema(request=None, responses={200: s.ConversationSerializer})
+    @action(detail=True, methods=["post"])
+    def close(self, request: Request, **kwargs: Any) -> Response:
+        """Mark a thread as dealt with."""
+        conversation = self.get_object()
+        conversation.close()
+        return Response(self.get_serializer(conversation).data)
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class InboundWebhookView(APIView):
+    """Receive a forwarded reply from a provider (PRD sections 42, 108).
+
+    The same contract as the delivery webhook in 3.7, and for a stronger
+    reason: a forged inbound message could stop a campaign, open a thread
+    that never happened, or -- since the body is checked for an opt-out --
+    suppress an address. So the signature is verified against the raw body
+    before anything is parsed, every refusal is identical, and a mailbox
+    without a stored secret refuses everything.
+    """
+
+    authentication_classes: list[Any] = []
+    permission_classes: list[Any] = []
+    throttle_classes = [AnonBurstThrottle]
+
+    @extend_schema(
+        request={"application/json": {"type": "object"}},
+        responses={200: {"type": "object"}, 400: {"type": "object"}},
+        parameters=[
+            OpenApiParameter("provider", str, OpenApiParameter.PATH),
+            OpenApiParameter("token", str, OpenApiParameter.PATH),
+        ],
+    )
+    def post(self, request: Request, provider: str, token: str) -> Response:
+        from apps.messaging import inbound as inbound_services
+        from apps.messaging import webhooks
+
+        body = request.body or b""
+
+        with unscoped():
+            mailbox = (
+                MailboxConnection.all_objects.select_related("organization")
+                .filter(webhook_token=token, provider=provider)
+                .first()
+            )
+        if mailbox is None:
+            logger.warning("inbound_unknown_token", provider=provider)
+            return self._refused()
+
+        try:
+            webhooks.verify(
+                provider=provider,
+                body=body,
+                headers=dict(request.headers),
+                secret=mailbox.get_webhook_secret(),
+            )
+        except webhooks.WebhookRefused as exc:
+            logger.warning(
+                "inbound_refused",
+                provider=provider,
+                mailbox=mailbox.email_address,
+                reason=str(exc)[:200],
+            )
+            return self._refused()
+
+        try:
+            payload = json.loads(body or b"{}")
+        except ValueError:
+            return self._refused()
+
+        message = _inbound_from_payload(provider=provider, payload=payload)
+        if message is None:
+            # A payload shape this product does not read. Accepted so the
+            # provider stops retrying it.
+            return Response({"received": 0, "ignored": 1})
+
+        with unscoped():
+            report = inbound_services.ingest(mailbox=mailbox, messages=[message])
+        return Response({"received": 1, **report.as_dict()})
+
+    def _refused(self) -> Response:
+        return Response({"type": "webhook_refused", "detail": "Refused."}, status=400)
+
+
+def _inbound_from_payload(*, provider: str, payload: dict[str, Any]) -> Any:
+    """One provider's inbound-parse payload as an ``Inbound``.
+
+    Each provider names these fields differently and all of them offer the
+    raw MIME message as well. The raw form is preferred where present,
+    because then the same parser handles webhook and IMAP arrivals and there
+    is one place for header decoding, quote stripping and auto-reply
+    detection to be wrong.
+    """
+    from apps.messaging.inbound import Inbound
+    from apps.messaging.sync import to_inbound
+
+    raw = (
+        payload.get("raw")
+        or payload.get("RawEmail")
+        or payload.get("body-mime")
+        or payload.get("email")
+    )
+    if isinstance(raw, str) and "Message-ID" in raw:
+        return to_inbound(raw.encode(errors="replace"), source=provider)
+
+    message_id = str(
+        payload.get("MessageID")
+        or payload.get("Message-Id")
+        or payload.get("message-id")
+        or payload.get("message_id")
+        or ""
+    )
+    sender = str(payload.get("From") or payload.get("sender") or payload.get("from") or "")
+    if not (message_id and sender):
+        return None
+
+    headers = payload.get("headers") or payload.get("Headers") or {}
+    if isinstance(headers, list):
+        # Postmark sends a list of {Name, Value}.
+        headers = {
+            str(entry.get("Name", "")).lower(): str(entry.get("Value", ""))
+            for entry in headers
+            if isinstance(entry, dict)
+        }
+
+    return Inbound(
+        rfc_message_id=message_id if message_id.startswith("<") else f"<{message_id}>",
+        from_address=_only_address(sender),
+        from_name="",
+        to_address=_only_address(
+            str(payload.get("To") or payload.get("recipient") or payload.get("to") or "")
+        ),
+        subject=str(payload.get("Subject") or payload.get("subject") or ""),
+        body=str(payload.get("TextBody") or payload.get("body-plain") or payload.get("text") or ""),
+        in_reply_to=str(headers.get("in-reply-to") or ""),
+        references=str(headers.get("references") or ""),
+        headers={str(key).lower(): str(value) for key, value in headers.items()},
+        source=provider,
+    )
+
+
+def _only_address(value: str) -> str:
+    from email.utils import getaddresses
+
+    found = getaddresses([value or ""])
+    return (found[0][1] if found else "").strip().lower()

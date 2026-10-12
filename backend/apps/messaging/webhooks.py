@@ -151,9 +151,7 @@ def verify_mailgun(*, body: bytes, headers: dict[str, str], secret: str) -> None
 
     _fresh(stamp)
 
-    expected = hmac.new(
-        secret.encode(), f"{stamp}{token}".encode(), hashlib.sha256
-    ).hexdigest()
+    expected = hmac.new(secret.encode(), f"{stamp}{token}".encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(given, expected):
         raise WebhookRefused("The signature does not match.")
 
