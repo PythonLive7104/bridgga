@@ -68,6 +68,7 @@ from apps.campaigns.models import (
     Message,
     MessageStatus,
 )
+from apps.compliance import abuse
 from apps.compliance.guard import Suppressed, assert_sendable
 from apps.messaging.delivery import NotSendable, OutboundMessage, check_mailbox, send_message
 
@@ -664,6 +665,13 @@ def send_one(message: Any, *, now: datetime | None = None, provider: Any = None)
             )
         except Suppressed as exc:
             return _record_blocked(locked, enrollment, exc.reason)
+
+        # Section 64. Checked here rather than left to the mailbox statuses
+        # it set, so the *reason* travels with the refusal -- a campaign that
+        # silently sends nothing is a support ticket.
+        paused, why = abuse.is_sending_paused(locked.organization)
+        if paused:
+            return f"held: {why}"
 
         if campaign.daily_cap and campaign_sent_today(campaign, at=now) >= campaign.daily_cap:
             # Held, not skipped: tomorrow this is wanted again.

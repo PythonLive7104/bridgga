@@ -37,7 +37,12 @@ from apps.companies import tasks as company_tasks
 from apps.companies.models import Company, LeadSignal, SavedSearch
 from apps.compliance import services as compliance_services
 from apps.compliance import tokens as unsubscribe_tokens
-from apps.compliance.models import RegionalPolicy, SuppressionEntry, SuppressionReason
+from apps.compliance.models import (
+    AbuseFinding,
+    RegionalPolicy,
+    SuppressionEntry,
+    SuppressionReason,
+)
 from apps.contacts.models import Person
 from apps.intelligence import (
     agents,
@@ -2520,3 +2525,98 @@ def _only_address(value: str) -> str:
 
     found = getaddresses([value or ""])
     return (found[0][1] if found else "").strip().lower()
+
+
+class AbuseFindingViewSet(TenantReadOnlyViewSet):
+    """What section 64 found, and what was done about it.
+
+    Read-only apart from two actions. A finding is a measurement and a
+    customer cannot edit one -- but they can dismiss a finding they believe
+    is wrong, and they can undo an action a machine took, which is the thing
+    that makes automating it acceptable at all.
+    """
+
+    queryset = AbuseFinding.objects.all()
+    serializer_class = s.AbuseFindingSerializer
+    required_capability = Capability.CAMPAIGN_VIEW
+    filterset_fields = ["kind", "severity"]
+    # Page numbers, for the third time and the same reason: CursorPagination
+    # imposes -created_at, which would list findings by when they were first
+    # seen rather than by how bad they are. "Most severe first" is the only
+    # useful order for a list whose purpose is to be acted on, and a count
+    # ("3 open findings") is what a customer actually reads.
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self) -> Any:
+        queryset = (
+            super()
+            .get_queryset()
+            .select_related("campaign", "mailbox")
+            .prefetch_related("actions__applied_by")
+        )
+        if (self.request.query_params.get("open") or "").lower() in {"1", "true", "yes"}:
+            queryset = queryset.filter(resolved_at__isnull=True)
+        return queryset
+
+    @extend_schema(request=s.CampaignActionSerializer, responses={200: s.AbuseFindingSerializer})
+    @action(detail=True, methods=["post"])
+    def dismiss(self, request: Request, **kwargs: Any) -> Response:
+        """Close a finding the customer believes is wrong.
+
+        Kept rather than deleted. A detector that keeps being dismissed on the
+        same condition is a detector that is wrong, and that is only visible
+        if the dismissals are still there.
+        """
+        self.required_capability = Capability.COMPLIANCE_MANAGE
+        finding = self.get_object()
+        payload = s.CampaignActionSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+
+        finding.resolve(
+            reason=payload.validated_data.get("reason", "") or "Dismissed by the customer.",
+            by=request.user,
+        )
+        record_audit(
+            organization=request.organization,
+            action=AuditAction.COMPLIANCE_CHANGED,
+            actor=request.user,
+            target=finding,
+            metadata={"dismissed": finding.kind},
+            request=request,
+        )
+        return Response(self.get_serializer(finding).data)
+
+    @extend_schema(
+        parameters=[OpenApiParameter("action_id", str, required=True)],
+        request=None,
+        responses={200: s.AbuseFindingSerializer},
+    )
+    @action(detail=True, methods=["post"], url_path="revert")
+    def revert(self, request: Request, **kwargs: Any) -> Response:
+        """Undo an enforcement action.
+
+        Requires a person, always. An automatic action that could also be
+        reverted automatically would be a loop, and the ability to undo is
+        what makes automating a pause acceptable in the first place.
+        """
+        from apps.compliance import abuse
+
+        self.required_capability = Capability.COMPLIANCE_MANAGE
+        finding = self.get_object()
+        action_id = request.query_params.get("action_id") or ""
+
+        target = finding.actions.filter(public_id=action_id).first() if action_id else None
+        if target is None:
+            raise ValidationError({"action_id": ["No such action on this finding."]})
+
+        abuse.revert(action_row=target, user=request.user)
+        record_audit(
+            organization=request.organization,
+            action=AuditAction.COMPLIANCE_CHANGED,
+            actor=request.user,
+            target=finding,
+            metadata={"reverted": target.action},
+            request=request,
+        )
+        finding.refresh_from_db()
+        return Response(self.get_serializer(finding).data)

@@ -31,6 +31,7 @@ from apps.campaigns.models import (
 )
 from apps.companies.models import Company, CompanyEvent, LeadSignal, SavedSearch
 from apps.compliance.models import (
+    AbuseFinding,
     ConsentBasis,
     RegionalPolicy,
     SuppressionEntry,
@@ -1722,3 +1723,59 @@ class ConversationSerializer(serializers.ModelSerializer):
             "auto_reply_kind": latest.auto_reply_kind,
             "received_at": latest.received_at,
         }
+
+
+class AbuseFindingSerializer(serializers.ModelSerializer):
+    """Something section 64 found (PRD section 64).
+
+    ``evidence`` is returned because a claim about somebody's sending has to
+    carry what it was measured from -- section 8.9. "Your complaint rate is
+    too high" without the numbers is an accusation.
+    """
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    campaign_name = serializers.CharField(source="campaign.name", read_only=True)
+    mailbox = serializers.CharField(source="mailbox.email_address", read_only=True)
+    is_open = serializers.BooleanField(read_only=True)
+    actions = serializers.SerializerMethodField()
+
+    class Meta:
+        model = AbuseFinding
+        fields = [
+            "id",
+            "kind",
+            "severity",
+            "detail",
+            "fix",
+            "evidence",
+            "campaign_name",
+            "mailbox",
+            "times_seen",
+            "first_seen_at",
+            "last_seen_at",
+            "resolved_at",
+            "resolution",
+            "is_open",
+            "actions",
+        ]
+        read_only_fields = fields
+
+    def get_actions(self, obj: AbuseFinding) -> list[dict]:
+        """What was done, and whether a machine or a person did it.
+
+        A customer asking "who stopped my campaign?" gets either a name or
+        "automatically, and here is the measurement".
+        """
+        return [
+            {
+                "id": str(action.public_id),
+                "action": action.action,
+                "reason": action.reason,
+                "automatic": action.was_automatic,
+                "applied_by": action.applied_by.email if action.applied_by else None,
+                "applied_at": action.applied_at,
+                "reverted_at": action.reverted_at,
+                "active": action.is_active,
+            }
+            for action in obj.actions.all().select_related("applied_by")
+        ]

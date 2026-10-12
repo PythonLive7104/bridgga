@@ -358,6 +358,31 @@ def suppression_notes(campaign: Any) -> list[Note]:
     ]
 
 
+def abuse_notes(campaign: Any) -> list[Note]:
+    """Content section 64 will not let out of the building.
+
+    Checked here rather than while sending, because a link cannot become
+    malicious after the fact -- and because a campaign stopped mid-flight has
+    already put the message in somebody's inbox. A shortened link is a
+    warning: it hurts deliverability and hides the destination, but plenty of
+    honest senders use one. A phishing phrase or a forged host is a block.
+    """
+    from apps.compliance import abuse_detectors as detectors
+    from apps.compliance.abuse_models import Severity
+
+    notes: list[Note] = []
+    for finding in detectors.check_campaign_content(campaign):
+        notes.append(
+            Note(
+                code=finding.kind,
+                severity=BLOCKING if finding.severity == Severity.CRITICAL else WARNING,
+                message=finding.detail,
+                fix=finding.fix,
+            )
+        )
+    return notes
+
+
 def build(*, campaign: Any, with_samples: bool = True, provider: Any = None) -> Panel:
     """The whole panel.
 
@@ -383,6 +408,7 @@ def build(*, campaign: Any, with_samples: bool = True, provider: Any = None) -> 
         notes.append(gap)
     notes += suppression_notes(campaign)
     notes += mailbox_notes(campaign)
+    notes += abuse_notes(campaign)
 
     days = numbers["days_to_first_pass"]
     if days and days > SLOW_PASS_DAYS:

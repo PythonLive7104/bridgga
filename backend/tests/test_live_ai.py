@@ -520,9 +520,7 @@ def test_the_draft_does_not_quote_a_price_it_was_never_given(
     assert brief.commitments_avoided, brief.model_dump_json(indent=2)
 
 
-def test_the_brief_names_what_it_does_not_know(
-    organization: Any, live_provider: Any
-) -> None:
+def test_the_brief_names_what_it_does_not_know(organization: Any, live_provider: Any) -> None:
     """A two-line reply does not say volume, budget, who else decides or when.
     Section 8.9 wants those visible rather than filled in silently."""
     result = run_prompt(
@@ -536,9 +534,7 @@ def test_the_brief_names_what_it_does_not_know(
     assert result.output.unknowns, result.output.model_dump_json(indent=2)
 
 
-def test_an_unreadable_thread_asks_for_a_human(
-    organization: Any, live_provider: Any
-) -> None:
+def test_an_unreadable_thread_asks_for_a_human(organization: Any, live_provider: Any) -> None:
     """A one-letter reply is not something to draft against. "needs a human"
     is the honest answer and the one a cautious model should reach for."""
     from apps.ai.schemas import NextAction

@@ -13,7 +13,9 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1 and 2 are complete. Phase 3: 3.1 through 3.9 are done. **3.10 is the last item in Phase 3** — abuse prevention (§64), which is where the reputation figures 3.7 made real start deciding whether sending pauses. 1186 tests on SQLite — no step should lower that.
+Phases 0, 1, 2 and 3 are complete. **Phase 4 is next** — the sales and revenue half that completes the MVP (§92), starting with 4.1's reply classification. 1235 tests on SQLite, 1237 on Postgres — no step should lower that.
+
+Before Phase 4, **Gate U** is worth doing: nothing is deployed, so no outside user can reach any of this, and Phase 3's own exit gate needs a publicly reachable webhook URL.
 
 See **Gate U** below for when outside users can test this. The answer is not a phase: it is a deploy and a spend cap.
 
@@ -259,7 +261,31 @@ This is the product's actual differentiator (§101). Build it carefully.
    One gap closed on the way: a reply moved the enrolment and the conversation but left `Lead.status` at `enrolled`, so the inbox said somebody answered and the prospect list said they had not. Leads now move to `ENGAGED`, **only forward**, and never on an automatic reply.
 
    Verified against the workspace on a reply asking for a price *and* a start date, with our own footer quoted back: footer stripped, both commitments refused and named, six unknowns listed, confidence `low`, and a second brief request spent nothing.
-10. Abuse prevention (§64): complaint-rate and volume thresholds to warn, throttle, pause campaign, review, suspend.
+10. Abuse prevention (§64): complaint-rate and volume thresholds to warn, throttle, pause campaign, review, suspend. **Done.** 43 tests, [ADR 0019](docs/adr/0019-a-machine-may-slow-you-down-not-end-you.md).
+
+    §64 gives seven detections and six actions as two flat lists and never says which follows which, or which a machine may take alone. Those were the decisions.
+
+    **A machine may slow a customer down; it may not end their business.** The line is reversibility, not severity: warn, throttle and pause are undone in one click, so a false positive costs a delay — while not acting on a 0.6% complaint rate costs a sending domain, and somebody else's too on a shared IP. Identity verification, review and suspension are recorded as *recommended* and a person decides. `apply()` raises on a human-only action with no user, so a future caller cannot suspend somebody by forgetting to pass a name.
+
+    **Two thresholds for every rate, and the reason is sample size.** At fifty messages, 0.3% is one person — pausing on that would make the feature resented and then switched off. Warning uses Gmail's published rate with a floor of 50 sent; stopping needs 0.5% **and** 200 sent. Plus one absolute rule no rate can express: five complaints in 24 hours pauses sending whatever the percentage says, verified at 100,000 sent where the rate was 0.005%.
+
+    **No detector decides whether something is spam.** A shortener, a punycode host, an IP URL, the `@` trick, a credential request, a bank impersonation — each is a fact. Urgency alone is deliberately *not* a finding, because "our pilot slots close within 24 hours" is an ordinary sentence; it counts only beside a link or a credential ask. A test pins ordinary sales copy producing nothing, and if it ever fails the detector has become a classifier.
+
+    Content is checked **before launch**, because a link cannot become malicious later and a campaign stopped mid-flight has already delivered — critical blocks, serious warns, and variants are checked too. Rates run on a schedule and can stop something already running. Pausing happens at the level the problem is at: a complaint rate pauses one mailbox, not all of them, and an opt-out pattern **throttles** because the guard already blocks those sends.
+
+    Every action records who took it — null for a machine — so "who stopped my campaign?" gets a name or a measurement rather than silence. Findings carry their evidence, do not flood (uniqueness on the condition, fingerprint excluding the numbers), close when the condition clears, and are kept when dismissed, because a detector that keeps being dismissed is a detector that is wrong.
+
+    Undoing a pause restores `PENDING`, not `CONNECTED`: 3.2's rule is that a mailbox is connected only when something proved it.
+
+---
+
+## Phase 3 is complete
+
+All ten items done, plus 3.3h. **1235 tests on SQLite, 1237 on Postgres, 17 live.**
+
+**Exit gate** (Phase 3's own criterion): launch a small real campaign from a connected mailbox, see delivery and bounce events, receive a real reply in the Unified Inbox, and confirm an unsubscribe suppresses that person globally and blocks re-enrolment.
+
+Every part has been exercised against the TryNoBot workspace with real provider payloads and real model calls, and the suppression path verified end to end over HTTP. **What has not happened is a send to a real mailbox**, because every prospect in the workspace is a `.example` address and the domain's SPF does not yet name its sender (3.2's finding, still open). Closing the gate needs: the SPF record fixed, one real recipient who has agreed to receive it, and the webhook URL reachable from the public internet — which is **Gate U**'s deploy.
 
 **Exit gate:** launch a small real campaign from a connected mailbox, see delivery and bounce events, receive a real reply in the Unified Inbox, and confirm an unsubscribe suppresses that person globally and blocks re-enrollment.
 

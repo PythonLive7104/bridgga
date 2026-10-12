@@ -404,12 +404,25 @@ def policy_for(code: str) -> Any:
     )
 
 
+from apps.compliance.abuse_models import (  # noqa: E402
+    AbuseFinding,
+    AbuseKind,
+    Action,
+    EnforcementAction,
+    Severity,
+)
+
 __all__ = [
     "EU_MEMBER_STATES",
     "PERMANENT_REASONS",
+    "AbuseFinding",
+    "AbuseKind",
+    "Action",
     "ConsentBasis",
     "ConsentRecord",
+    "EnforcementAction",
     "RegionalPolicy",
+    "Severity",
     "SuppressionEntry",
     "SuppressionKind",
     "SuppressionReason",

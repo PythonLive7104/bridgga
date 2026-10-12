@@ -402,6 +402,9 @@ CELERY_TASK_ROUTES = {
     "apps.ai.tasks.*": {"queue": "ai"},
     "apps.messaging.tasks.*": {"queue": "send"},
     "apps.campaigns.tasks.*": {"queue": "send"},
+    # A sweep reads aggregate counts: it must never sit in front of
+    # outbound delivery, and must not be starved by it either.
+    "apps.compliance.tasks.*": {"queue": "analytics"},
     "apps.analytics.tasks.*": {"queue": "analytics"},
 }
 
