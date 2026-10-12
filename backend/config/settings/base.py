@@ -270,6 +270,13 @@ SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 # Headless mode: the Next.js app is the only client, so allauth serves JSON.
 HEADLESS_ONLY = True
 FRONTEND_URL = env("FRONTEND_URL", "http://localhost:3000")
+
+# Where a *provider* reaches this API, which is not FRONTEND_URL: a
+# webhook is posted to the backend by a third party, while every other
+# link in the product is opened by a human in the SPA. Must be the public
+# origin in production or the webhook URLs handed to providers point at
+# localhost and events are silently never delivered.
+PUBLIC_API_URL = env("PUBLIC_API_URL", "http://localhost:8000")
 HEADLESS_FRONTEND_URLS = {
     "account_confirm_email": f"{FRONTEND_URL}/auth/verify-email/{{key}}",
     "account_reset_password": f"{FRONTEND_URL}/auth/reset-password",

@@ -50,6 +50,23 @@ def pytest_collection_modifyitems(config: Any, items: list[Any]) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _clear_throttles() -> Iterator[None]:
+    """Reset the rate-limit counters between tests.
+
+    DRF keeps throttle history in the cache, which outlives a test. Without
+    this, a suite that exercises an anonymous endpoint hard -- the webhook
+    tests, the free audit tool -- spends the burst allowance and the *next*
+    file's tests start getting 429s. The symptom is a test that passes alone
+    and fails in the suite, which is the most expensive kind to diagnose.
+    """
+    from django.core.cache import cache
+
+    cache.clear()
+    yield
+    cache.clear()
+
+
+@pytest.fixture(autouse=True)
 def _no_accidental_spend(request: Any) -> Iterator[None]:
     """Fail a non-live test that reaches for a real provider.
 

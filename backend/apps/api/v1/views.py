@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
+import structlog
 from django.db import transaction
 from django.db.models import Q
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_exempt
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -64,6 +68,8 @@ from apps.organizations import onboarding as onboarding_state
 from apps.organizations import services
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
 from apps.organizations.roles import Capability, capabilities_for
+
+logger = structlog.get_logger(__name__)
 
 
 class MeView(APIView):
@@ -432,6 +438,18 @@ class MailboxViewSet(TenantScopedViewSet):
         """
         mailbox = messaging_services.verify_mailbox(mailbox=self.get_object())
         return Response(s.MailboxSerializer(mailbox).data)
+
+    @extend_schema(request=None, responses={200: {"type": "object"}})
+    @action(detail=True, methods=["get"])
+    def reputation(self, request: Request, **kwargs: Any) -> Response:
+        """Delivery health, from real provider events (PRD section 39).
+
+        Silent below fifty sent: one bounce in three is not a 33% bounce
+        rate, and a warning on that noise is one somebody learns to ignore.
+        """
+        from apps.messaging import events as event_services
+
+        return Response(event_services.reputation(self.get_object()))
 
     @extend_schema(request=None, responses={200: s.MailboxSerializer})
     @action(detail=True, methods=["post"], url_path="check-domain")
@@ -2157,3 +2175,96 @@ class CampaignPlanAcceptView(APIView):
             request=request,
         )
         return Response(s.CampaignSerializer(campaign).data, status=201)
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class ProviderWebhookView(APIView):
+    """Receive delivery events from an email provider (PRD sections 39, 108).
+
+    Public by necessity -- a provider cannot hold a session -- so the
+    signature is the only thing standing between this endpoint and the
+    ability to suppress any email address a customer holds. A forged
+    complaint removes a real prospect permanently, because ``COMPLAINED`` is
+    in ``PERMANENT_REASONS``.
+
+    **Every refusal returns the same status and the same body.** Telling a
+    caller apart "no such mailbox" from "bad signature" would turn this into
+    an oracle for which webhook tokens exist. The reason is logged, not
+    returned.
+
+    **A duplicate returns 200.** Providers retry anything that is not a 2xx,
+    so answering an already-seen event with an error would guarantee it is
+    sent again forever. The idempotency constraint has already made it
+    harmless.
+    """
+
+    authentication_classes: list[Any] = []
+    permission_classes: list[Any] = []
+    throttle_classes = [AnonBurstThrottle]
+
+    @extend_schema(
+        request={"application/json": {"type": "object"}},
+        responses={200: {"type": "object"}, 400: {"type": "object"}},
+        parameters=[
+            OpenApiParameter("provider", str, OpenApiParameter.PATH),
+            OpenApiParameter("token", str, OpenApiParameter.PATH),
+        ],
+    )
+    def post(self, request: Request, provider: str, token: str) -> Response:
+        from apps.messaging import events as event_services
+        from apps.messaging import webhooks
+
+        body = request.body or b""
+
+        with unscoped():
+            mailbox = (
+                MailboxConnection.all_objects.select_related("organization")
+                .filter(webhook_token=token, provider=provider)
+                .first()
+            )
+
+        # One refusal for everything: an unknown token, the wrong provider for
+        # that token, a missing secret, a bad signature, a stale timestamp.
+        if mailbox is None:
+            logger.warning("webhook_unknown_token", provider=provider)
+            return self._refused()
+
+        try:
+            webhooks.verify(
+                provider=provider,
+                body=body,
+                headers=dict(request.headers),
+                secret=mailbox.get_webhook_secret(),
+            )
+        except webhooks.WebhookRefused as exc:
+            logger.warning(
+                "webhook_refused",
+                provider=provider,
+                mailbox=mailbox.email_address,
+                reason=str(exc)[:200],
+            )
+            return self._refused()
+
+        # Parsed only after the signature is checked, so nothing
+        # unauthenticated reaches a parser and the thing verified is the
+        # thing acted on.
+        try:
+            payload = json.loads(body or b"{}")
+        except ValueError:
+            logger.warning("webhook_unparseable", provider=provider)
+            return self._refused()
+
+        inbound = webhooks.normalise(provider=provider, payload=payload)
+        if not inbound:
+            # A known provider sending an event type this product does not
+            # track. Accepted, so it is not retried forever.
+            return Response({"received": 0, "ignored": 1})
+
+        with unscoped():
+            report = event_services.ingest(
+                mailbox=mailbox, events=inbound, provider=provider
+            )
+        return Response({"received": len(inbound), **report.as_dict()})
+
+    def _refused(self) -> Response:
+        return Response({"type": "webhook_refused", "detail": "Refused."}, status=400)

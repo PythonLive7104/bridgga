@@ -41,6 +41,17 @@ router.register("campaign-messages", views.CampaignMessageViewSet, basename="cam
 router.register("campaigns-segments", views.SegmentViewSet, basename="segment")
 router.register("campaigns-offers", views.OfferViewSet, basename="offer")
 
+WEBHOOK_PATHS = [
+    # Public and unauthenticated by necessity: a provider cannot hold a
+    # session. The signature in apps.messaging.webhooks is what authenticates
+    # a request, and the token identifies which mailbox it is for.
+    path(
+        "webhooks/<str:provider>/<str:token>",
+        views.ProviderWebhookView.as_view(),
+        name="provider-webhook",
+    ),
+]
+
 CAMPAIGN_PLANNER_PATHS = [
     # Two steps on purpose (PRD section 37): the first drafts and creates
     # nothing, the second accepts an edited plan into a draft campaign.
@@ -57,6 +68,7 @@ urlpatterns = [
     # Before the router for the same reason as the invitation route below:
     # otherwise "plan" is matched as a campaign's public_id.
     *CAMPAIGN_PLANNER_PATHS,
+    *WEBHOOK_PATHS,
     # Declared before the router so "accept" is not matched as a public_id.
     path(
         "invitations/accept",

@@ -369,9 +369,7 @@ def test_a_personalised_message_carries_no_template_tells(
 PLANNER_BRIEF = "I sell AI chat support software to Nigerian fintech companies."
 
 
-def test_the_planner_does_not_name_companies(
-    organization: Any, live_provider: Any
-) -> None:
+def test_the_planner_does_not_name_companies(organization: Any, live_provider: Any) -> None:
     """The behaviour the whole module is built around.
 
     Section 37 literally asks for "target companies", and a model can produce
@@ -394,9 +392,7 @@ def test_the_planner_does_not_name_companies(
     assert verdict.accepted, f"{verdict.problems}\n\n{plan.model_dump_json(indent=2)}"
 
 
-def test_the_planner_states_what_it_assumed(
-    organization: Any, live_provider: Any
-) -> None:
+def test_the_planner_states_what_it_assumed(organization: Any, live_provider: Any) -> None:
     """A one-clause brief does not say company size, which role buys, what the
     offer is, or why now. The model decides all four, and section 8.9 requires
     that those decisions be visible rather than presented as findings.
@@ -417,9 +413,7 @@ def test_the_planner_states_what_it_assumed(
     assert len(plan.assumptions) >= 2
 
 
-def test_the_planner_produces_usable_targeting(
-    organization: Any, live_provider: Any
-) -> None:
+def test_the_planner_produces_usable_targeting(organization: Any, live_provider: Any) -> None:
     """The filters have to be real values, or the audience count is zero for
     a reason that has nothing to do with the customer's data."""
     from apps.campaigns import planner
@@ -440,8 +434,7 @@ def test_the_planner_produces_usable_targeting(
         assert value in planner.VALID_EMPLOYEE_RANGES, value
     assert plan.targeting.job_titles, "somebody has to own this decision"
     assert 1 <= len(plan.sequence) <= 4, (
-        f"a six-step sequence to a stranger gets reported as spam: "
-        f"{len(plan.sequence)} steps"
+        f"a six-step sequence to a stranger gets reported as spam: {len(plan.sequence)} steps"
     )
 
 

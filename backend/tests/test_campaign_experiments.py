@@ -171,7 +171,14 @@ def segment(organization: Any) -> Segment:
 
 def workday(after: Any = None) -> Any:
     zone = ZoneInfo("Africa/Lagos")
-    moment = (after or timezone.now()).astimezone(zone).replace(minute=0, second=0, microsecond=0)
+    # Rounded *up* to the next hour, so the moment is always later than real
+    # "now" and therefore later than an enrolment created a second ago.
+    # Rounding down made this helper time-of-day dependent in exactly the way
+    # it exists to prevent: run during working hours it returned a moment
+    # already in the past, nothing was due, and six tests failed.
+    moment = (after or timezone.now()).astimezone(zone).replace(
+        minute=0, second=0, microsecond=0
+    ) + timedelta(hours=1)
     while moment.weekday() not in scheduler.RECIPIENT_DAYS or not (
         scheduler.RECIPIENT_HOURS_START <= moment.time() <= scheduler.RECIPIENT_HOURS_END
     ):

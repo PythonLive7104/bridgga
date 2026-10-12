@@ -12,6 +12,7 @@ from __future__ import annotations
 from pathlib import PurePosixPath
 from typing import Any
 
+from django.conf import settings
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -681,6 +682,14 @@ class MailboxSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(source="public_id", read_only=True)
     secret = serializers.CharField(write_only=True, required=False, allow_blank=True)
     has_secret = serializers.BooleanField(read_only=True)
+    #: Write-only for the same reason as the sending credential. Unlike the
+    #: credential, a customer has to paste this one *into* the provider's
+    #: console, so the URL it belongs to is returned and the secret is not.
+    webhook_secret = serializers.CharField(
+        write_only=True, required=False, allow_blank=True
+    )
+    has_webhook_secret = serializers.BooleanField(read_only=True)
+    webhook_url = serializers.SerializerMethodField()
     domain = serializers.CharField(read_only=True)
     allowance_today = serializers.SerializerMethodField()
     is_warming_up = serializers.BooleanField(read_only=True)
@@ -728,6 +737,10 @@ class MailboxSerializer(serializers.ModelSerializer):
             "domain_report",
             "domain_checked_at",
             "domain_ready",
+            "webhook_secret",
+            "has_webhook_secret",
+            "webhook_url",
+            "last_event_at",
             "created_at",
         ]
         read_only_fields = [
@@ -736,6 +749,9 @@ class MailboxSerializer(serializers.ModelSerializer):
             "last_error",
             "verified_at",
             "has_secret",
+            "has_webhook_secret",
+            "webhook_url",
+            "last_event_at",
             "domain",
             "allowance_today",
             "is_warming_up",
@@ -753,6 +769,21 @@ class MailboxSerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
+    def get_webhook_url(self, obj: MailboxConnection) -> str:
+        """Where this mailbox's provider should post its events.
+
+        Returned rather than the secret, because the customer pastes this URL
+        into the provider's console. It carries a per-mailbox token so the
+        organization is known before a payload is parsed -- see
+        ``MailboxConnection.webhook_token``.
+        """
+        from apps.messaging.webhooks import VERIFIERS
+
+        if obj.provider not in VERIFIERS or not obj.webhook_token:
+            return ""
+        base = getattr(settings, "PUBLIC_API_URL", "").rstrip("/")
+        return f"{base}/api/v1/webhooks/{obj.provider}/{obj.webhook_token}"
+
     def get_allowance_today(self, obj: MailboxConnection) -> int:
         return obj.allowance_for()
 
@@ -761,13 +792,22 @@ class MailboxSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data: dict) -> MailboxConnection:
         secret = validated_data.pop("secret", "")
+        webhook_secret = validated_data.pop("webhook_secret", "")
         mailbox = MailboxConnection(**validated_data)
         mailbox.set_secret(secret)
+        mailbox.set_webhook_secret(webhook_secret)
         mailbox.save()
         return mailbox
 
     def update(self, instance: MailboxConnection, validated_data: dict) -> MailboxConnection:
         secret = validated_data.pop("secret", None)
+        webhook_secret = validated_data.pop("webhook_secret", None)
+        if webhook_secret:
+            # Same rule as the sending credential: an empty field in an edit
+            # form means leave it alone, never clear it. Unlike the sending
+            # credential this does not reset the mailbox status -- a webhook
+            # secret has nothing to do with whether the mailbox can send.
+            instance.set_webhook_secret(webhook_secret)
         for field, value in validated_data.items():
             setattr(instance, field, value)
         if secret:

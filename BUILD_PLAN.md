@@ -13,7 +13,7 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1 and 2 are complete. Phase 3: 3.1, 3.2, 3.3, 3.3h, 3.4, 3.5 and 3.6 are done. **3.7 is the current work.** 1035 tests on SQLite — no step should lower that.
+Phases 0, 1 and 2 are complete. Phase 3: 3.1 through 3.7 are done. **3.8 is the current work.** 1080 tests on SQLite — no step should lower that.
 
 See **Gate U** below for when outside users can test this. The answer is not a phase: it is a deploy and a spend cap.
 
@@ -212,7 +212,21 @@ This is the product's actual differentiator (§101). Build it carefully.
    Two steps on purpose: `POST /campaigns/plan` creates nothing, `POST /campaigns/plan/accept` turns an **edited** plan into a draft with no mailbox and nobody enrolled. §37's last line is "user must approve before launch", and 3.5's panel still stands between that draft and a message. Advanced tier at **$0.033 per plan**, which is justified by running a handful of times per customer rather than per prospect.
 
    Against the live model it named no companies, and its `assumptions` caught a contradiction planted in the brief: told "AI chat agent" while TryNoBot's stored profile says bot and fraud detection, it planned the real product and said why. Two findings in the test infrastructure as well — the stub's placeholder builder ignored `min_length` and `ge`, so any schema with a required list or a bounded int produced a pydantic error naming the schema rather than the cause.
-7. Delivery plus provider webhook ingestion: bounces, complaints, opens; sender-reputation monitoring.
+7. Delivery plus provider webhook ingestion: bounces, complaints, opens; sender-reputation monitoring. **Done.** 42 tests, [ADR 0016](docs/adr/0016-a-webhook-can-suppress-anybody.md).
+
+   **The webhook endpoint can remove any address from a customer's reachable audience** — silently, from a public URL, with no login, and permanently, because `COMPLAINED` is in `PERMANENT_REASONS`. So signature verification is not hardening around the feature, it is the feature's correctness condition, and §108 names spoofing as a required test.
+
+   Six decisions, all in ADR 0016: the URL is **per mailbox** (a shared `/webhooks/resend` would receive every tenant's events and share one secret across them); **no stored secret means no processing**, with no grace period; the **raw body is verified before it is parsed**; replays are refused on a five-minute window; **every refusal is byte-identical**, or the endpoint is an oracle for which tokens exist; and **SES refuses rather than half-verifying**, because SNS fetches its signing certificate from a URL inside the payload and that is the SSRF surface §109 exists to close.
+
+   Idempotency covers two different failures: the provider sending again (a unique constraint on the provider's event id, with a content `fingerprint()` for providers that send none), and us crashing after storing and before acting (`applied_at`). A duplicate returns **200** — an error would make the provider retry it forever.
+
+   `bounced_total` and `complained_total` were columns nothing wrote to, so `reputation_warning` was arithmetic over zeroes. They are now **counted, not incremented** — a `COUNT` over stored events, per recipient rather than per event, because one address bouncing three times is one bad address. An unclear bounce is treated as **soft**: a wrong soft costs a retry, a wrong hard costs a buyer forever.
+
+   **Opens are recorded and never an outcome**, and no tracking pixel is injected — only provider-reported opens are ingested, since adding invisible tracking to a customer's recipients is not a decision this product should make for them.
+
+   Verified over real HTTP: five spoofing attempts (unsigned, forged, hour-old replay, body swapped after signing, guessed token) all returned an identical 400 with zero events and zero suppressions; a genuine hard bounce suppressed the address, marked the person, moved the counter, and the 3.1 guard then refused to send to them.
+
+   Two test-infrastructure findings as well. `workday()` rounded *down* to the hour, so run during business hours it returned a moment already past and six scheduler tests failed — it had only ever been run outside those hours. And DRF throttle state lives in the cache and outlived a test, so a suite that hammers an anonymous endpoint spent the burst allowance and the *next* file got 429s; `_clear_throttles` in `conftest.py` removes that whole class of order-dependent failure.
 8. Reply sync (Gmail / Graph / IMAP / inbound webhooks), thread matching, `Conversation` model.
 9. **Unified Inbox** (§43) with AI summary, recommended response, CRM stage, next action.
 10. Abuse prevention (§64): complaint-rate and volume thresholds to warn, throttle, pause campaign, review, suspend.

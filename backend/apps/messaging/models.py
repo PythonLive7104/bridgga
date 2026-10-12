@@ -23,6 +23,7 @@ rather than stored, it cannot drift and no task has to tick it along.
 
 from __future__ import annotations
 
+import secrets
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -139,6 +140,26 @@ class MailboxConnection(TenantOwnedModel):
     complained_total = models.PositiveIntegerField(_("complaints"), default=0)
     last_sent_at = models.DateTimeField(_("last sent"), null=True, blank=True)
 
+    # --- webhooks (section 39) -------------------------------------------
+    #: Identifies this mailbox in its provider webhook URL.
+    #:
+    #: Per mailbox rather than per provider, and that is the whole design. A
+    #: single ``/webhooks/resend`` endpoint would receive events for every
+    #: customer on the platform and have to work out whose they were from the
+    #: payload -- so an event for a message we never recorded could not be
+    #: attributed at all, and the signing secret would have to be shared
+    #: across tenants. A token in the path means the organization is known
+    #: before the body is parsed, and the secret below is this customer's
+    #: alone.
+    webhook_token = models.CharField(
+        _("webhook token"), max_length=64, unique=True, blank=True, db_index=True
+    )
+    #: The provider's signing secret, encrypted like the sending credential.
+    #: Without it, events are refused rather than trusted -- see
+    #: ``apps.messaging.webhooks``.
+    webhook_secret_encrypted = models.TextField(_("webhook secret"), blank=True)
+    last_event_at = models.DateTimeField(_("last event"), null=True, blank=True)
+
     # --- domain authentication -------------------------------------------
     domain_report = models.JSONField(_("domain report"), default=dict, blank=True)
     domain_checked_at = models.DateTimeField(_("domain checked at"), null=True, blank=True)
@@ -161,6 +182,11 @@ class MailboxConnection(TenantOwnedModel):
         return self.email_address
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self.webhook_token:
+            # 32 bytes of urlsafe randomness. It appears in a URL that a
+            # third party holds, so it is an identifier and not a secret --
+            # the signature check is what authenticates an event.
+            self.webhook_token = secrets.token_urlsafe(24)
         if not self.send_days:
             # Weekdays. A cold email on a Sunday is read on Monday at best.
             self.send_days = [0, 1, 2, 3, 4]
@@ -170,6 +196,16 @@ class MailboxConnection(TenantOwnedModel):
 
     def set_secret(self, value: str) -> None:
         self.secret_encrypted = encrypt(value or "")
+
+    def set_webhook_secret(self, value: str) -> None:
+        self.webhook_secret_encrypted = encrypt(value or "")
+
+    def get_webhook_secret(self) -> str:
+        return decrypt(self.webhook_secret_encrypted)
+
+    @property
+    def has_webhook_secret(self) -> bool:
+        return bool(self.webhook_secret_encrypted)
 
     def get_secret(self) -> str:
         """The decrypted credential. Every call site is a place to audit."""
@@ -272,6 +308,12 @@ class MailboxConnection(TenantOwnedModel):
         return bool(self.domain_report.get("ready_to_send"))
 
 
+from apps.messaging.event_models import (  # noqa: E402
+    BounceKind,
+    EventType,
+    MessageEvent,
+)
+
 __all__ = [
     "DEFAULT_DAILY_LIMIT",
     "OAUTH_PROVIDERS",
@@ -279,7 +321,10 @@ __all__ = [
     "SMTP_PROVIDERS",
     "WARMUP_DAILY_INCREASE",
     "WARMUP_START",
+    "BounceKind",
+    "EventType",
     "MailboxConnection",
     "MailboxProvider",
     "MailboxStatus",
+    "MessageEvent",
 ]
