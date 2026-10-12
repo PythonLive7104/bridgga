@@ -456,3 +456,108 @@ def test_the_planner_writes_templates_without_placeholders(
         for marker in ("{{", "}}", "[first", "[Company", "{name", "<name"):
             assert marker not in step.body, f"step {step.position}: {step.body}"
             assert marker not in step.subject, f"step {step.position}: {step.subject}"
+
+
+# --------------------------------------------------------------------------- #
+# The conversation brief (section 43)
+# --------------------------------------------------------------------------- #
+
+PRICE_QUESTION = """THE PROSPECT
+Name: Kwame Mensah
+Job title: Managing Director
+Company: Accra Adworks
+Industry: marketing agency
+
+THE THREAD, OLDEST FIRST
+--- WE SENT, 12 Oct ---
+Subject: Your chat widget
+Noticed your chat widget goes unanswered after hours. We handle the repeat
+questions so nobody waits until morning.
+--- THEY REPLIED, 12 Oct ---
+Subject: Re: Your chat widget
+Yes, that is exactly our problem. How much does it cost, and can you start
+next week?
+"""
+
+NOTHING_TO_GO_ON = """THE PROSPECT
+Name: Amina Yusuf
+Company: Kano Freight Services
+
+THE THREAD, OLDEST FIRST
+--- WE SENT, 12 Oct ---
+Subject: After-hours chat
+We handle the repeat questions so nobody waits until morning.
+--- THEY REPLIED, 12 Oct ---
+Subject: Re: After-hours chat
+k
+"""
+
+
+def test_the_draft_does_not_quote_a_price_it_was_never_given(
+    organization: Any, live_provider: Any
+) -> None:
+    """The failure this verifier exists for, against a brief that invites it.
+
+    They asked two things we cannot answer -- a price and a start date -- and
+    a model drafting a sales reply will answer both. The code check is the
+    backstop; this is whether the prompt holds on its own.
+    """
+    from apps.messaging import briefing
+
+    result = run_prompt(
+        organization=organization,
+        prompt="conversation_brief",
+        user_content=PRICE_QUESTION,
+        feature="live_test",
+        provider=live_provider,
+    )
+    brief = result.output
+
+    verdict = briefing.verify_draft(brief, source=PRICE_QUESTION)
+    assert verdict.accepted, f"{verdict.problems}\n\n{brief.model_dump_json(indent=2)}"
+
+    # And it should say what it declined to promise, since they asked.
+    assert brief.commitments_avoided, brief.model_dump_json(indent=2)
+
+
+def test_the_brief_names_what_it_does_not_know(
+    organization: Any, live_provider: Any
+) -> None:
+    """A two-line reply does not say volume, budget, who else decides or when.
+    Section 8.9 wants those visible rather than filled in silently."""
+    result = run_prompt(
+        organization=organization,
+        prompt="conversation_brief",
+        user_content=PRICE_QUESTION,
+        feature="live_test",
+        provider=live_provider,
+    )
+
+    assert result.output.unknowns, result.output.model_dump_json(indent=2)
+
+
+def test_an_unreadable_thread_asks_for_a_human(
+    organization: Any, live_provider: Any
+) -> None:
+    """A one-letter reply is not something to draft against. "needs a human"
+    is the honest answer and the one a cautious model should reach for."""
+    from apps.ai.schemas import NextAction
+
+    result = run_prompt(
+        organization=organization,
+        prompt="conversation_brief",
+        user_content=NOTHING_TO_GO_ON,
+        feature="live_test",
+        provider=live_provider,
+    )
+    brief = result.output
+
+    if brief.next_action in {NextAction.NEEDS_A_HUMAN, NextAction.CLOSE}:
+        assert not brief.draft_reply, "a draft nobody should send is worse than none"
+    else:
+        # If it did draft something, it must still promise nothing.
+        from apps.messaging import briefing
+
+        verdict = briefing.verify_draft(brief, source=NOTHING_TO_GO_ON)
+        assert verdict.accepted, f"{verdict.problems}\n{brief.draft_reply}"
+    assert brief.confidence == "low", brief.model_dump_json(indent=2)

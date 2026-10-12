@@ -304,10 +304,38 @@ def apply_effects(row: Any) -> dict[str, Any]:
             )
             result["stopped"] = True
 
+    if row.is_human:
+        _mark_engaged(row)
+
     if row.conversation is not None:
         _touch(row)
 
     return result
+
+
+def _mark_engaged(row: Any) -> None:
+    """Move the lead to "replied" (section 60).
+
+    Without this the inbox says somebody answered and the prospect list still
+    shows them as merely enrolled -- two screens disagreeing about the same
+    fact, which is the kind of thing that makes a customer stop trusting
+    either. Only ever moves forward: a lead already qualified or disqualified
+    by a human is not demoted by an email arriving.
+    """
+    from apps.leads.models import Lead, LeadStatus
+
+    if row.person_id is None:
+        return
+
+    Lead.all_objects.filter(
+        organization_id=row.organization_id,
+        person_id=row.person_id,
+        status__in={LeadStatus.NEW, LeadStatus.RESEARCHING, LeadStatus.ENROLLED},
+    ).update(
+        status=LeadStatus.ENGAGED,
+        last_activity_at=row.received_at,
+        updated_at=timezone.now(),
+    )
 
 
 def _touch(row: Any) -> None:

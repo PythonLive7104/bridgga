@@ -697,3 +697,99 @@ class CampaignPlan(StrictModel):
         ),
     )
     confidence: Confidence = Confidence.MEDIUM
+
+
+class NextAction(StrEnum):
+    """What to do about a thread (PRD section 43).
+
+    A closed list, not free text, for the same reason ``SignalType`` is one:
+    "follow up appropriately" cannot be sorted, filtered, counted or acted
+    on, and an inbox whose next action is a sentence is an inbox of sentences.
+    """
+
+    REPLY = "reply"
+    #: They asked something we cannot answer from the thread.
+    ANSWER_QUESTION = "answer_question"
+    #: They want a time. Booking is section 45.
+    PROPOSE_TIME = "propose_time"
+    #: They named somebody else, or asked to be passed on.
+    REROUTE = "reroute"
+    #: Nothing to do now; they said when to come back.
+    WAIT = "wait"
+    #: Stop. Not interested, wrong fit, or asked to be left alone.
+    CLOSE = "close"
+    #: A human has to look, because the thread is not clear enough to advise
+    #: on. An honest answer and the one a cautious model should reach for.
+    NEEDS_A_HUMAN = "needs_a_human"
+
+
+class ConversationBrief(StrictModel):
+    """What a thread says and what to do about it (PRD section 43).
+
+    Section 43 asks for an AI summary, a recommended response and a next
+    action. The recommended response is the dangerous one: it is a draft reply
+    to a real person who is now in a conversation with this business, and a
+    model writing a sales reply will reach for a price, a date, a feature or
+    an attachment that nobody authorised.
+
+    So ``draft_reply`` is split from ``commitments_avoided`` and checked in
+    code. Anything that looks like a promise -- a figure, a specific time, a
+    claim that something is attached -- rejects the draft and the thread is
+    shown without one. A thread with no draft is a small inconvenience; a
+    draft that quotes a price we do not charge is a thing the customer has to
+    retract.
+
+    ``unknowns`` carries the questions a salesperson would need answered and
+    the thread does not contain. An empty list on a two-line reply means the
+    model filled the gaps itself.
+    """
+
+    summary: str = Field(
+        max_length=600,
+        description=(
+            "What has happened in this thread, in two or three sentences. "
+            "What they said, not what it might mean commercially."
+        ),
+    )
+    what_they_want: str = Field(
+        default="",
+        max_length=300,
+        description=(
+            "What this person is asking for, in their terms. Empty if the thread does not say."
+        ),
+    )
+    sentiment: str = Field(
+        default="",
+        max_length=40,
+        description="One word: interested, hesitant, annoyed, neutral, confused.",
+    )
+    next_action: NextAction
+    why: str = Field(
+        default="",
+        max_length=300,
+        description="One sentence on why that is the next action.",
+    )
+    draft_reply: str = Field(
+        default="",
+        max_length=1200,
+        description=(
+            "A reply a salesperson could send after reading it. No greeting "
+            "and no signature -- the platform adds those. Empty when the "
+            "thread needs a human rather than a draft."
+        ),
+    )
+    commitments_avoided: list[str] = Field(
+        default_factory=list,
+        max_length=6,
+        description=(
+            "Things they asked for that you deliberately did not promise -- a "
+            "price, a date, a feature. Name each one so the salesperson knows "
+            "what is still open."
+        ),
+    )
+    unknowns: list[str] = Field(
+        default_factory=list,
+        max_length=6,
+        description="What a salesperson would need to know that the thread does not say.",
+    )
+    confidence: Confidence = Confidence.MEDIUM

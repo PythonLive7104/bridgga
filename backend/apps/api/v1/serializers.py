@@ -1663,6 +1663,7 @@ class ConversationSerializer(serializers.ModelSerializer):
     mailbox = serializers.CharField(source="mailbox.email_address", read_only=True)
     owner_email = serializers.CharField(source="owner.email", read_only=True)
     has_human_reply = serializers.BooleanField(read_only=True)
+    brief_is_current = serializers.BooleanField(read_only=True)
     latest = serializers.SerializerMethodField()
 
     class Meta:
@@ -1686,6 +1687,20 @@ class ConversationSerializer(serializers.ModelSerializer):
             "closed_at",
             "owner_email",
             "latest",
+            # Section 43's panel. The draft is returned so a person can read
+            # and edit it; nothing in this product sends it.
+            "ai_summary",
+            "ai_what_they_want",
+            "ai_sentiment",
+            "ai_next_action",
+            "ai_next_action_why",
+            "ai_draft_reply",
+            "ai_draft_rejected",
+            "ai_commitments_avoided",
+            "ai_unknowns",
+            "ai_confidence",
+            "ai_briefed_at",
+            "brief_is_current",
             "created_at",
         ]
         read_only_fields = [field for field in fields if field not in {"state", "subject"}]

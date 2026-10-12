@@ -2304,6 +2304,76 @@ class ConversationViewSet(TenantScopedViewSet):
         rows = conversation.inbound.select_related("replying_to").order_by("received_at")
         return Response(s.InboundMessageSerializer(rows, many=True).data)
 
+    @extend_schema(responses={200: {"type": "object"}})
+    @action(detail=True, methods=["get"])
+    def thread(self, request: Request, **kwargs: Any) -> Response:
+        """Both sides of the conversation, plus section 43's panel.
+
+        One request, because every one of section 43's nine items is on the
+        same screen and three round trips to draw it would be three chances
+        to show a half-rendered thread.
+
+        The stored brief is returned as-is and **not** generated here. A GET
+        that spent money would bill a customer for opening an inbox, so
+        writing one is an explicit POST.
+        """
+        from apps.messaging import briefing
+
+        conversation = self.get_object()
+        entries = briefing.thread(conversation)
+        stored = briefing.stored_brief(conversation)
+
+        return Response(
+            {
+                "conversation": self.get_serializer(conversation).data,
+                "thread": [entry.as_dict() for entry in entries],
+                # Section 43 asks for a CRM stage. There is no pipeline until
+                # section 44, so this says so and names the phase rather than
+                # inventing a stage from a lead status -- the nine stages in
+                # section 44 are not the seven in LeadStatus.
+                "crm": briefing.crm_stage(conversation),
+                "brief": stored.model_dump(mode="json") if stored else None,
+                "brief_is_current": conversation.brief_is_current,
+                "draft_refused": conversation.ai_draft_rejected,
+                "briefed_at": conversation.ai_briefed_at,
+            }
+        )
+
+    @extend_schema(
+        parameters=[OpenApiParameter("force", bool, required=False)],
+        request=None,
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=True, methods=["post"])
+    def brief(self, request: Request, **kwargs: Any) -> Response:
+        """Write the summary, next action and draft reply (section 43).
+
+        A POST because it costs money. Reuses the stored brief unless a new
+        reply has arrived since it was written, or ``force`` is passed.
+
+        **There is no endpoint that sends the draft.** It is text for a
+        person to read, edit and send from their own mailbox; section 8.4
+        keeps them in the loop and section 41 puts autonomous replying behind
+        an approved knowledge base and an audit trail, which is Phase 7.
+        """
+        from apps.messaging import briefing
+
+        conversation = self.get_object()
+        force = (request.query_params.get("force") or "").lower() in {"1", "true", "yes"}
+        result = briefing.brief_conversation(conversation=conversation, force=force)
+
+        if not result.usable:
+            raise ValidationError({"detail": result.problems or ["No brief could be written."]})
+
+        conversation.refresh_from_db()
+        return Response(
+            {
+                "brief": result.brief.model_dump(mode="json"),
+                "draft_refused": result.draft_rejected,
+                "briefed_at": conversation.ai_briefed_at,
+            }
+        )
+
     @extend_schema(request=None, responses={200: s.ConversationSerializer})
     @action(detail=True, methods=["post"])
     def close(self, request: Request, **kwargs: Any) -> Response:

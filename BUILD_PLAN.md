@@ -13,7 +13,7 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1 and 2 are complete. Phase 3: 3.1 through 3.8 are done. **3.9 is the current work** — the Unified Inbox (§43), which is the screen over what 3.8 just started recording. 1149 tests on SQLite — no step should lower that.
+Phases 0, 1 and 2 are complete. Phase 3: 3.1 through 3.9 are done. **3.10 is the last item in Phase 3** — abuse prevention (§64), which is where the reputation figures 3.7 made real start deciding whether sending pauses. 1186 tests on SQLite — no step should lower that.
 
 See **Gate U** below for when outside users can test this. The answer is not a phase: it is a deploy and a spend cap.
 
@@ -244,7 +244,21 @@ This is the product's actual differentiator (§101). Build it carefully.
    One xfailing test records what keyword matching cannot do: *"How does your unsubscribe handling work for our own campaigns?"* is indistinguishable from a request, and §42's classification agent in 4.1 is where that gets resolved.
 
    Verified against the workspace with a reply quoting the real footer back: threaded exactly, **not** read as an opt-out, reduced to the one sentence the person wrote, enrolment moved to `replied`, follow-up cancelled. An out-of-office left its enrolment active. A "remove me" suppressed and the 3.1 guard then refused the address. The first reply re-delivered stored nothing.
-9. **Unified Inbox** (§43) with AI summary, recommended response, CRM stage, next action.
+9. **Unified Inbox** (§43) with AI summary, recommended response, CRM stage, next action. **Done.** 37 tests plus 3 live-model tests, [ADR 0018](docs/adr/0018-a-copy-button-not-a-send-button.md).
+
+   §43 lists nine things. Six already existed; this built the summary, the recommended response and the next action, and reported the ninth honestly.
+
+   **The draft reply gets a Copy button, not a Send button**, and there is no send endpoint behind the screen at all — a test asserts `send`, `reply`, `send-draft` and `send_reply` all 404. §8.4 keeps a human in the loop and §41 gates autonomous replying on an approved knowledge base, a communication policy and an audit log, which is Phase 7. A Send button would be a promise the backend cannot keep, and the kind of affordance somebody wires up later to "finish the feature".
+
+   **A draft that promises anything is rejected whole**: a figure not in the thread or the seller's own description, a specific date or time, an attachment, a discount, a guarantee. Rejected rather than edited, because a reply with its promise deleted has a gap exactly where the recipient's question was. `commitments_avoided` is shown beside the draft, since a draft that withholds a price is only trustworthy if the salesperson can see it was withheld on purpose.
+
+   **The CRM stage is reported as missing, not derived.** §44's nine stages are Phase 4.2 and `LeadStatus` has seven different ones; mapping them would produce a label that disagrees with the pipeline the moment one exists. Same pattern as 3.3h — `stage: None` plus the phase that will supply it.
+
+   The brief is a **POST** and cached against the reply count, not a clock: a model call per page view would bill a customer for scrolling. **$0.0016 per brief**, and a viewer cannot trigger one.
+
+   One gap closed on the way: a reply moved the enrolment and the conversation but left `Lead.status` at `enrolled`, so the inbox said somebody answered and the prospect list said they had not. Leads now move to `ENGAGED`, **only forward**, and never on an automatic reply.
+
+   Verified against the workspace on a reply asking for a price *and* a start date, with our own footer quoted back: footer stripped, both commitments refused and named, six unknowns listed, confidence `low`, and a second brief request spent nothing.
 10. Abuse prevention (§64): complaint-rate and volume thresholds to warn, throttle, pause campaign, review, suspend.
 
 **Exit gate:** launch a small real campaign from a connected mailbox, see delivery and bounce events, receive a real reply in the Unified Inbox, and confirm an unsubscribe suppresses that person globally and blocks re-enrollment.

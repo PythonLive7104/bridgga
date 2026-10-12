@@ -149,6 +149,31 @@ class Conversation(TenantOwnedModel):
         related_name="conversations",
     )
 
+    # --- the brief (section 43) ------------------------------------------
+    #: Cached, because a paid model call per page view would bill a customer
+    #: for scrolling an inbox. ``ai_brief_inbound_count`` records what the
+    #: brief was written against, so it is reused until something new
+    #: arrives rather than until a clock runs out.
+    ai_summary = models.TextField(_("summary"), blank=True)
+    ai_what_they_want = models.CharField(_("what they want"), max_length=300, blank=True)
+    ai_sentiment = models.CharField(_("sentiment"), max_length=40, blank=True)
+    ai_next_action = models.CharField(_("next action"), max_length=24, blank=True)
+    ai_next_action_why = models.CharField(_("why"), max_length=300, blank=True)
+    #: A draft for a person to read, edit and send themselves. **Nothing in
+    #: this product sends it** -- section 8.4 keeps the human in the loop and
+    #: section 41 puts autonomous replying behind a knowledge base, a policy
+    #: and an audit trail, which is Phase 7.
+    ai_draft_reply = models.TextField(_("draft reply"), blank=True)
+    #: Why there is no draft, when a written one was refused. Shown, because
+    #: "the agent tried to quote you a price" is worth knowing.
+    ai_draft_rejected = models.CharField(_("draft refused"), max_length=400, blank=True)
+    ai_commitments_avoided = models.JSONField(_("not promised"), default=list, blank=True)
+    ai_unknowns = models.JSONField(_("unknowns"), default=list, blank=True)
+    ai_confidence = models.CharField(_("confidence"), max_length=10, blank=True)
+    ai_prompt_pin = models.CharField(_("prompt version"), max_length=100, blank=True)
+    ai_briefed_at = models.DateTimeField(_("briefed at"), null=True, blank=True)
+    ai_brief_inbound_count = models.PositiveIntegerField(_("replies when briefed"), default=0)
+
     class Meta:
         verbose_name = _("conversation")
         verbose_name_plural = _("conversations")
@@ -179,6 +204,11 @@ class Conversation(TenantOwnedModel):
     @property
     def has_human_reply(self) -> bool:
         return self.human_inbound_count > 0
+
+    @property
+    def brief_is_current(self) -> bool:
+        """Whether the stored brief still describes this thread."""
+        return bool(self.ai_briefed_at) and (self.ai_brief_inbound_count == self.inbound_count)
 
     def close(self, *, at: Any = None) -> None:
         if self.state == ConversationState.CLOSED:

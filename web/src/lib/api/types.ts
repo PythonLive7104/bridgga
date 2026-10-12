@@ -690,3 +690,119 @@ export interface CampaignOffer {
   is_active: boolean;
   created_at: string;
 }
+
+// --------------------------------------------------------------------------
+// Conversations and the unified inbox (PRD section 43)
+// --------------------------------------------------------------------------
+
+export type ConversationState =
+  "awaiting_reply" | "needs_response" | "responded" | "closed";
+
+export type MatchStrategy =
+  "in_reply_to" | "references" | "subject_and_sender" | "sender_only" | "unmatched";
+
+export type NextAction =
+  | "reply"
+  | "answer_question"
+  | "propose_time"
+  | "reroute"
+  | "wait"
+  | "close"
+  | "needs_a_human";
+
+export interface ConversationLatest {
+  from_address: string;
+  preview: string;
+  is_human: boolean;
+  auto_reply_kind: string;
+  received_at: string;
+}
+
+export interface Conversation {
+  id: string;
+  person_name: string | null;
+  person_email: string | null;
+  company_name: string | null;
+  campaign_name: string | null;
+  mailbox: string;
+  subject: string;
+  state: ConversationState;
+  matched_by: MatchStrategy | "";
+  inbound_count: number;
+  human_inbound_count: number;
+  has_human_reply: boolean;
+  first_sent_at: string | null;
+  last_inbound_at: string | null;
+  last_outbound_at: string | null;
+  closed_at: string | null;
+  owner_email: string | null;
+  latest: ConversationLatest | null;
+  /** Section 43's panel. Written by an explicit POST, never by a page view. */
+  ai_summary: string;
+  ai_what_they_want: string;
+  ai_sentiment: string;
+  ai_next_action: NextAction | "";
+  ai_next_action_why: string;
+  /**
+   * A draft for a person to read, edit and send themselves. Nothing in this
+   * product sends it: section 8.4 keeps the human in the loop and section 41
+   * puts autonomous replying behind an approved knowledge base and an audit
+   * trail, which is Phase 7.
+   */
+  ai_draft_reply: string;
+  /** Why there is no draft, when one was written and refused. */
+  ai_draft_rejected: string;
+  ai_commitments_avoided: string[];
+  ai_unknowns: string[];
+  ai_confidence: string;
+  ai_briefed_at: string | null;
+  brief_is_current: boolean;
+  created_at: string;
+}
+
+export interface ThreadEntry {
+  direction: "in" | "out";
+  at: string;
+  subject: string;
+  text: string;
+  is_human: boolean;
+  auto_reply_kind: string;
+  personalized: boolean;
+}
+
+/**
+ * Section 43 asks for a CRM stage. There is no pipeline until section 44, so
+ * `stage` is null and `stage_source` names the phase that will supply it --
+ * rather than a stage invented from a lead status, which would be a
+ * different thing wearing the same label.
+ */
+export interface ConversationCrm {
+  stage: string | null;
+  stage_source: string;
+  lead_status: string | null;
+  opportunity_score: number | null;
+  score_band: string | null;
+  score_confidence: number | null;
+}
+
+export interface ConversationBrief {
+  summary: string;
+  what_they_want: string;
+  sentiment: string;
+  next_action: NextAction;
+  why: string;
+  draft_reply: string;
+  commitments_avoided: string[];
+  unknowns: string[];
+  confidence: string;
+}
+
+export interface ConversationThread {
+  conversation: Conversation;
+  thread: ThreadEntry[];
+  crm: ConversationCrm;
+  brief: ConversationBrief | null;
+  brief_is_current: boolean;
+  draft_refused: string;
+  briefed_at: string | null;
+}

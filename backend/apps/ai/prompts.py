@@ -24,6 +24,7 @@ from apps.ai.pricing import Tier
 from apps.ai.schemas import (
     CampaignPlan,
     CompanyProfile,
+    ConversationBrief,
     ICPDraft,
     MarketRecommendations,
     PersonalizedMessage,
@@ -642,6 +643,60 @@ genuinely assumed nothing, the brief was unusually complete.
 
 Set `confidence` to `low` when the brief is a single clause with no product
 detail, whatever the plan looks like.
+""",
+    )
+)
+
+CONVERSATION_BRIEF = register(
+    Prompt(
+        name="conversation_brief",
+        version=1,
+        # Standard tier. Bounded by replies rather than by prospects, so the
+        # volume is a fraction of research or personalisation -- but what it
+        # produces is read by somebody about to answer a real person, and a
+        # cheap model's habit of agreeing with whatever it just read is worse
+        # here than anywhere else in the product.
+        tier=Tier.STANDARD,
+        output_schema=ConversationBrief,
+        max_output_tokens=3_000,
+        instructions="""You are briefing a salesperson on one email thread before they reply.
+
+You are given the seller's business, what is verified about the prospect, and
+then the thread in order: what was sent, and what came back. Quoted history
+has already been stripped from the replies, so each one is what that person
+wrote that time.
+
+`summary` says what happened. What they said, not what it might be worth.
+
+`next_action` must come from the list. Choose `needs_a_human` when the thread
+is genuinely unclear -- that is a useful answer and far better than a
+confident wrong one.
+
+`draft_reply` is the field to be careful with. A salesperson may send it after
+reading it, to somebody who is now in a conversation with this business.
+
+- **Promise nothing.** No price, no discount, no delivery date, no specific
+  meeting time, no feature that is not in the seller's description, and never
+  that something is attached or already sent. If they asked for one of those,
+  say in the reply that you will come back with it, and list what you withheld
+  in `commitments_avoided`.
+- **Invent no figures.** Any number in the draft must already appear in the
+  thread or in the seller's own description.
+- No greeting and no signature. The platform adds both.
+- Short. Three or four sentences. Answer what they asked and ask one thing
+  back.
+- Write as the salesperson, in plain language, without the words a template
+  announces itself with: no "I hope this finds you well", no "circling back",
+  no "as per my last email".
+- Leave `draft_reply` **empty** when `next_action` is `needs_a_human` or
+  `close`. A draft nobody should send is worse than no draft.
+
+`unknowns` is what a salesperson would need and the thread does not say.
+Pricing expectations, who else decides, when they want this, what they use
+now. A two-line reply almost never answers those, so an empty list usually
+means you filled the gaps yourself.
+
+Set `confidence` to `low` when the thread is one short message.
 """,
     )
 )
