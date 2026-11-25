@@ -23,6 +23,16 @@ id we generated is certain. Matching on a normalised subject and an address is
 a guess that is usually right. The strategy that produced a match is recorded
 on the conversation, so a wrong thread can be explained rather than merely
 discovered.
+
+**A label is a claim too.** Section 42's twelve categories are stored on the
+reply with the model's reasoning, its confidence and the prompt version that
+produced them, because a bare label is an assertion and section 8.9 requires
+the evidence beside it. Nothing in the product acts on a label: it sorts an
+inbox and it is shown to a person. What acts on a reply is in ``inbound``,
+and it acts on facts -- a header that says the message is automatic, a
+Message-ID that matches one we generated, an opt-out phrase in the text.
+See ADR 0020 for why the one exception, the model's reading of an opt-out,
+can only ever add a suppression and never remove one.
 """
 
 from __future__ import annotations
@@ -33,7 +43,48 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.ai.schemas import ReplyCategory
 from apps.common.models import TenantOwnedModel
+
+#: Section 42's twelve labels, as database choices.
+#:
+#: Derived from the schema the agent returns rather than retyped as a
+#: ``TextChoices`` beside it. Two lists of the same twelve strings is two
+#: lists that can disagree, and the way they disagree is that the model
+#: returns a label the column will not store -- which fails at save time,
+#: after the call was paid for.
+#:
+#: The labels are not translated here. They are an enum the API filters on
+#: and the frontend owns the wording; a ``gettext`` label would put the
+#: display string in two places as well.
+REPLY_CATEGORY_CHOICES: list[tuple[str, str]] = [
+    (label.value, label.value.replace("_", " ")) for label in ReplyCategory
+]
+
+#: Labels whose right next step is a person rather than a queue. Used by the
+#: inbox to put a thread in front of somebody, and by nothing that sends.
+NEEDS_A_HUMAN_LABELS = frozenset(
+    {
+        ReplyCategory.ANGRY.value,
+        ReplyCategory.OBJECTION.value,
+        ReplyCategory.MEETING_REQUEST.value,
+        ReplyCategory.INTERESTED.value,
+        ReplyCategory.QUESTION.value,
+        ReplyCategory.REFERRAL.value,
+    }
+)
+
+#: Labels that mean nobody needs to read this thread today. Deliberately
+#: short: `not_interested` is **not** in it, because a decline is a sales
+#: fact somebody may want to see and argue with, and `unclear` is not in it
+#: either -- "we could not tell" is the one case where a human is the only
+#: thing that can tell.
+NO_ACTION_LABELS = frozenset(
+    {
+        ReplyCategory.OUT_OF_OFFICE.value,
+        ReplyCategory.SPAM.value,
+    }
+)
 
 
 class ConversationState(models.TextChoices):
@@ -134,6 +185,26 @@ class Conversation(TenantOwnedModel):
     inbound_count = models.PositiveIntegerField(_("replies"), default=0)
     #: Human replies only. An out-of-office does not make a thread answered.
     human_inbound_count = models.PositiveIntegerField(_("human replies"), default=0)
+
+    #: The label on the newest classified human reply (section 42).
+    #:
+    #: Denormalised, which the rest of this module avoids -- ``thread()``
+    #: merges two queries rather than keeping a foreign key in step. The
+    #: trade is different here: an inbox of a thousand threads filtered by
+    #: label would need a correlated subquery per row to find each thread's
+    #: newest reply, on the one screen in the product that is read all day.
+    #:
+    #: Safe to denormalise because it has exactly one writer. The classifier
+    #: sets the reply's label and this field in the same transaction, so the
+    #: two cannot drift, and nothing else may write it.
+    latest_category = models.CharField(
+        _("latest reply category"),
+        max_length=20,
+        choices=REPLY_CATEGORY_CHOICES,
+        blank=True,
+        db_index=True,
+    )
+    latest_category_at = models.DateTimeField(_("categorised at"), null=True, blank=True)
 
     first_sent_at = models.DateTimeField(_("first sent"), null=True, blank=True)
     last_inbound_at = models.DateTimeField(_("last reply"), null=True, blank=True)
@@ -290,6 +361,40 @@ class InboundMessage(TenantOwnedModel):
         default=MatchStrategy.UNMATCHED,
     )
     source = models.CharField(_("source"), max_length=16, blank=True)
+
+    # --- what the reply means (section 42) --------------------------------
+    #: One of the twelve labels, or blank until the classifier has run.
+    #:
+    #: Blank and ``classified_at`` null are two different facts and both are
+    #: kept: blank with a null timestamp means nobody has looked yet, blank
+    #: with a timestamp means the attempt failed. A single field would make
+    #: "we have not asked" and "we asked and could not tell" the same value,
+    #: and the inbox needs to say which (section 8.9).
+    category = models.CharField(
+        _("category"),
+        max_length=20,
+        choices=REPLY_CATEGORY_CHOICES,
+        blank=True,
+        db_index=True,
+    )
+    category_confidence = models.CharField(_("confidence"), max_length=10, blank=True)
+    #: Why the model chose it. Shown next to the label, because a label on
+    #: its own is an assertion and section 8.9 wants the reasoning with it.
+    category_reasoning = models.CharField(_("reasoning"), max_length=500, blank=True)
+    category_next_step = models.CharField(_("suggested next step"), max_length=300, blank=True)
+    #: The model's own reading of whether this is a request to stop. Kept
+    #: apart from ``opt_out_detected``, which is the deterministic one: the
+    #: two disagree in both directions and which one found it decides what
+    #: can be said about the suppression afterwards. See ADR 0020.
+    category_opt_out = models.BooleanField(_("model read an opt-out"), default=False)
+    #: The pinned prompt and guardrails version, e.g. ``reply_classification@2g2``.
+    #: Without it a label cannot be attributed to the prompt that produced it,
+    #: and a stored label outlives several prompt versions.
+    category_prompt_pin = models.CharField(_("prompt version"), max_length=100, blank=True)
+    classified_at = models.DateTimeField(_("classified at"), null=True, blank=True)
+    #: Why there is no label. Kept so a thread can say "the classifier could
+    #: not reach the model" rather than showing an empty space.
+    classification_error = models.CharField(_("classification error"), max_length=255, blank=True)
     received_at = models.DateTimeField(_("received at"), db_index=True)
     synced_at = models.DateTimeField(_("synced at"), auto_now_add=True)
     raw_headers = models.JSONField(_("headers"), default=dict, blank=True)
@@ -328,12 +433,42 @@ class InboundMessage(TenantOwnedModel):
     def matched_with_certainty(self) -> bool:
         return self.matched_by in CERTAIN_STRATEGIES
 
+    @property
+    def is_classified(self) -> bool:
+        return bool(self.category)
+
+    @property
+    def classification_attempted(self) -> bool:
+        """Whether anybody has tried, successfully or not.
+
+        The pair of this and ``is_classified`` is what lets a screen say
+        "not classified yet" and "could not be classified" differently. One
+        is a queue that has not drained; the other is a failure with a
+        reason, and telling a customer the first when it is the second is
+        how a stuck queue goes unnoticed for a week.
+        """
+        return self.classified_at is not None
+
+    @property
+    def needs_a_human(self) -> bool:
+        """Whether the label says a person should read this thread.
+
+        Advisory, and read by the inbox only. Nothing in the product acts on
+        it: a label is a judgement about a sentence, and ADR 0019's rule is
+        that a machine may slow a customer down and not end anything.
+        """
+        return self.category in NEEDS_A_HUMAN_LABELS
+
 
 __all__ = [
     "CERTAIN_STRATEGIES",
+    "NEEDS_A_HUMAN_LABELS",
+    "NO_ACTION_LABELS",
     "OPEN_STATES",
+    "REPLY_CATEGORY_CHOICES",
     "Conversation",
     "ConversationState",
     "InboundMessage",
     "MatchStrategy",
+    "ReplyCategory",
 ]

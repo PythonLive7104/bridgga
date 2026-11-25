@@ -2285,7 +2285,11 @@ class ConversationViewSet(TenantScopedViewSet):
     required_capability = Capability.CONVERSATION_VIEW
     write_capability = Capability.CONVERSATION_REPLY
     search_fields = ["subject", "person__full_name", "person__email"]
-    filterset_fields = ["state", "campaign__public_id"]
+    # `latest_category` is section 42's reason for existing: an inbox of two
+    # hundred threads is unusable until it can be narrowed to the ones where
+    # somebody asked for a meeting. Filterable on the denormalised column,
+    # not on the newest reply's -- see ADR 0020 for why that column exists.
+    filterset_fields = ["state", "campaign__public_id", "latest_category"]
     # Page numbers, for the same reason as the ranked prospect list.
     # CursorPagination imposes (-created_at, -id) on whatever it is handed,
     # which would sort an inbox by when each thread was *opened* rather than
@@ -2376,6 +2380,81 @@ class ConversationViewSet(TenantScopedViewSet):
                 "brief": result.brief.model_dump(mode="json"),
                 "draft_refused": result.draft_rejected,
                 "briefed_at": conversation.ai_briefed_at,
+            }
+        )
+
+    @extend_schema(
+        parameters=[OpenApiParameter("force", bool, required=False)],
+        request=None,
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=True, methods=["post"])
+    def classify(self, request: Request, **kwargs: Any) -> Response:
+        """Label the replies in this thread (section 42).
+
+        Normally there is nothing to do: a reply is classified on a worker
+        within seconds of arriving, and this endpoint exists for the two
+        cases where that did not happen -- the provider was down when it
+        arrived, or somebody disagrees with the label and wants it redone
+        against the current prompt.
+
+        A POST because it costs money, like ``brief``. ``force`` re-runs the
+        classifier over every reply in the thread; without it only the
+        unclassified ones are touched, because the body of a reply does not
+        change and a second call bills a customer for the same sentence
+        twice.
+
+        **The label changes nothing.** It is stored, shown and sorted on.
+        What acts on a reply happened when it arrived, on facts rather than
+        on a reading -- see ADR 0020. The one exception is a request to be
+        left alone that the deterministic detector missed, which suppresses.
+        """
+        from apps.messaging import classification
+
+        conversation = self.get_object()
+        force = (request.query_params.get("force") or "").lower() in {"1", "true", "yes"}
+
+        rows = conversation.inbound.select_related("organization", "conversation", "person")
+        if not force:
+            rows = rows.filter(category="")
+
+        labeled: list[dict[str, Any]] = []
+        problems: list[str] = []
+        suppressed: list[str] = []
+
+        for row in rows.order_by("received_at"):
+            outcome = classification.classify_reply(row=row, force=force)
+            if not outcome.usable:
+                problems += outcome.problems
+                continue
+            labeled.append(
+                {
+                    "id": str(row.public_id),
+                    "received_at": row.received_at,
+                    "category": outcome.category,
+                    "confidence": str(outcome.classification.confidence),
+                    "reasoning": outcome.classification.reasoning,
+                    "suggested_next_step": outcome.classification.suggested_next_step,
+                    "decided_by": outcome.decided_by,
+                }
+            )
+            if outcome.suppressed:
+                suppressed.append(outcome.suppressed)
+
+        if problems and not labeled:
+            raise ValidationError({"detail": problems})
+
+        conversation.refresh_from_db()
+        return Response(
+            {
+                "classified": labeled,
+                "latest_category": conversation.latest_category,
+                "latest_category_at": conversation.latest_category_at,
+                # Named, because somebody suppressed by a classifier reading
+                # a wording the regex missed is a thing an operator must be
+                # able to see happening.
+                "suppressed": suppressed,
+                "problems": problems,
             }
         )
 

@@ -68,3 +68,67 @@ def sync_all_replies(self) -> dict[str, object]:
 
     logger.info("reply_sync_pass", **totals)
     return totals
+
+
+@shared_task(
+    name="apps.messaging.tasks.classify_inbound",
+    bind=True,
+    max_retries=2,
+    default_retry_delay=60,
+)
+def classify_inbound(self, inbound_id: int) -> dict[str, object]:
+    """Label one arrived reply (PRD section 42).
+
+    Out of band on purpose. A provider posting an inbound webhook wants a 200
+    inside a few seconds, and a paid model call inside that handler turns
+    somebody else's timeout into our lost reply -- then re-charges it on the
+    retry. See ``classification`` for the rest of the reasoning.
+
+    Retried, unlike ``sync_replies``: a classification is one short call with
+    nothing to resume, so a transient provider error is worth asking again,
+    and the body of the reply will still be there in a minute.
+    """
+    from apps.messaging import classification
+    from apps.messaging.conversation_models import InboundMessage
+
+    with unscoped():
+        row = (
+            InboundMessage.all_objects.select_related("organization", "conversation", "person")
+            .filter(pk=inbound_id)
+            .first()
+        )
+        if row is None:
+            logger.warning("classify_unknown_inbound", inbound_id=inbound_id)
+            return {"error": "unknown inbound message"}
+
+        outcome = classification.classify_reply(row=row)
+        return {
+            "category": outcome.category,
+            "decided_by": outcome.decided_by,
+            "suppressed": bool(outcome.suppressed),
+            "problems": outcome.problems,
+        }
+
+
+@shared_task(name="apps.messaging.tasks.classify_pending_replies", bind=True, max_retries=0)
+def classify_pending_replies(self, limit: int = 200, retry_failed: bool = False) -> dict[str, int]:
+    """Catch up on replies nobody has labelled.
+
+    The safety net under ``classify_inbound``. A task lost to a worker
+    restart, or a reply stored before this feature existed, leaves a row with
+    no label and no timestamp, and without a sweep it stays that way for
+    ever. Bounded, because the only thing worse than an unclassified inbox is
+    an unbounded bill.
+
+    ``retry_failed`` is for running by hand after an outage: the scheduled
+    pass leaves failures alone, because a reply the provider refuses will go
+    on being refused and retrying every failure on every pass would spend
+    money in a loop.
+    """
+    from apps.messaging import classification
+
+    with unscoped():
+        totals = classification.classify_pending(limit=limit, retry_failed=retry_failed)
+
+    logger.info("reply_classification_pass", retry_failed=retry_failed, **totals)
+    return totals

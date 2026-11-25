@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Check, Copy, Sparkles, TriangleAlert, User } from "lucide-react";
+import { Bot, Check, Copy, Sparkles, Tag, TriangleAlert, User } from "lucide-react";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -11,9 +11,11 @@ import type {
   Conversation,
   ConversationState,
   NextAction,
+  ReplyCategory,
   ThreadEntry,
 } from "@/lib/api/types";
 import {
+  useClassifyThread,
   useCloseConversation,
   useConversationThread,
   useConversations,
@@ -44,6 +46,20 @@ import { cn } from "@/lib/utils";
  * **An automatic reply looks different from a person.** The whole point of
  * separating them in 3.8 was so a holiday does not read as interest, and
  * that distinction has to survive onto the screen.
+ *
+ * **A label narrows the list and decides nothing.** Section 42's twelve
+ * categories are what makes an inbox of two hundred threads usable, so they
+ * are a filter and a badge. Nothing on this screen acts on one, because
+ * nothing in the backend does either: a reply is suppressed, a sequence is
+ * stopped and a lead is moved on facts that arrived with the email, before
+ * any model ran. See docs/adr/0020.
+ *
+ * **Where there is room, the reasoning is text rather than a tooltip.** A
+ * category on its own is an assertion and section 8.9 wants what it rests on
+ * beside it -- but a `title` attribute is not available to a keyboard or a
+ * screen reader, so in the thread, where there is space, the model's reason
+ * is a visible line (section 112). The compact list row shows the label
+ * alone, and clicking the row is how you get the reason.
  */
 
 const STATE_LABEL: Record<ConversationState, string> = {
@@ -70,11 +86,97 @@ const ACTION_LABEL: Record<NextAction, string> = {
   needs_a_human: "Read this one yourself",
 };
 
+/**
+ * Wording the twelve labels in the terms a salesperson uses, not the enum's.
+ * `wrong_person` is "Not their area" because that is what the reply said;
+ * `unclear` is "Could not tell", which is an admission rather than a verdict.
+ */
+const CATEGORY_LABEL: Record<ReplyCategory, string> = {
+  interested: "Interested",
+  meeting_request: "Wants to meet",
+  question: "Asked a question",
+  objection: "Raised an objection",
+  not_interested: "Not interested",
+  unsubscribe: "Asked to be removed",
+  wrong_person: "Not their area",
+  out_of_office: "Out of office",
+  referral: "Referred someone",
+  spam: "Spam",
+  angry: "Angry",
+  unclear: "Could not tell",
+};
+
+/**
+ * Colour carries urgency, not sentiment. `unsubscribe` is not "bad news" --
+ * it is already handled, so it reads as neutral; `angry` is hot because it
+ * is the one that needs somebody today.
+ */
+const CATEGORY_TONE: Record<
+  ReplyCategory,
+  "hot" | "warm" | "cold" | "neutral" | "accent"
+> = {
+  interested: "accent",
+  meeting_request: "accent",
+  question: "warm",
+  objection: "warm",
+  not_interested: "cold",
+  unsubscribe: "neutral",
+  wrong_person: "neutral",
+  out_of_office: "neutral",
+  referral: "warm",
+  spam: "cold",
+  angry: "hot",
+  unclear: "neutral",
+};
+
+/**
+ * The labels worth a filter chip, in the order somebody works through an
+ * inbox: the ones that can turn into revenue, then the one that needs an
+ * apology. `out_of_office` and `spam` are deliberately absent -- they are
+ * reachable by the dropdown and do not deserve a permanent button.
+ */
+const CATEGORY_FILTERS: ReplyCategory[] = [
+  "meeting_request",
+  "interested",
+  "question",
+  "objection",
+  "referral",
+  "angry",
+];
+
 const FILTERS: Array<{ label: string; value: ConversationState | undefined }> = [
   { label: "Needs a response", value: "needs_response" },
   { label: "Waiting", value: "awaiting_reply" },
   { label: "All", value: undefined },
 ];
+
+/**
+ * Section 42's label.
+ *
+ * A low-confidence label says so on its face: a category presented with the
+ * same certainty whether the model was sure or guessing is exactly what
+ * section 8.9 forbids. The word is always present as well as the colour, so
+ * the badge reads correctly in monochrome (section 112).
+ */
+function CategoryBadge({
+  category,
+  confidence,
+  className,
+}: {
+  category: ReplyCategory | "";
+  confidence?: string;
+  className?: string;
+}) {
+  if (!category) return null;
+  const unsure = confidence === "low";
+  return (
+    <Badge tone={CATEGORY_TONE[category]} className={className}>
+      <Tag className="size-3" aria-hidden />
+      {CATEGORY_LABEL[category]}
+      {unsure ? <span className="opacity-70"> · unsure</span> : null}
+    </Badge>
+  );
+}
 
 function when(value: string | null): string {
   if (!value) return "";
@@ -122,8 +224,20 @@ function ThreadBubble({ entry }: { entry: ThreadEntry }) {
             <span>written for them</span>
           </>
         ) : null}
+        {/* Inbound only. The backend leaves it blank on everything we sent,
+            and a label on our own message would be marking our own homework. */}
+        <CategoryBadge category={entry.category} confidence={entry.category_confidence} />
       </div>
       <p className="whitespace-pre-wrap text-sm text-fg">{entry.text}</p>
+      {entry.category_reasoning ? (
+        // Visible, not a tooltip: a label is an assertion and the reason is
+        // what makes it checkable, so it has to be readable by everybody.
+        <p className="mt-2 border-t border-border pt-2 text-xs text-fg-subtle">
+          Read as &ldquo;{CATEGORY_LABEL[entry.category as ReplyCategory]}&rdquo; because{" "}
+          {entry.category_reasoning.charAt(0).toLowerCase() +
+            entry.category_reasoning.slice(1)}
+        </p>
+      ) : null}
     </li>
   );
 }
@@ -132,6 +246,7 @@ function Brief({ id }: { id: string }) {
   const thread = useConversationThread(id);
   const write = useWriteBrief(id);
   const close = useCloseConversation(id);
+  const classify = useClassifyThread(id);
   const [copied, setCopied] = React.useState(false);
 
   const data = thread.data;
@@ -162,6 +277,7 @@ function Brief({ id }: { id: string }) {
   }
 
   const conversation = data.conversation;
+  const labelled = Boolean(conversation.latest_category);
 
   return (
     <div className="space-y-4">
@@ -176,9 +292,12 @@ function Brief({ id }: { id: string }) {
               {conversation.person_email}
             </p>
           </div>
-          <Badge tone={STATE_TONE[conversation.state]}>
-            {STATE_LABEL[conversation.state]}
-          </Badge>
+          <div className="flex shrink-0 items-center gap-2">
+            <CategoryBadge category={conversation.latest_category} />
+            <Badge tone={STATE_TONE[conversation.state]}>
+              {STATE_LABEL[conversation.state]}
+            </Badge>
+          </div>
         </div>
 
         <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-fg-subtle">
@@ -334,10 +453,54 @@ function Brief({ id }: { id: string }) {
         </CardContent>
       </Card>
 
-      {conversation.state !== "closed" ? (
-        <Button variant="ghost" loading={close.isPending} onClick={() => close.mutate()}>
-          Close this thread
+      <div className="flex flex-wrap items-center gap-3">
+        {conversation.state !== "closed" ? (
+          <Button
+            variant="ghost"
+            loading={close.isPending}
+            onClick={() => close.mutate()}
+          >
+            Close this thread
+          </Button>
+        ) : null}
+        {/* Here for the thread that arrived while the provider was down, and
+            for disagreeing with a label. It re-reads the replies and changes
+            nothing else about the campaign. */}
+        <Button
+          variant="ghost"
+          loading={classify.isPending}
+          onClick={() => classify.mutate(labelled)}
+        >
+          <Tag className="size-4" aria-hidden />
+          {labelled ? "Read the replies again" : "Label the replies"}
         </Button>
+      </div>
+
+      {classify.data?.suppressed.length ? (
+        <p className="flex items-start gap-2 rounded-lg border border-border bg-bg-subtle p-2.5 text-xs text-fg-subtle">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {/* A suppression a model decided on is something an operator must
+              be able to see happening. */}
+          Added to your suppression list, because the reply asked to stop in wording the
+          keyword check does not match: {classify.data.suppressed.join(", ")}.
+        </p>
+      ) : null}
+
+      {/* A partial failure returns 200 with the reasons in `problems`, and
+          silence after a button press is how somebody concludes the button
+          is broken. */}
+      {classify.data?.problems.length ? (
+        <p className="flex items-start gap-2 rounded-lg border border-border bg-bg-subtle p-2.5 text-xs text-fg-subtle">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <span>
+            Some replies could not be read: {classify.data.problems.join(" ")} The thread
+            itself is unaffected.
+          </span>
+        </p>
+      ) : classify.isError ? (
+        <p className="text-xs text-negative">
+          Nothing could be labelled. The thread itself is unaffected.
+        </p>
       ) : null}
     </div>
   );
@@ -386,11 +549,21 @@ function Row({
             {latest.preview}
           </p>
         ) : null}
-        {conversation.state === "needs_response" ? (
-          <Badge tone="hot" className="mt-2">
-            Needs a response
-          </Badge>
-        ) : null}
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <CategoryBadge
+            category={conversation.latest_category}
+            confidence={latest?.category_confidence}
+          />
+          {conversation.state === "needs_response" ? (
+            <Badge tone="hot">Needs a response</Badge>
+          ) : null}
+          {/* Not yet labelled and not yet attempted are different from
+              labelled-and-failed, and only the second is worth a word on a
+              list row: the first resolves itself in seconds. */}
+          {!conversation.latest_category && latest?.classification_attempted ? (
+            <span className="text-xs text-fg-subtle">label unavailable</span>
+          ) : null}
+        </div>
       </button>
     </li>
   );
@@ -400,8 +573,9 @@ export default function InboxPage() {
   const [filter, setFilter] = React.useState<ConversationState | undefined>(
     "needs_response",
   );
+  const [category, setCategory] = React.useState<ReplyCategory | undefined>();
   const [selected, setSelected] = React.useState<string>();
-  const { conversations, total, isLoading } = useConversations(filter);
+  const { conversations, total, isLoading } = useConversations(filter, category);
 
   const active = selected ?? conversations[0]?.id;
 
@@ -415,7 +589,7 @@ export default function InboxPage() {
         </p>
       </header>
 
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-3 flex flex-wrap gap-2">
         {FILTERS.map((option) => (
           <button
             key={option.label}
@@ -433,14 +607,53 @@ export default function InboxPage() {
         ))}
       </div>
 
+      {/* Section 42, which is what makes two hundred threads workable. The
+          chips narrow the list; they never act on anything. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <span className="text-xs text-fg-subtle">What they said</span>
+        <button
+          type="button"
+          onClick={() => setCategory(undefined)}
+          className={cn(
+            "rounded-full border px-3 py-1 text-xs transition",
+            category === undefined
+              ? "border-accent bg-accent-subtle text-accent"
+              : "border-border text-fg-muted hover:border-border-strong",
+          )}
+        >
+          Anything
+        </button>
+        {CATEGORY_FILTERS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            onClick={() => setCategory(option === category ? undefined : option)}
+            className={cn(
+              "rounded-full border px-3 py-1 text-xs transition",
+              category === option
+                ? "border-accent bg-accent-subtle text-accent"
+                : "border-border text-fg-muted hover:border-border-strong",
+            )}
+          >
+            {CATEGORY_LABEL[option]}
+          </button>
+        ))}
+      </div>
+
       {isLoading ? (
         <div className="h-64 animate-pulse rounded-xl bg-bg-subtle" aria-busy />
       ) : total === 0 ? (
+        // A filtered empty list is not an empty inbox, and telling somebody
+        // "no replies yet" when they have narrowed to `angry` is how a
+        // screen loses trust over something trivial.
         <EmptyState
-          title="No replies yet"
+          title={category ? "Nothing matches that" : "No replies yet"}
           description={
-            "When somebody answers a campaign, the thread appears here with a " +
-            "summary and a suggested reply you can edit before sending."
+            category
+              ? `No thread's latest reply was read as "${CATEGORY_LABEL[category]}". ` +
+                "Clear the filter to see the rest."
+              : "When somebody answers a campaign, the thread appears here with a " +
+                "summary and a suggested reply you can edit before sending."
           }
         />
       ) : (

@@ -13,7 +13,7 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1, 2 and 3 are complete. **Phase 4 is next** — the sales and revenue half that completes the MVP (§92), starting with 4.1's reply classification. 1235 tests on SQLite, 1237 on Postgres — no step should lower that.
+Phases 0, 1, 2 and 3 are complete, and **Phase 4 is under way**: 4.1, reply classification, is done. **4.2 is next** — the CRM (§44), which is what `briefing.crm_stage` has been reporting as unavailable since 3.9 and what every outcome column in 3.3h's experiment report is waiting on. 1285 tests on SQLite, 24 live — no step should lower that.
 
 Before Phase 4, **Gate U** is worth doing: nothing is deployed, so no outside user can reach any of this, and Phase 3's own exit gate needs a publicly reachable webhook URL.
 
@@ -313,6 +313,17 @@ Asked 2026-10-11, and worth stating as a gate because it is not any phase's exit
 ### Phase 4 — Sales and revenue (completes the MVP, §92)
 
 1. `ReplyClassificationAgent` — the 12 labels in §42, with a labeled eval set and a confusion matrix in CI.
+
+   **Done.** 50 tests, 7 more live, [ADR 0020](docs/adr/0020-a-label-sorts-an-inbox-it-does-not-decide.md). The prompt and schema already existed from Phase 1; what landed is the agent, the storage, the labeled set and the matrix.
+
+   **A label sorts an inbox. It does not decide anything.** Everything that happens to a reply already happened before the classifier ran, and on facts: an opt-out matched in the text suppresses, a human reply matched to a Message-ID we generated stops the sequence, the lead moves to engaged. A reply arriving while the AI provider is down still does all three, with the label missing. Nothing routes on a label — `not_interested` does not retire a lead, `out_of_office` does not resume a sequence — because "no budget this quarter" is an objection or a decline depending on a reading, and the two readings disagree about whether a prospect is finished. Routing belongs behind §41's knowledge base, policy and audit trail, which is Phase 7.
+
+   The one exception runs one way only: the model may **add** a suppression, never remove one. The deterministic detector matches seventeen phrases and `test_replies` carries a standing xfail for "how does your unsubscribe handling work" — a bare mention is indistinguishable from a request to a regex. A model reads "I would rather you did not write to me again" correctly, and a missed request is a compliance breach while an invented one costs one prospect.
+
+   Two labels cost nothing: an automatic reply is `out_of_office` from its own headers, and a reply with no text of its own after quote stripping is `unclear` at high confidence. Classification runs on a worker off `transaction.on_commit`, on the `ai` queue rather than `send`, with a bounded sweep under it for the dispatches that get lost.
+
+   **The matrix refuses to report accuracy it did not measure.** CI runs the harness against the stub, which answers with the first member of the enum — `interested` to all 43 labeled cases, for 9%. Printing that would be reporting a measurement nobody took (§8.9, [ADR 0009](docs/adr/0009-unmeasured-is-not-zero.md)), so `measures_accuracy` is false and recall, precision and the costly-confusion report are withheld rather than printed as zeros. What CI asserts instead is coverage, which is a property of the committed set and needs no model: every one of the twelve labels has at least three cases. Accuracy is gated in the live suite, per label, with `COSTLY_CONFUSIONS` empty. Four labels — `spam`, `angry`, `unclear`, `question` — had no case at all before this, so nothing would have caught the prompt getting worse at them.
+
 2. CRM (§44): the default nine-stage pipeline, custom pipelines, kanban and table views, tasks, ownership.
 3. Meetings (§45): Google Calendar, Microsoft Calendar, Calendly, Cal.com; booking links, availability, reminders, opportunity association.
 4. The Opportunity to Deal to Customer to RevenueEvent chain (§80).

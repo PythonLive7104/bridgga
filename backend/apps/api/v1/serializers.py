@@ -1631,6 +1631,9 @@ class InboundMessageSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(source="public_id", read_only=True)
     matched_with_certainty = serializers.BooleanField(read_only=True)
     replying_to_subject = serializers.CharField(source="replying_to.subject", read_only=True)
+    is_classified = serializers.BooleanField(read_only=True)
+    classification_attempted = serializers.BooleanField(read_only=True)
+    needs_a_human = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = InboundMessage
@@ -1649,6 +1652,24 @@ class InboundMessageSerializer(serializers.ModelSerializer):
             "replying_to_subject",
             "source",
             "received_at",
+            # Section 42. The label never travels alone: the reasoning, the
+            # confidence and the prompt version go with it, because a bare
+            # category is an assertion and section 8.9 wants what it rests
+            # on beside it. `is_classified` and `classification_attempted`
+            # are both returned so a screen can tell "not looked at yet"
+            # from "looked at and could not tell" -- one is a queue that has
+            # not drained and the other is a failure with a reason.
+            "category",
+            "category_confidence",
+            "category_reasoning",
+            "category_next_step",
+            "category_opt_out",
+            "category_prompt_pin",
+            "classified_at",
+            "classification_error",
+            "is_classified",
+            "classification_attempted",
+            "needs_a_human",
         ]
         read_only_fields = fields
 
@@ -1682,6 +1703,11 @@ class ConversationSerializer(serializers.ModelSerializer):
             "inbound_count",
             "human_inbound_count",
             "has_human_reply",
+            # The label on the newest classified reply (section 42), which is
+            # what the inbox filters and sorts on. Blank means no reply in
+            # this thread has been classified yet -- not that none could be.
+            "latest_category",
+            "latest_category_at",
             "first_sent_at",
             "last_inbound_at",
             "last_outbound_at",
@@ -1722,6 +1748,12 @@ class ConversationSerializer(serializers.ModelSerializer):
             "is_human": latest.is_human,
             "auto_reply_kind": latest.auto_reply_kind,
             "received_at": latest.received_at,
+            # This message's own label, which is not always the thread's:
+            # `latest_category` follows the newest *classified* reply and
+            # this one may be newer and still in the queue.
+            "category": latest.category,
+            "category_confidence": latest.category_confidence,
+            "classification_attempted": latest.classified_at is not None,
         }
 
 

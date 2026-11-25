@@ -168,6 +168,13 @@ class ThreadEntry:
     is_human: bool = True
     auto_reply_kind: str = ""
     personalized: bool = False
+    #: Section 42's label on an inbound entry, with its reasoning. Blank on
+    #: everything we sent -- a label is a reading of what somebody else
+    #: wrote, and putting one on our own message would be marking our own
+    #: homework.
+    category: str = ""
+    category_confidence: str = ""
+    category_reasoning: str = ""
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -178,6 +185,9 @@ class ThreadEntry:
             "is_human": self.is_human,
             "auto_reply_kind": self.auto_reply_kind,
             "personalized": self.personalized,
+            "category": self.category,
+            "category_confidence": self.category_confidence,
+            "category_reasoning": self.category_reasoning,
         }
 
 
@@ -223,6 +233,9 @@ def thread(conversation: Any) -> list[ThreadEntry]:
                 text=row.new_text or row.body,
                 is_human=row.is_human,
                 auto_reply_kind=row.auto_reply_kind,
+                category=row.category,
+                category_confidence=row.category_confidence,
+                category_reasoning=row.category_reasoning,
             )
         )
 

@@ -372,6 +372,25 @@ class EvalCase:
     allow_external_urls: bool = False
     notes: str = ""
 
+    # --- the gold label, for a classifier only ---------------------------
+    #: The one correct answer, where there is one. Carried separately from
+    #: the expectations rather than read back out of them, because a
+    #: confusion matrix needs the *truth* and an expectation is only an
+    #: assertion about an output -- a case can assert that `confidence` is
+    #: set and nothing at all about the label, and some replies genuinely
+    #: have no single right answer (see ``reply_cases``). Those carry an
+    #: empty string, which keeps them out of the matrix instead of putting
+    #: a guess into it.
+    gold_label: str = ""
+    #: Where the predicted label lives on the output. Dotted and read
+    #: through ``read_path``, so a later classifier whose label sits inside
+    #: a nested object needs no change here.
+    label_path: str = "category"
+
+    @property
+    def is_labeled(self) -> bool:
+        return bool(self.gold_label)
+
     def source_text(self) -> str:
         return f"{self.cacheable_context}\n{self.user_content}"
 

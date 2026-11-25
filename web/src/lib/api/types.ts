@@ -701,6 +701,26 @@ export type ConversationState =
 export type MatchStrategy =
   "in_reply_to" | "references" | "subject_and_sender" | "sender_only" | "unmatched";
 
+/**
+ * Section 42's twelve labels. A reading of what somebody wrote, and nothing
+ * more: the backend acts on facts and never on a label, so this drives how
+ * the inbox is sorted and filtered and changes nothing else. See
+ * docs/adr/0020.
+ */
+export type ReplyCategory =
+  | "interested"
+  | "meeting_request"
+  | "question"
+  | "objection"
+  | "not_interested"
+  | "unsubscribe"
+  | "wrong_person"
+  | "out_of_office"
+  | "referral"
+  | "spam"
+  | "angry"
+  | "unclear";
+
 export type NextAction =
   | "reply"
   | "answer_question"
@@ -716,6 +736,15 @@ export interface ConversationLatest {
   is_human: boolean;
   auto_reply_kind: string;
   received_at: string;
+  /** This message's own label, which is not always the thread's. */
+  category: ReplyCategory | "";
+  category_confidence: string;
+  /**
+   * False means nobody has looked yet; true with an empty `category` means
+   * the attempt failed. Two different facts, and a screen that showed them
+   * the same way would hide a stuck queue for a week.
+   */
+  classification_attempted: boolean;
 }
 
 export interface Conversation {
@@ -736,6 +765,9 @@ export interface Conversation {
   last_outbound_at: string | null;
   closed_at: string | null;
   owner_email: string | null;
+  /** The label on this thread's newest classified reply (section 42). */
+  latest_category: ReplyCategory | "";
+  latest_category_at: string | null;
   latest: ConversationLatest | null;
   /** Section 43's panel. Written by an explicit POST, never by a page view. */
   ai_summary: string;
@@ -768,6 +800,40 @@ export interface ThreadEntry {
   is_human: boolean;
   auto_reply_kind: string;
   personalized: boolean;
+  /**
+   * Empty on everything we sent. A label is a reading of what somebody else
+   * wrote, and putting one on our own message would be marking our own
+   * homework.
+   */
+  category: ReplyCategory | "";
+  category_confidence: string;
+  category_reasoning: string;
+}
+
+/** What `POST /conversations/{id}/classify` returns. */
+export interface ClassifiedReply {
+  id: string;
+  received_at: string;
+  category: ReplyCategory;
+  confidence: string;
+  reasoning: string;
+  suggested_next_step: string;
+  /** `model`, or `auto_reply` / `empty` when the answer was free. */
+  decided_by: string;
+}
+
+export interface ClassifyResult {
+  classified: ClassifiedReply[];
+  latest_category: ReplyCategory | "";
+  latest_category_at: string | null;
+  /**
+   * Addresses suppressed because the classifier read a request to stop that
+   * the deterministic detector did not match. Named rather than silent: a
+   * suppression a model decided on is something an operator must be able to
+   * see happening.
+   */
+  suppressed: string[];
+  problems: string[];
 }
 
 /**

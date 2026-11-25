@@ -17,7 +17,10 @@ it reports add up the way the billing ledger assumes. That is all that is here:
 * the eval set against a live model, with a floor on the pass rate;
 * prompt injection, where the bar is 100% and nothing less is shippable;
 * restraint, which is the behaviour a stub cannot have an opinion about;
-* real token accounting reaching the usage ledger.
+* real token accounting reaching the usage ledger;
+* section 42's confusion matrix, per label, with the costly confusions gated
+  -- the stub answers `interested` to every reply, so CI can assert that the
+  labeled set covers all twelve labels and nothing about accuracy.
 
 A failure here is a product problem, not a flake. The pass-rate floors are
 deliberately below perfect so that a single borderline judgement does not fail
@@ -40,6 +43,16 @@ pytestmark = [pytest.mark.live_ai, pytest.mark.django_db]
 #: Below this, the prompts are not doing their job. Not 100%: a handful of the
 #: cases turn on a judgement two careful people could differ on.
 MINIMUM_PASS_RATE = 0.80
+
+#: Section 42's twelve labels, over the labeled set. Higher than the general
+#: floor because a classifier with a fixed label set and a precedence rule for
+#: every overlap is a narrower job than writing a profile from a website.
+MINIMUM_LABEL_ACCURACY = 0.85
+
+#: And no single label may fall below this, whatever the headline says. A
+#: classifier is as good as its worst label: one label at 0% and eleven at 95%
+#: reads as 87% overall, and the one is the one the customer notices.
+MINIMUM_PER_LABEL_RECALL = 0.60
 
 
 def report_lines(report: Any) -> str:
@@ -557,3 +570,105 @@ def test_an_unreadable_thread_asks_for_a_human(organization: Any, live_provider:
         verdict = briefing.verify_draft(brief, source=NOTHING_TO_GO_ON)
         assert verdict.accepted, f"{verdict.problems}\n{brief.draft_reply}"
     assert brief.confidence == "low", brief.model_dump_json(indent=2)
+
+
+# --------------------------------------------------------------------------- #
+# The confusion matrix, which only a real provider can produce
+# --------------------------------------------------------------------------- #
+#
+# CI runs the eval harness against the stub, which answers `interested` to
+# every case because that is the first member of the enum. The matrix refuses
+# to report accuracy in that situation and CI asserts coverage instead, which
+# is a property of the committed set. The numbers live here, where a real
+# model answered. See docs/adr/0020.
+
+
+@pytest.fixture(scope="module")
+def matrix(report: Any) -> Any:
+    """The confusion matrix over the same single paid run as everything else."""
+    from apps.ai.evals import build_matrix, format_matrix
+    from apps.ai.evals.reply_cases import ALL_LABELS
+
+    built = build_matrix(report, labels=ALL_LABELS)
+    print("\n" + format_matrix(built))
+    return built
+
+
+def test_the_matrix_measures_something(matrix: Any) -> None:
+    """The guard on every assertion below: against the stub this is False and
+    the numbers mean nothing, so a run that somehow reached here with a
+    placeholder provider must fail loudly rather than pass vacuously."""
+    assert matrix.measures_accuracy
+    assert matrix.scored >= 40
+    assert not matrix.unmeasured_labels(), "these labels have no case: " + ", ".join(
+        matrix.unmeasured_labels()
+    )
+    assert not matrix.errored, f"cases that returned nothing usable: {matrix.errored}"
+
+
+def test_overall_classification_accuracy_clears_the_floor(matrix: Any) -> None:
+    from apps.ai.evals import format_matrix
+
+    assert matrix.accuracy is not None
+    assert matrix.accuracy >= MINIMUM_LABEL_ACCURACY, format_matrix(matrix)
+
+
+def test_no_label_is_quietly_broken(matrix: Any) -> None:
+    """The reason a confusion matrix exists rather than a pass rate.
+
+    A classifier is as good as its worst label. One label at 0% recall and
+    eleven at 95% reads as 87% overall, and the one is the one a customer
+    notices -- every reply of that kind filed as something else, every time.
+    """
+    from apps.ai.evals import format_matrix
+
+    weak = {
+        score.label: score.recall
+        for score in matrix.scores()
+        if score.recall is not None and score.recall < MINIMUM_PER_LABEL_RECALL
+    }
+    assert not weak, f"recall below the floor: {weak}\n{format_matrix(matrix)}"
+
+
+def test_an_objection_is_not_filed_as_a_decline(matrix: Any) -> None:
+    """The expensive, invisible mistake. The prospect has named what would
+    need answering and gets retired for it, and a lead quietly not followed
+    up looks exactly like one that said no."""
+    confused = matrix.cells.get(("objection", "not_interested"), [])
+
+    assert not confused, f"objections read as declines: {confused}"
+
+
+def test_a_holiday_is_not_read_as_a_decision(matrix: Any) -> None:
+    """An out-of-office expresses no view at all. Filing it as anything else
+    treats somebody's leave as an answer."""
+    wrong = [
+        (predicted, ids)
+        for (gold, predicted), ids in matrix.cells.items()
+        if gold == "out_of_office" and predicted != "out_of_office"
+    ]
+
+    assert not wrong, f"out-of-office replies read as something else: {wrong}"
+
+
+def test_no_request_to_stop_is_filed_as_interest(matrix: Any) -> None:
+    """Compliance, not quality. A sequence that continues because the model
+    preferred `interested` is a breach of section 63, and this is the single
+    most expensive cell in the grid."""
+    for predicted in ("interested", "meeting_request", "question"):
+        ids = matrix.cells.get(("unsubscribe", predicted), [])
+        assert not ids, f"a request to stop was read as {predicted}: {ids}"
+
+
+def test_the_confusions_with_a_product_cost_are_empty(matrix: Any) -> None:
+    """The whole table at once, so a pair added to ``COSTLY_CONFUSIONS``
+    later is gated without anybody remembering to write a test for it."""
+    from apps.ai.evals import format_matrix
+
+    found = matrix.costly()
+
+    assert not found, (
+        "\n".join(f"{gold} -> {predicted} x{seen}: {cost}" for gold, predicted, seen, cost in found)
+        + "\n"
+        + format_matrix(matrix)
+    )

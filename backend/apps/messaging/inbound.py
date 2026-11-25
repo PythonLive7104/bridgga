@@ -33,6 +33,14 @@ In order, and the order matters:
 
 An out-of-office that also contains an opt-out is both: the suppression
 stands, the sequence stops on the suppression rather than on the "reply".
+
+**Every one of those decisions is made on a fact, and none of them waits for
+a model.** Section 42's classifier runs afterwards, on a worker, and labels
+the reply for the inbox to sort on. It is queued here and nothing in this
+module reads its answer -- a reply that arrives while the AI provider is down
+still suppresses, still stops its sequence and still appears in the inbox,
+with the label missing. The one thing a label may add is a suppression the
+regex above did not match; see ``classification`` and ADR 0020.
 """
 
 from __future__ import annotations
@@ -187,6 +195,9 @@ class InboundReport:
     replies: int = 0
     suppressed: list[str] = field(default_factory=list)
     stopped: int = 0
+    #: Handed to the classifier (section 42). Queued, not labelled: the label
+    #: arrives on a worker and this count says how many were asked for.
+    queued: int = 0
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -197,6 +208,7 @@ class InboundReport:
             "replies": self.replies,
             "suppressed": len(self.suppressed),
             "stopped": self.stopped,
+            "queued": self.queued,
         }
 
 
@@ -313,6 +325,38 @@ def apply_effects(row: Any) -> dict[str, Any]:
     return result
 
 
+def queue_classification(row: Any) -> None:
+    """Ask for a label on one stored reply (section 42).
+
+    **After the commit, not inside it.** The worker is handed a primary key
+    and looks the row up itself, so a task dispatched inside the transaction
+    that created the row races it: on a fast broker the worker wins, finds
+    nothing, and logs an unknown message while the reply it was about commits
+    a moment later. ``on_commit`` makes that impossible rather than unlikely.
+
+    The cost of the callback never firing -- a rolled-back transaction, a
+    worker restart between commit and dispatch -- is a reply with no label,
+    which ``classify_pending_replies`` sweeps up. That is why the sweep
+    exists; a dispatch that can be lost needs something that notices.
+
+    Never raises. A broker that is down must not fail reply ingestion: the
+    reply is stored and the sweep will label it.
+    """
+    from apps.messaging import tasks
+
+    def dispatch() -> None:
+        try:
+            tasks.classify_inbound.delay(row.pk)
+        except Exception as exc:  # a broker problem is not an ingestion problem
+            logger.warning(
+                "classification_not_queued",
+                inbound_id=row.pk,
+                error=f"{type(exc).__name__}: {exc}"[:200],
+            )
+
+    transaction.on_commit(dispatch)
+
+
 def _mark_engaged(row: Any) -> None:
     """Move the lead to "replied" (section 60).
 
@@ -391,6 +435,9 @@ def ingest(*, mailbox: Any, messages: list[Inbound]) -> InboundReport:
         if outcome["stopped"]:
             report.stopped += 1
 
+        queue_classification(row)
+        report.queued += 1
+
     if report.stored:
         from apps.messaging.models import MailboxConnection
 
@@ -414,5 +461,6 @@ __all__ = [
     "conversation_for",
     "find_message",
     "ingest",
+    "queue_classification",
     "record",
 ]

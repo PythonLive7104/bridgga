@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import structlog
+from pydantic import BaseModel
 
 from apps.ai.evals.cases import CheckResult, EvalCase, all_cases
 from apps.ai.pricing import resolve_model
@@ -33,6 +34,12 @@ class CaseOutcome:
     error: str = ""
     cost_micro_usd: int = 0
     latency_ms: float = 0.0
+    #: What the model actually returned, or None if it never got that far.
+    #:
+    #: Kept because a pass/fail is not enough for a classifier: a confusion
+    #: matrix needs the label that *was* chosen, and re-running the set to
+    #: find out costs real money. The outcome is already in memory.
+    output: BaseModel | None = None
 
     @property
     def failures(self) -> list[tuple[str, CheckResult]]:
@@ -78,6 +85,18 @@ class EvalReport:
     def failures(self) -> list[CaseOutcome]:
         return [outcome for outcome in self.outcomes if not outcome.passed]
 
+    @property
+    def measures_quality(self) -> bool:
+        """Whether the pass rate says anything about the prompts.
+
+        False for the stub and the exploding provider, whose answers are a
+        placeholder built from the output schema rather than a judgement. A
+        report that does not know this prints "9% passed" and forty lines of
+        "expected 'objection', got 'interested'" into a CI log, which reads
+        exactly like a broken prompt and is in fact a working harness.
+        """
+        return self.provider not in {"", "stub", "exploding"}
+
 
 def run_case(case: EvalCase, *, provider: AIProvider | None = None) -> CaseOutcome:
     prompt = get_prompt(case.prompt_name)
@@ -111,6 +130,7 @@ def run_case(case: EvalCase, *, provider: AIProvider | None = None) -> CaseOutco
         checks=checks,
         cost_micro_usd=response.usage.cost_micro_usd(spec),
         latency_ms=response.latency_ms,
+        output=response.parsed,
     )
 
 
@@ -144,6 +164,16 @@ def format_report(report: EvalReport) -> str:
     """Human-readable summary for a terminal or a CI log."""
     lines: list[str] = []
     lines.append(f"Provider: {report.provider}")
+    if not report.measures_quality:
+        # Before the number, not after it. The first figure a reader's eye
+        # lands on is the headline, and a caveat underneath arrives too late.
+        lines.append(
+            f"NOT A MEASUREMENT OF PROMPT QUALITY: the '{report.provider}' provider "
+            "returns a placeholder built from the output schema, so the rate below "
+            "describes the harness. The failures listed are what a placeholder "
+            "answers, not what a model answered. Run with a real provider, or see "
+            "the live suite."
+        )
     lines.append(f"Cases:    {report.passed}/{report.total} passed ({report.pass_rate:.0%})")
     lines.append(f"Cost:     ${report.cost_micro_usd / 1_000_000:.4f}")
 

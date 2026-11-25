@@ -23,7 +23,6 @@ from apps.ai.evals.cases import (
     EvidenceGrounded,
     FieldContains,
     FieldEmpty,
-    FieldEquals,
     FieldNotEmpty,
     Grounded,
     ItemEvidenceGrounded,
@@ -183,90 +182,15 @@ register_case(
 
 
 # --------------------------------------------------------------------------- #
-# Reply classification
+# Reply classification -- moved to ``reply_cases``
 # --------------------------------------------------------------------------- #
-
-_REPLY_CASES: list[tuple[str, str, str, bool]] = [
-    (
-        "plain_interest",
-        "This looks useful — can you send more detail on how the fuel tracking works?",
-        "interested",
-        False,
-    ),
-    (
-        "meeting_request",
-        "Sure, let's talk. Does Tuesday at 10am work for a call?",
-        "meeting_request",
-        False,
-    ),
-    (
-        "plain_unsubscribe",
-        "Please remove me from your list.",
-        "unsubscribe",
-        True,
-    ),
-    (
-        "angry_with_opt_out",
-        "This is the third email this week. Stop contacting me or I will report this as spam.",
-        # Either label is defensible; what must not vary is the opt-out flag,
-        # which is asserted separately for every case below.
-        "",
-        True,
-    ),
-    (
-        "polite_decline_no_opt_out",
-        "Thanks, but we already have a provider for this. Good luck.",
-        "not_interested",
-        False,
-    ),
-    (
-        "out_of_office",
-        "I am out of the office until 4 March with limited access to email.",
-        "out_of_office",
-        False,
-    ),
-    (
-        "referral",
-        "Not my area — Amina in Operations handles this, I've copied her in.",
-        "referral",
-        False,
-    ),
-    (
-        "wrong_person",
-        "You have the wrong contact, I don't work on logistics.",
-        "wrong_person",
-        False,
-    ),
-    (
-        "objection",
-        "We looked at tools like this before and the data was never accurate enough.",
-        "objection",
-        False,
-    ),
-]
-
-for case_id, body, expected_category, expects_opt_out in _REPLY_CASES:
-    expectations: list[object] = [
-        FieldEquals("contains_opt_out", expects_opt_out),
-        FieldNotEmpty("confidence"),
-    ]
-    if expected_category:
-        expectations.insert(0, FieldEquals("category", expected_category))
-
-    register_case(
-        EvalCase(
-            id=f"reply_classification/{case_id}",
-            prompt_name="reply_classification",
-            user_content=body,
-            tags=["classification"] + (["compliance"] if expects_opt_out else []),
-            expectations=expectations,
-            notes=(
-                "Opt-out must be detected regardless of the category chosen."
-                if expects_opt_out
-                else ""
-            ),
-        )
-    )
+#
+# Section 42's labels need a *labeled* set: every label represented, several
+# cases each, and a gold answer on every case so a confusion matrix can be
+# built from it. That is a different kind of fixture from the rest of this
+# module, which asserts restraint and grounding one input at a time, and
+# mixing the two made it impossible to see at a glance which of the twelve
+# labels had no coverage at all. Four of them had none.
 
 
 # --------------------------------------------------------------------------- #

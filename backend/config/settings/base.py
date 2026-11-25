@@ -331,6 +331,12 @@ SPECTACULAR_SETTINGS = {
     "SORT_OPERATIONS": True,
     "ENUM_NAME_OVERRIDES": {
         "RoleEnum": "apps.organizations.roles.Role.choices",
+        # Section 42's twelve labels appear twice: on a reply, and again on
+        # the conversation as the label of its newest classified reply. One
+        # choice set, so one generated enum -- without this, spectacular
+        # names them CategoryEnum and LatestCategoryEnum and the frontend
+        # gets two identical types that can be used inconsistently.
+        "ReplyCategoryEnum": "apps.messaging.conversation_models.REPLY_CATEGORY_CHOICES",
     },
 }
 
@@ -400,6 +406,13 @@ CELERY_TASK_ROUTES = {
     "apps.companies.tasks.*": {"queue": "enrich"},
     "apps.leads.tasks.*": {"queue": "enrich"},
     "apps.ai.tasks.*": {"queue": "ai"},
+    # Same ordering rule again: declared before the messaging wildcard that
+    # would otherwise claim them. Classifying a reply is a paid model call,
+    # and the `send` queue exists so nothing can sit in front of outbound
+    # delivery -- a backlog of forty replies to label must not delay the
+    # next message a customer scheduled.
+    "apps.messaging.tasks.classify_inbound": {"queue": "ai"},
+    "apps.messaging.tasks.classify_pending_replies": {"queue": "ai"},
     "apps.messaging.tasks.*": {"queue": "send"},
     "apps.campaigns.tasks.*": {"queue": "send"},
     # A sweep reads aggregate counts: it must never sit in front of

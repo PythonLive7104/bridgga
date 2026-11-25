@@ -100,6 +100,24 @@ jobs:
         # and so -x stops at the first cross-tenant leak.
         run: pytest -m tenancy -x -q
 
+      # Section 42 asks for a confusion matrix in CI. What CI can honestly
+      # assert is the part that does not need a model: that every one of the
+      # twelve labels has cases. The provider here is the stub, which answers
+      # with the first member of the enum, so its accuracy is 9% and printing
+      # that would be reporting a measurement nobody took.
+      #
+      # The matrix is printed anyway, flagged ACCURACY NOT MEASURED, because
+      # the grid shows the harness working and because a reader who wants the
+      # real numbers needs to be told where they are: the `live_ai` suite,
+      # which gates accuracy per label and the costly confusions. See
+      # docs/adr/0020.
+      - name: Reply classification coverage and confusion matrix
+        run: |
+          python manage.py run_evals \
+            --prompt reply_classification \
+            --require-label-coverage 3 \
+            --confusion
+
       - name: Export OpenAPI schema
         run: python manage.py spectacular --fail-on-warn --file schema.yml
 
