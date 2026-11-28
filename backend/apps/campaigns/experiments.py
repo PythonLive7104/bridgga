@@ -10,8 +10,8 @@ diagnostic.
 
 **Section 8.9** forbids presenting an unmeasured thing as a zero.
 
-Qualified opportunities became measurable in 4.2. Demos and paid conversions
-still have no source: the meetings
+Qualified opportunities became measurable in 4.2 and booked meetings in 4.3.
+Paid conversions still have no source: the revenue
 is section 44 and the revenue chain is section 46, both Phase 4. Automatic
 reply detection is Phase 3.8. So the only number this module can currently
 compute for most arms is how many messages went out -- which is exactly the
@@ -36,8 +36,22 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from apps.campaigns.models import ATTEMPTED_STATUSES, Enrollment, EnrollmentStatus, Message
+from apps.meetings.models import Meeting, MeetingStatus
 from apps.pipeline import board as pipeline_board
 from apps.pipeline.models import Opportunity
+
+#: Meeting statuses the `demo` column counts: every one where a booking was
+#: made and not undone. A meeting awaiting its outcome counts, because the
+#: column counts bookings and nobody has said it did not happen; a cancelled
+#: one does not, because it was unbooked.
+COUNTED_MEETING_STATUSES = frozenset(
+    {
+        MeetingStatus.SCHEDULED,
+        MeetingStatus.AWAITING_OUTCOME,
+        MeetingStatus.HELD,
+        MeetingStatus.NO_SHOW,
+    }
+)
 
 #: Below this many messages in an arm, a difference between arms is noise.
 #: Thirty is not a significance test -- it is the floor under which one is not
@@ -52,7 +66,11 @@ MIN_SAMPLE_PER_ARM = 30
 OUTCOME_SOURCES: dict[str, str] = {
     "replied": "automatic reply detection (section 42, Phase 3.8)",
     "qualified": "the CRM pipeline (section 44, Phase 4.2)",
-    "demo": "meeting booking (section 45, Phase 4)",
+    # Named precisely, because booked and held are different numbers and
+    # only one of them is a fact the platform observed. A meeting nobody
+    # has marked yet is counted here: it was booked, which is what the
+    # column says.
+    "demo": "meetings booked (section 45, Phase 4.3)",
     "paid": "the revenue chain (section 46, Phase 4)",
 }
 
@@ -76,7 +94,10 @@ def available_outcomes() -> dict[str, bool]:
         # source for this number, and reporting zero for them would say
         # "nothing qualified" about a measurement nobody takes.
         "qualified": Opportunity.all_objects.filter(qualified_at__isnull=False).exists(),
-        "demo": False,
+        # Live from 4.3. A cancelled meeting does not count -- it was
+        # unbooked -- but one awaiting its outcome does, because it
+        # happened as far as anybody knows and the column counts bookings.
+        "demo": Meeting.all_objects.filter(status__in=COUNTED_MEETING_STATUSES).exists(),
         "paid": False,
     }
 
@@ -283,6 +304,31 @@ def results(*, organization: Any, campaign: Any = None) -> ExperimentReport:
             # Counted per enrolment, not per message: one person replying
             # once is one reply, however many messages reached them.
             arm.replied = len(enrollments_by_arm[key] & replied)
+
+    if available.get("demo"):
+        # Per enrolment, like the others: one person booking twice is one
+        # person who booked, and counting the second would make an arm look
+        # better for a reschedule.
+        booked_people = set(
+            Meeting.all_objects.filter(
+                organization=organization,
+                status__in=COUNTED_MEETING_STATUSES,
+                person__isnull=False,
+            ).values_list("person_id", flat=True)
+        )
+        if booked_people:
+            by_person: dict[int, set[int]] = {}
+            for enrollment_id, person_id in Enrollment.all_objects.filter(
+                organization=organization,
+                pk__in={pk for group in enrollments_by_arm.values() for pk in group},
+                person_id__in=booked_people,
+            ).values_list("pk", "person_id"):
+                by_person.setdefault(person_id, set()).add(enrollment_id)
+            booked = {pk for group in by_person.values() for pk in group}
+        else:
+            booked = set()
+        for key, arm in arms.items():
+            arm.demo = len(enrollments_by_arm[key] & booked)
 
     if available.get("qualified"):
         # The join section 8.10 permitted deferring: capture shipped with

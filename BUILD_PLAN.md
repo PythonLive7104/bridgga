@@ -13,7 +13,7 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1, 2 and 3 are complete, and **Phase 4 is under way**: 4.1 (reply classification) and 4.2 (the CRM) are done. **4.3 is next** — meetings (§45), which is the `demo` column the experiment report still reports as unavailable and the booking link a `meeting_request` reply asks for. 1363 tests on SQLite, 24 live — no step should lower that.
+Phases 0, 1, 2 and 3 are complete, and **Phase 4 is under way**: 4.1 (reply classification), 4.2 (the CRM) and 4.3 (meetings) are done. **4.4 and 4.5 are next** — the Opportunity → Deal → Customer → RevenueEvent chain (§80) and revenue attribution (§46), which together close the last unavailable column in the experiment report and answer "which campaigns are generating money?". 1443 tests on SQLite, 24 live — no step should lower that.
 
 Before Phase 4, **Gate U** is worth doing: nothing is deployed, so no outside user can reach any of this, and Phase 3's own exit gate needs a publicly reachable webhook URL.
 
@@ -338,6 +338,18 @@ Asked 2026-10-11, and worth stating as a gate because it is not any phase's exit
 
    Three things that reported themselves as unbuilt now work: `briefing.crm_stage` returns a real stage instead of naming a phase; `experiments.available_outcomes()["qualified"]` flips live, closing the join §8.10 let 3.3h defer; and the Pipeline and Opportunities nav items lead somewhere.
 3. Meetings (§45): Google Calendar, Microsoft Calendar, Calendly, Cal.com; booking links, availability, reminders, opportunity association.
+
+   **Done.** 64 tests, [ADR 0022](docs/adr/0022-an-unchecked-slot-is-not-a-free-slot.md). New app `apps/meetings`: `CalendarConnection`, `BusyBlock`, `BookingLink`, `Meeting`, `MeetingReminder`. A public booking page at `/book/<slug>`, a `/meetings` screen, and webhook ingestion from Calendly and Cal.com.
+
+   **An unchecked slot is not a free slot.** Double-booking is the cardinal failure of a booking tool — the customer looks incompetent, in front of a stranger, because of software. Three tiers of certainty and they are never conflated: a meeting we booked is certain, a busy block from a calendar synced within twelve hours is checked, and no calendar is **unknown**. A link with no calendar still offers the organiser's declared hours, because a tool that refuses until you connect one is a tool nobody uses — and every surface says which claim it is making. The conflict check runs twice, and the second is inside the booking transaction with the rows locked: a slot list is stale the moment it is drawn. Conflicts are scoped to the organiser, not the link, because somebody with three links has one diary. What was checked is stamped on the meeting, since it cannot be reconstructed later.
+
+   **An outcome is never inferred from the clock.** When the end time passes the status becomes `awaiting_outcome`, not `held`: a no-show and a two-hour deep dive look identical to a timestamp, and a show rate built on that is fiction. It is the only status a machine writes and deliberately the one that asserts nothing. The screen reports show rate as **not measured** until somebody has answered.
+
+   **A reminder goes through the one door.** Through `send_message` and the compliance guard like everything else, so a guest who unsubscribed and then booked does not get one — and the organiser is shown the block rather than left to assume it arrived. Reminders are rows with a unique constraint, because the sender runs every few minutes; one whose moment has already passed is not created at all.
+
+   **Two of the four integrations say what is missing.** Google and Microsoft need an OAuth app registration at a public domain — 3.2's wall, still standing until Gate U deploys. They declare it rather than offering a button that redirects to an error page, and creating one is refused with the reason. `UnavailableProvider.busy()` raises instead of returning an empty list, because an empty list means "they are free". Calendly and Cal.com authenticate with a pasted token and push signed webhooks, so they work today; a connection with no webhook secret **fails closed**.
+
+   `available_outcomes()["demo"]` is live, counting meetings booked. Only `paid` is left, now naming §46's revenue chain rather than a phase number.
 4. The Opportunity to Deal to Customer to RevenueEvent chain (§80).
 5. **Revenue attribution** (§46) — the campaign-to-revenue join that answers "which campaigns are generating money?"
 6. Analytics aggregation jobs and dashboards (§47), dashboard layout per §116, campaign analytics per §118 with qualified opportunities and revenue given visual priority.

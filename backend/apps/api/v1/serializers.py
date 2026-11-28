@@ -50,6 +50,12 @@ from apps.intelligence.models import (
 )
 from apps.leads.models import ImportJob, ScoringProfile
 from apps.leads.scoring_models import DEFAULT_WEIGHTS, ScoreComponent, merge_weights
+from apps.meetings.models import (
+    BookingLink,
+    CalendarConnection,
+    Meeting,
+    MeetingReminder,
+)
 from apps.messaging.models import Conversation, InboundMessage, MailboxConnection
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
 from apps.organizations.roles import Role, capabilities_for
@@ -2000,3 +2006,184 @@ class TaskSerializer(serializers.ModelSerializer):
             "is_overdue",
             "created_at",
         ]
+
+
+# --------------------------------------------------------------------------- #
+# Meetings (PRD section 45)
+# --------------------------------------------------------------------------- #
+
+
+class CalendarConnectionSerializer(serializers.ModelSerializer):
+    """A calendar the product can read, or admit it cannot.
+
+    ``is_fresh`` is the field that matters: a connection that exists but has
+    not synced recently cannot be used to claim somebody is free, and every
+    availability surface reads it.
+    """
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    user_email = serializers.CharField(source="user.email", read_only=True)
+    is_usable = serializers.BooleanField(read_only=True)
+    is_fresh = serializers.BooleanField(read_only=True)
+    needs_app_registration = serializers.BooleanField(read_only=True)
+    webhook_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CalendarConnection
+        fields = [
+            "id",
+            "provider",
+            "status",
+            "user_email",
+            "calendar_name",
+            "synced_at",
+            "last_error",
+            "is_usable",
+            "is_fresh",
+            "needs_app_registration",
+            "webhook_url",
+            "created_at",
+        ]
+        read_only_fields = [field for field in fields if field not in {"provider", "calendar_name"}]
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_webhook_url(self, obj: CalendarConnection) -> str | None:
+        """Where the provider posts bookings. Only for the ones that do."""
+        from apps.meetings.models import TOKEN_PROVIDERS
+
+        if obj.provider not in TOKEN_PROVIDERS:
+            return None
+        return f"/api/v1/meetings/webhooks/{obj.provider}/{obj.webhook_token}"
+
+
+class BookingLinkSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    owner_email = serializers.CharField(source="owner.email", read_only=True)
+    mailbox_address = serializers.CharField(
+        source="mailbox.email_address", read_only=True, default=None
+    )
+    calendar_provider = serializers.CharField(
+        source="calendar.provider", read_only=True, default=None
+    )
+    #: Whether the slots this link offers were checked against a diary.
+    #: The single most important field here: every surface that shows
+    #: availability prints a different sentence depending on it.
+    checks_a_calendar = serializers.BooleanField(read_only=True)
+    public_path = serializers.SerializerMethodField()
+
+    class Meta:
+        model = BookingLink
+        fields = [
+            "id",
+            "title",
+            "slug",
+            "description",
+            "owner_email",
+            "mailbox_address",
+            "calendar_provider",
+            "checks_a_calendar",
+            "duration_minutes",
+            "buffer_minutes",
+            "min_notice_hours",
+            "max_days_ahead",
+            "timezone_name",
+            "available_days",
+            "available_from",
+            "available_to",
+            "reminder_offsets",
+            "location",
+            "is_active",
+            "public_path",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "owner_email",
+            "mailbox_address",
+            "calendar_provider",
+            "checks_a_calendar",
+            "public_path",
+            "created_at",
+        ]
+
+    @extend_schema_field(serializers.CharField())
+    def get_public_path(self, obj: BookingLink) -> str:
+        return f"/book/{obj.slug}"
+
+
+class MeetingSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    organizer_email = serializers.CharField(source="organizer.email", read_only=True, default=None)
+    person_name = serializers.CharField(source="person.full_name", read_only=True, default=None)
+    company_name = serializers.CharField(source="company.name", read_only=True, default=None)
+    opportunity_id = serializers.UUIDField(
+        source="opportunity.public_id", read_only=True, default=None
+    )
+    opportunity_title = serializers.CharField(
+        source="opportunity.title", read_only=True, default=None
+    )
+    conversation_id = serializers.UUIDField(
+        source="conversation.public_id", read_only=True, default=None
+    )
+    campaign_name = serializers.CharField(source="campaign.name", read_only=True, default=None)
+    booking_link_title = serializers.CharField(
+        source="booking_link.title", read_only=True, default=None
+    )
+    is_live = serializers.BooleanField(read_only=True)
+    is_over = serializers.BooleanField(read_only=True)
+    #: False for a meeting whose time has passed that nobody has marked.
+    #: That is the honest state, and the reason `awaiting_outcome` exists.
+    outcome_is_known = serializers.BooleanField(read_only=True)
+    duration_minutes = serializers.IntegerField(read_only=True)
+    rescheduled_to_id = serializers.UUIDField(
+        source="rescheduled_to.public_id", read_only=True, default=None
+    )
+
+    class Meta:
+        model = Meeting
+        fields = [
+            "id",
+            "booking_link_title",
+            "organizer_email",
+            "guest_name",
+            "guest_email",
+            "guest_note",
+            "person_name",
+            "company_name",
+            "opportunity_id",
+            "opportunity_title",
+            "conversation_id",
+            "campaign_name",
+            "starts_at",
+            "ends_at",
+            "timezone_name",
+            "duration_minutes",
+            "location",
+            "status",
+            "source",
+            # Recorded when the booking was taken, because it cannot be
+            # worked out later: the connection may be fresh now and was not
+            # then. It is what lets a double-booking be explained.
+            "calendar_was_checked",
+            "outcome_set_at",
+            "outcome_note",
+            "outcome_is_known",
+            "cancelled_at",
+            "cancel_reason",
+            "rescheduled_to_id",
+            "is_live",
+            "is_over",
+            "created_at",
+        ]
+        read_only_fields = [field for field in fields if field not in {"location", "outcome_note"}]
+
+
+class MeetingReminderSerializer(serializers.ModelSerializer):
+    """One reminder owed. ``detail`` says why a blocked one was not sent."""
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+
+    class Meta:
+        model = MeetingReminder
+        fields = ["id", "minutes_before", "due_at", "status", "sent_at", "detail"]
+        read_only_fields = fields

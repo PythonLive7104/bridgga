@@ -45,6 +45,11 @@ router.register("conversations", views.ConversationViewSet, basename="conversati
 router.register("pipelines", views.PipelineViewSet, basename="pipeline")
 router.register("opportunities", views.OpportunityViewSet, basename="opportunity")
 router.register("tasks", views.TaskViewSet, basename="task")
+router.register("meetings/links", views.BookingLinkViewSet, basename="bookinglink")
+router.register(
+    "meetings/calendars", views.CalendarConnectionViewSet, basename="calendarconnection"
+)
+router.register("meetings", views.MeetingViewSet, basename="meeting")
 
 WEBHOOK_PATHS = [
     # Public and unauthenticated by necessity: a provider cannot hold a
@@ -58,6 +63,22 @@ WEBHOOK_PATHS = [
     # Separate path from the delivery webhook above: a provider posts
     # delivery events and forwarded replies to different URLs, and reading a
     # reply out of a bounce payload would be guesswork.
+    # A booking pushed by Calendly or Cal.com. Its own path for the same
+    # reason the delivery and reply webhooks have separate ones: reading a
+    # booking out of a bounce payload would be guesswork.
+    path(
+        "meetings/webhooks/<str:provider>/<str:token>",
+        views.MeetingWebhookView.as_view(),
+        name="meeting-webhook",
+    ),
+    # The booking page a stranger opens. Unauthenticated by necessity --
+    # the whole point is a link somebody who has never heard of this
+    # product can follow.
+    path(
+        "meetings/book/<slug:slug>",
+        views.PublicBookingView.as_view(),
+        name="public-booking",
+    ),
     path(
         "inbound/<str:provider>/<str:token>",
         views.InboundWebhookView.as_view(),

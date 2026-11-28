@@ -1019,3 +1019,148 @@ export interface Task {
   is_overdue: boolean;
   created_at: string;
 }
+
+// --------------------------------------------------------------------------
+// Meetings (PRD section 45)
+// --------------------------------------------------------------------------
+
+export type CalendarProviderName =
+  "none" | "google" | "microsoft" | "calendly" | "calcom";
+
+export type MeetingStatusName =
+  "scheduled" | "awaiting_outcome" | "held" | "no_show" | "cancelled" | "rescheduled";
+
+export type MeetingSourceName =
+  "native" | "calendly" | "calcom" | "google" | "microsoft" | "manual";
+
+/** What a provider can do here, and what is missing where it cannot. */
+export interface CalendarCapability {
+  provider: CalendarProviderName;
+  label: string;
+  available: boolean;
+  reads_busy_times: boolean;
+  sends_bookings: boolean;
+  how_to_connect: string;
+  /** Named specifically when `available` is false. "Coming soon" is not an
+   * explanation and invites the same question every week. */
+  blocked_by: string;
+}
+
+export interface CalendarConnection {
+  id: string;
+  provider: CalendarProviderName;
+  status: "pending" | "connected" | "error" | "paused";
+  user_email: string;
+  calendar_name: string;
+  synced_at: string | null;
+  last_error: string;
+  is_usable: boolean;
+  /** The field that matters: a connection that exists but has not synced
+   * recently cannot be used to claim somebody is free. */
+  is_fresh: boolean;
+  needs_app_registration: boolean;
+  webhook_url: string | null;
+  created_at: string;
+}
+
+export interface BookingLink {
+  id: string;
+  title: string;
+  slug: string;
+  description: string;
+  owner_email: string;
+  mailbox_address: string | null;
+  calendar_provider: CalendarProviderName | null;
+  /** Whether the slots this link offers were checked against a diary. Every
+   * surface that shows availability prints a different sentence for each. */
+  checks_a_calendar: boolean;
+  duration_minutes: number;
+  buffer_minutes: number;
+  min_notice_hours: number;
+  max_days_ahead: number;
+  timezone_name: string;
+  available_days: number[];
+  available_from: string;
+  available_to: string;
+  reminder_offsets: number[];
+  location: string;
+  is_active: boolean;
+  public_path: string;
+  created_at: string;
+}
+
+export interface Slot {
+  starts_at: string;
+  ends_at: string;
+  local_date: string;
+  local_time: string;
+}
+
+export interface AvailabilityResult {
+  slots: Slot[];
+  timezone: string;
+  /** True only when a fresh calendar was actually consulted. */
+  verified: boolean;
+  /** One sentence a screen can print without overstating anything. */
+  claim: string;
+  /** Only on the organiser's own view. The public page does not get this:
+   * "their calendar sync is broken" is not a stranger's business. */
+  unverified_because?: string;
+}
+
+export interface Meeting {
+  id: string;
+  booking_link_title: string | null;
+  organizer_email: string | null;
+  guest_name: string;
+  guest_email: string;
+  guest_note: string;
+  person_name: string | null;
+  company_name: string | null;
+  opportunity_id: string | null;
+  opportunity_title: string | null;
+  conversation_id: string | null;
+  campaign_name: string | null;
+  starts_at: string;
+  ends_at: string;
+  timezone_name: string;
+  duration_minutes: number;
+  location: string;
+  status: MeetingStatusName;
+  source: MeetingSourceName;
+  /** Recorded when the booking was taken. It cannot be worked out later,
+   * and it is what lets a double-booking be explained. */
+  calendar_was_checked: boolean;
+  outcome_set_at: string | null;
+  outcome_note: string;
+  /** False for a meeting whose time has passed that nobody has marked. */
+  outcome_is_known: boolean;
+  cancelled_at: string | null;
+  cancel_reason: string;
+  rescheduled_to_id: string | null;
+  is_live: boolean;
+  is_over: boolean;
+  created_at: string;
+}
+
+export interface MeetingReminder {
+  id: string;
+  minutes_before: number;
+  due_at: string;
+  status: "pending" | "sent" | "blocked" | "failed" | "cancelled";
+  sent_at: string | null;
+  /** Why a blocked one was not sent. Surfaced, never swallowed. */
+  detail: string;
+}
+
+/** What the public booking page returns to a stranger. */
+export interface PublicBooking {
+  title: string;
+  description: string;
+  duration_minutes: number;
+  timezone: string;
+  location: string;
+  slots: Slot[];
+  verified: boolean;
+  claim: string;
+}

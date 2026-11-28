@@ -8,6 +8,7 @@ from typing import Any
 import structlog
 from django.db import transaction
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
@@ -16,7 +17,7 @@ from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -67,6 +68,12 @@ from apps.leads import services as lead_services
 from apps.leads import tasks as tasks_leads
 from apps.leads.models import ImportJob, ScoringProfile
 from apps.leads.scoring_models import default_weights
+from apps.meetings.models import (
+    BookingLink,
+    CalendarConnection,
+    Meeting,
+    MeetingStatus,
+)
 from apps.messaging import dns_checks
 from apps.messaging import services as messaging_services
 from apps.messaging.models import Conversation, MailboxConnection
@@ -3117,3 +3124,360 @@ def _resolve_person(request: Request) -> Any:
     if not wanted:
         return None
     return get_object_or_404(Person.objects.all(), public_id=wanted)
+
+
+# --------------------------------------------------------------------------- #
+# Meetings (PRD section 45)
+# --------------------------------------------------------------------------- #
+
+
+class BookingLinkViewSet(TenantScopedViewSet):
+    """Bookable meeting types (PRD section 45)."""
+
+    queryset = BookingLink.objects.all()
+    serializer_class = s.BookingLinkSerializer
+    required_capability = Capability.PIPELINE_VIEW
+    write_capability = Capability.PIPELINE_MANAGE
+    search_fields = ["title", "slug"]
+    filterset_fields = ["is_active"]
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self) -> Any:
+        return super().get_queryset().select_related("owner", "mailbox", "calendar")
+
+    def perform_create(self, serializer: Any) -> None:
+        serializer.save(organization=self.request.organization, owner=self.request.user)
+
+    @extend_schema(responses={200: {"type": "object"}})
+    @action(detail=True, methods=["get"])
+    def availability(self, request: Request, **kwargs: Any) -> Response:
+        """The slots this link would offer, and what was checked to say so.
+
+        The organizer's view of their own link, so it also returns *why* a
+        calendar was not consulted -- which the public page deliberately
+        does not, since "their calendar sync is broken" is not a stranger's
+        business.
+        """
+        from apps.meetings import availability as slots
+
+        link = self.get_object()
+        result = slots.available(link)
+        return Response(
+            {
+                **result.as_dict(),
+                "unverified_because": result.unverified_because,
+            }
+        )
+
+
+class MeetingViewSet(TenantScopedViewSet):
+    """Scheduled conversations (PRD section 45).
+
+    ``status`` is not writable through PATCH. A clock never writes `held`,
+    and neither does a field update: recording what happened is a person's
+    act and goes through its own endpoint, which stamps who said so.
+    """
+
+    queryset = Meeting.objects.all()
+    serializer_class = s.MeetingSerializer
+    required_capability = Capability.PIPELINE_VIEW
+    write_capability = Capability.PIPELINE_MANAGE
+    search_fields = ["guest_email", "guest_name", "person__full_name", "company__name"]
+    filterset_fields = {
+        "status": ["exact"],
+        "source": ["exact"],
+        "opportunity__public_id": ["exact"],
+        "starts_at": ["gte", "lte"],
+    }
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self) -> Any:
+        queryset = (
+            super()
+            .get_queryset()
+            .select_related(
+                "booking_link", "organizer", "person", "company", "opportunity", "campaign"
+            )
+        )
+        if (self.request.query_params.get("mine") or "").lower() in {"1", "true", "yes"}:
+            queryset = queryset.filter(organizer=self.request.user)
+        if (self.request.query_params.get("needs_outcome") or "").lower() in {
+            "1",
+            "true",
+            "yes",
+        }:
+            queryset = queryset.filter(status=MeetingStatus.AWAITING_OUTCOME)
+        return queryset
+
+    @extend_schema(request=None, responses={200: s.MeetingSerializer})
+    @action(detail=True, methods=["post"])
+    def outcome(self, request: Request, **kwargs: Any) -> Response:
+        """Say what happened. Held, no-show or cancelled -- never a clock.
+
+        A no-show and a two-hour deep dive look identical to a timestamp, so
+        a show rate built on the clock is fiction (section 8.9). This is the
+        only way a meeting becomes `held`, and it records who said so.
+        """
+        from apps.meetings import services as meeting_services
+
+        meeting = self.get_object()
+        try:
+            updated = meeting_services.set_outcome(
+                meeting=meeting,
+                status=str(request.data.get("status") or ""),
+                by=request.user,
+                note=str(request.data.get("note") or "")[:300],
+            )
+        except meeting_services.BookingError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        return Response(self.get_serializer(updated).data)
+
+    @extend_schema(request=None, responses={200: s.MeetingSerializer})
+    @action(detail=True, methods=["post"])
+    def cancel(self, request: Request, **kwargs: Any) -> Response:
+        """Call it off. The row stays, with the reason."""
+        from apps.meetings import services as meeting_services
+
+        meeting = self.get_object()
+        updated = meeting_services.cancel(
+            meeting=meeting,
+            reason=str(request.data.get("reason") or "")[:300],
+            by=request.user,
+        )
+        return Response(self.get_serializer(updated).data)
+
+    @extend_schema(request=None, responses={200: s.MeetingSerializer})
+    @action(detail=True, methods=["post"])
+    def reschedule(self, request: Request, **kwargs: Any) -> Response:
+        """Move it. The old row stays, pointing at the new one."""
+        from django.utils.dateparse import parse_datetime
+
+        from apps.meetings import services as meeting_services
+
+        meeting = self.get_object()
+        when = parse_datetime(str(request.data.get("starts_at") or ""))
+        if when is None:
+            raise ValidationError({"starts_at": "A start time is required."})
+
+        try:
+            result = meeting_services.reschedule(meeting=meeting, starts_at=when, by=request.user)
+        except meeting_services.BookingError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        if not result.ok:
+            raise ValidationError({"detail": result.reason})
+        return Response(self.get_serializer(result.meeting).data)
+
+    @extend_schema(responses={200: s.MeetingReminderSerializer(many=True)})
+    @action(detail=True, methods=["get"])
+    def reminders(self, request: Request, **kwargs: Any) -> Response:
+        """What was or was not sent, and why.
+
+        A blocked reminder is surfaced rather than swallowed: the organizer
+        has to know the guest was not told, so they can send a note from
+        their own mailbox.
+        """
+        meeting = self.get_object()
+        return Response(s.MeetingReminderSerializer(meeting.reminders.all(), many=True).data)
+
+
+class CalendarConnectionViewSet(TenantScopedViewSet):
+    """Calendars, and the honest account of which can be connected."""
+
+    queryset = CalendarConnection.objects.all()
+    serializer_class = s.CalendarConnectionSerializer
+    required_capability = Capability.PIPELINE_VIEW
+    write_capability = Capability.INTEGRATION_MANAGE
+    filterset_fields = ["provider", "status"]
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self) -> Any:
+        return super().get_queryset().select_related("user")
+
+    def perform_create(self, serializer: Any) -> None:
+        """Refuse a provider that cannot work, rather than storing a dud.
+
+        Google and Microsoft need an OAuth app registration that does not
+        exist. A row that can never reach `connected` would sit in the list
+        looking like a setup somebody half finished.
+        """
+        from apps.meetings.providers import describe
+
+        provider = serializer.validated_data.get("provider", "")
+        try:
+            capability = describe(provider)
+        except KeyError as exc:
+            raise ValidationError({"provider": f"{provider!r} is not a calendar."}) from exc
+        if not capability.available:
+            raise ValidationError(
+                {
+                    "provider": (
+                        f"{capability.label} cannot be connected yet. {capability.blocked_by}"
+                    )
+                }
+            )
+
+        connection = serializer.save(organization=self.request.organization, user=self.request.user)
+        token = str(self.request.data.get("token") or "")
+        if token:
+            connection.set_secret(token)
+        secret = str(self.request.data.get("webhook_secret") or "")
+        if secret:
+            connection.set_webhook_secret(secret)
+        if token or secret:
+            connection.save(update_fields=["secret_encrypted", "webhook_secret_encrypted"])
+
+    @extend_schema(responses={200: {"type": "object"}})
+    @action(detail=False, methods=["get"])
+    def providers(self, request: Request, **kwargs: Any) -> Response:
+        """Every provider section 45 names, and whether it can be used.
+
+        Read by the UI instead of a hardcoded list, so an integration that
+        is blocked says what is missing rather than failing on click.
+        """
+        from apps.meetings.providers import catalogue
+
+        return Response({"providers": catalogue()})
+
+
+class PublicBookingView(APIView):
+    """The booking page, for a stranger (PRD section 45).
+
+    Unauthenticated by necessity: the whole point is a link somebody who has
+    never heard of this product can open. Throttled like the other public
+    endpoints, and it returns only what a guest needs -- the title, the
+    length, the slots and one honest sentence about what those slots rest on.
+
+    It deliberately does **not** return why a calendar was unverified. "Their
+    calendar sync is broken" is the organizer's business, not a stranger's.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes: list[Any] = []
+    throttle_classes = [AnonBurstThrottle]
+
+    @extend_schema(responses={200: {"type": "object"}})
+    def get(self, request: Request, slug: str = "") -> Response:
+        from apps.meetings import availability as slots
+
+        link = self._link(slug)
+        result = slots.available(link)
+        return Response(
+            {
+                "title": link.title,
+                "description": link.description,
+                "duration_minutes": link.duration_minutes,
+                "timezone": link.timezone_name,
+                "location": link.location,
+                **{key: value for key, value in result.as_dict().items() if key != "checked"},
+            }
+        )
+
+    @extend_schema(request=None, responses={201: {"type": "object"}})
+    def post(self, request: Request, slug: str = "") -> Response:
+        """Take a booking.
+
+        The conflict check runs again here, inside a transaction with the
+        rows locked. The list the guest was looking at is stale the moment
+        it is drawn, and two people can be looking at the same slot.
+        """
+        from django.utils.dateparse import parse_datetime
+
+        from apps.meetings import services as meeting_services
+
+        link = self._link(slug)
+        when = parse_datetime(str(request.data.get("starts_at") or ""))
+        email = str(request.data.get("email") or "").strip()
+        if when is None:
+            raise ValidationError({"starts_at": "Pick a time."})
+        if "@" not in email:
+            raise ValidationError({"email": "An email address is required."})
+
+        result = meeting_services.book(
+            link=link,
+            starts_at=when,
+            guest_email=email,
+            guest_name=str(request.data.get("name") or "")[:200],
+            guest_note=str(request.data.get("note") or ""),
+            timezone_name=str(request.data.get("timezone") or ""),
+        )
+        if not result.ok:
+            # A sentence a stranger can act on, not a status code.
+            raise ValidationError({"detail": result.reason})
+
+        meeting = result.meeting
+        return Response(
+            {
+                "booked": True,
+                "starts_at": meeting.starts_at,
+                "ends_at": meeting.ends_at,
+                "timezone": meeting.timezone_name,
+                "location": meeting.location,
+                "reference": str(meeting.public_id),
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    def _link(self, slug: str) -> Any:
+        from apps.common.tenancy import unscoped
+        from apps.meetings.models import BookingLink as Link
+
+        with unscoped():
+            link = (
+                Link.all_objects.filter(slug=slug, is_active=True)
+                .select_related("organization", "owner", "calendar", "mailbox")
+                .first()
+            )
+        if link is None:
+            # Same answer for "no such link" and "switched off": a public
+            # URL should not confirm which slugs exist.
+            raise Http404("No such booking link.")
+        return link
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class MeetingWebhookView(APIView):
+    """Bookings pushed by Calendly or Cal.com (PRD sections 45, 108).
+
+    Same contract as the delivery and inbound webhooks: the signature
+    authenticates, the token in the path says which connection. A bad
+    signature is a 401 and nothing is written.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes: list[Any] = []
+    throttle_classes = [AnonBurstThrottle]
+
+    SIGNATURE_HEADERS = (
+        "HTTP_CALENDLY_WEBHOOK_SIGNATURE",
+        "HTTP_X_CAL_SIGNATURE_256",
+        "HTTP_X_WEBHOOK_SIGNATURE",
+    )
+
+    @extend_schema(request=None, responses={200: {"type": "object"}})
+    def post(self, request: Request, provider: str = "", token: str = "") -> Response:
+        from apps.common.tenancy import unscoped
+        from apps.meetings import webhooks as meeting_webhooks
+        from apps.meetings.models import CalendarConnection as Connection
+
+        with unscoped():
+            connection = (
+                Connection.all_objects.filter(provider=provider, webhook_token=token)
+                .select_related("organization", "user")
+                .first()
+            )
+        if connection is None:
+            raise Http404("Unknown webhook.")
+
+        signature = ""
+        for header in self.SIGNATURE_HEADERS:
+            signature = request.META.get(header) or signature
+
+        try:
+            outcome = meeting_webhooks.handle(
+                connection=connection, body=request.body, signature=signature
+            )
+        except meeting_webhooks.WebhookRejected as exc:
+            logger.warning("meeting_webhook_rejected", provider=provider, reason=str(exc)[:120])
+            return Response({"detail": "rejected"}, status=status.HTTP_401_UNAUTHORIZED)
+
+        return Response(outcome)
