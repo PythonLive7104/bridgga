@@ -837,13 +837,25 @@ export interface ClassifyResult {
 }
 
 /**
- * Section 43 asks for a CRM stage. There is no pipeline until section 44, so
- * `stage` is null and `stage_source` names the phase that will supply it --
- * rather than a stage invented from a lead status, which would be a
- * different thing wearing the same label.
+ * Section 43's CRM stage, which section 44's pipeline now supplies.
+ *
+ * `in_pipeline: false` means nobody has opened an opportunity with this
+ * person -- a state somebody can act on, and deliberately different from the
+ * old `stage: null` that meant the feature did not exist yet.
+ *
+ * The lead score is here too and is a different claim: the score is what the
+ * product thinks of the prospect, the stage is what the salesperson decided.
  */
 export interface ConversationCrm {
+  in_pipeline: boolean;
   stage: string | null;
+  stage_kind?: StageKind;
+  pipeline: string | null;
+  opportunity_id: string | null;
+  is_qualified: boolean;
+  was_ever_qualified?: boolean;
+  is_open?: boolean;
+  owner: string | null;
   stage_source: string;
   lead_status: string | null;
   opportunity_score: number | null;
@@ -871,4 +883,139 @@ export interface ConversationThread {
   brief_is_current: boolean;
   draft_refused: string;
   briefed_at: string | null;
+}
+
+// --------------------------------------------------------------------------
+// Pipeline (PRD section 44)
+// --------------------------------------------------------------------------
+
+/**
+ * What arriving in a stage means for the deal.
+ *
+ * Nothing in this app decides what a stage means by reading its name -- a
+ * customer renaming "Won" to "Signed" must not break anything -- so every
+ * check goes through `kind` or `counts_as_qualified`. See docs/adr/0021.
+ */
+export type StageKind = "open" | "won" | "lost";
+
+export type OpportunitySource = "reply" | "manual" | "import" | "referral";
+
+export interface Stage {
+  id: string;
+  name: string;
+  position: number;
+  kind: StageKind;
+  /** Whether reaching here makes the deal a qualified opportunity (§8.8). */
+  counts_as_qualified: boolean;
+  /** The team's own estimate, 0-100. Null where they have not set one. */
+  win_probability: number | null;
+  description: string;
+  is_closed: boolean;
+}
+
+export interface Pipeline {
+  id: string;
+  name: string;
+  description: string;
+  is_default: boolean;
+  is_archived: boolean;
+  stages: Stage[];
+  /**
+   * False when no stage is marked as qualifying, which makes the qualified
+   * count unavailable rather than zero. The screen has to say which.
+   */
+  qualifies_anywhere: boolean;
+  created_at: string;
+}
+
+export interface Opportunity {
+  id: string;
+  title: string;
+  stage_id: string;
+  stage_name: string;
+  stage_kind: StageKind;
+  pipeline_id: string;
+  pipeline_name: string;
+  company_name: string;
+  person_name: string | null;
+  person_email: string | null;
+  source: OpportunitySource;
+  campaign_name: string | null;
+  conversation_id: string | null;
+  /** Minor units. Null means not sized yet, which is not zero. */
+  value_minor: number | null;
+  currency: string;
+  expected_close_on: string | null;
+  owner_email: string | null;
+  qualified_at: string | null;
+  closed_at: string | null;
+  close_reason: string;
+  last_activity_at: string | null;
+  notes: string;
+  is_open: boolean;
+  is_won: boolean;
+  is_lost: boolean;
+  /** Ever reached a qualifying stage. No later move retracts it. */
+  was_ever_qualified: boolean;
+  /** Where the card sits today. A different question from the above. */
+  is_qualified_now: boolean;
+  days_in_stage: number | null;
+  open_tasks: number;
+  created_at: string;
+}
+
+/** One currency's worth of something. Never added across currencies. */
+export interface Money {
+  currency: string;
+  minor: number;
+}
+
+export interface BoardStage extends Stage {
+  count: number;
+  value: Money[];
+  /** Cards with no figure. Named rather than treated as worth nothing. */
+  unsized: number;
+  opportunities: Opportunity[];
+}
+
+export interface Board {
+  pipeline: Pick<Pipeline, "id" | "name" | "description" | "is_default"> & {
+    qualifies_anywhere: boolean;
+  };
+  stages: BoardStage[];
+  totals: {
+    open: number;
+    qualified: number;
+    value: Money[];
+    unsized: number;
+    /**
+     * False when nothing open carries a figure. The honest display is then
+     * "no deals sized" rather than a total of zero, which reads as a
+     * pipeline worth nothing.
+     */
+    measures_value: boolean;
+  };
+}
+
+export interface StageChange {
+  id: string;
+  from_stage_name: string | null;
+  to_stage_name: string;
+  /** Null means a machine did it -- only ever the first entry. */
+  by_email: string | null;
+  note: string;
+  at: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  details: string;
+  due_on: string | null;
+  assignee_email: string | null;
+  opportunity_title: string | null;
+  done_at: string | null;
+  is_done: boolean;
+  is_overdue: boolean;
+  created_at: string;
 }

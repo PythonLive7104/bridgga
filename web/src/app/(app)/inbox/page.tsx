@@ -318,12 +318,25 @@ function Brief({ id }: { id: string }) {
               <dd className="text-fg-muted">{data.crm.lead_status}</dd>
             </div>
           ) : null}
-          {/* Section 43 asks for a CRM stage. Saying it is not built yet is
-              the honest answer; a stage derived from a lead status would be a
-              different thing wearing the same label. */}
+          {/* Section 43's CRM stage, which section 44's pipeline supplies.
+              Until 4.2 this said "not built yet" and named the phase, because
+              a stage derived from a lead status would have been a different
+              thing wearing the same label. "Not in the pipeline" is a state
+              somebody can act on and reads differently. */}
           <div className="flex gap-1.5">
             <dt>Pipeline stage</dt>
-            <dd>not built yet — {data.crm.stage_source}</dd>
+            <dd className="text-fg-muted">
+              {data.crm.in_pipeline ? (
+                <>
+                  {data.crm.stage}
+                  {data.crm.is_qualified ? (
+                    <span className="text-accent"> · qualified</span>
+                  ) : null}
+                </>
+              ) : (
+                "not in the pipeline"
+              )}
+            </dd>
           </div>
           {conversation.campaign_name ? (
             <div className="flex gap-1.5">

@@ -10,7 +10,8 @@ diagnostic.
 
 **Section 8.9** forbids presenting an unmeasured thing as a zero.
 
-Today, qualified replies, demos and paid conversions have no source: the CRM
+Qualified opportunities became measurable in 4.2. Demos and paid conversions
+still have no source: the meetings
 is section 44 and the revenue chain is section 46, both Phase 4. Automatic
 reply detection is Phase 3.8. So the only number this module can currently
 compute for most arms is how many messages went out -- which is exactly the
@@ -35,6 +36,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from apps.campaigns.models import ATTEMPTED_STATUSES, Enrollment, EnrollmentStatus, Message
+from apps.pipeline import board as pipeline_board
+from apps.pipeline.models import Opportunity
 
 #: Below this many messages in an arm, a difference between arms is noise.
 #: Thirty is not a significance test -- it is the floor under which one is not
@@ -48,7 +51,7 @@ MIN_SAMPLE_PER_ARM = 30
 #: roadmap item.
 OUTCOME_SOURCES: dict[str, str] = {
     "replied": "automatic reply detection (section 42, Phase 3.8)",
-    "qualified": "the CRM pipeline (section 44, Phase 4)",
+    "qualified": "the CRM pipeline (section 44, Phase 4.2)",
     "demo": "meeting booking (section 45, Phase 4)",
     "paid": "the revenue chain (section 46, Phase 4)",
 }
@@ -68,7 +71,11 @@ def available_outcomes() -> dict[str, bool]:
     """
     return {
         "replied": Enrollment.all_objects.filter(status=EnrollmentStatus.REPLIED).exists(),
-        "qualified": False,
+        # Live from 4.2. Still a liveness check rather than a constant True:
+        # an organization whose pipeline marks no stage as qualifying has no
+        # source for this number, and reporting zero for them would say
+        # "nothing qualified" about a measurement nobody takes.
+        "qualified": Opportunity.all_objects.filter(qualified_at__isnull=False).exists(),
         "demo": False,
         "paid": False,
     }
@@ -276,6 +283,22 @@ def results(*, organization: Any, campaign: Any = None) -> ExperimentReport:
             # Counted per enrolment, not per message: one person replying
             # once is one reply, however many messages reached them.
             arm.replied = len(enrollments_by_arm[key] & replied)
+
+    if available.get("qualified"):
+        # The join section 8.10 permitted deferring: capture shipped with
+        # 3.3h, attribution ships with the CRM, and this is it.
+        #
+        # Keyed on `qualified_at` -- whether an opportunity *ever* reached a
+        # qualifying stage -- rather than on where its card sits today. An
+        # arm's result is a historical claim, and a number that fell because
+        # somebody dragged a card this morning would make last quarter's
+        # comparison unrepeatable.
+        every_enrollment = {pk for group in enrollments_by_arm.values() for pk in group}
+        qualified = pipeline_board.qualified_enrollments(
+            organization=organization, enrollment_ids=sorted(every_enrollment)
+        )
+        for key, arm in arms.items():
+            arm.qualified = len(enrollments_by_arm[key] & qualified)
 
     # Sorted here as well as in ``ranked()``, so that ``report.arms`` is
     # itself deterministic -- it is a public attribute and a caller reading it

@@ -8,6 +8,7 @@ from typing import Any
 import structlog
 from django.db import transaction
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
@@ -73,6 +74,7 @@ from apps.organizations import onboarding as onboarding_state
 from apps.organizations import services
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
 from apps.organizations.roles import Capability, capabilities_for
+from apps.pipeline.models import Opportunity, Pipeline, Stage, Task
 
 logger = structlog.get_logger(__name__)
 
@@ -2699,3 +2701,419 @@ class AbuseFindingViewSet(TenantReadOnlyViewSet):
         )
         finding.refresh_from_db()
         return Response(self.get_serializer(finding).data)
+
+
+# --------------------------------------------------------------------------- #
+# Pipeline (PRD section 44)
+# --------------------------------------------------------------------------- #
+
+
+class PipelineViewSet(TenantScopedViewSet):
+    """Sales processes and their stages (PRD section 44).
+
+    Stages are managed through actions rather than a nested writable
+    serializer, because every one of them has a rule a plain write would skip:
+    an insert has to shift the positions right of it, a reorder has to be
+    total, and a delete has to move the work that is in the way.
+    """
+
+    queryset = Pipeline.objects.all()
+    serializer_class = s.PipelineSerializer
+    required_capability = Capability.PIPELINE_VIEW
+    write_capability = Capability.PIPELINE_MANAGE
+    search_fields = ["name"]
+    filterset_fields = ["is_default", "is_archived"]
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self) -> Any:
+        return super().get_queryset().prefetch_related("stages")
+
+    def perform_create(self, serializer: Any) -> None:
+        serializer.save(organization=self.request.organization, created_by=self.request.user)
+
+    @extend_schema(request=None, responses={200: s.PipelineSerializer})
+    @action(detail=False, methods=["get", "post"], url_path="default")
+    def default_pipeline(self, request: Request, **kwargs: Any) -> Response:
+        """The organization's default pipeline, created on first use.
+
+        A GET that creates on a miss, which is unusual and deliberate: the
+        alternative is every client having to POST a nine-stage pipeline
+        before it can draw a board, and getting the default wrong. Creating
+        it is idempotent and never overwrites an edited one.
+        """
+        from apps.pipeline.defaults import ensure_default_pipeline
+
+        pipeline = ensure_default_pipeline(
+            organization=request.organization, created_by=request.user
+        )
+        return Response(self.get_serializer(pipeline).data)
+
+    @extend_schema(responses={200: {"type": "object"}})
+    @action(detail=True, methods=["get"])
+    def board(self, request: Request, **kwargs: Any) -> Response:
+        """The kanban: every stage, its cards, and what it is worth.
+
+        One request, because the board is one screen. Totals are per
+        currency and never added across them -- 400,000 NGN plus 400 USD is
+        not a number (ADR 0005) -- and an unsized deal is counted separately
+        rather than treated as a deal worth nothing.
+        """
+        from apps.pipeline import board as pipeline_board
+
+        pipeline = self.get_object()
+        mine = (request.query_params.get("mine") or "").lower() in {"1", "true", "yes"}
+        include_closed = (request.query_params.get("closed") or "").lower() in {
+            "1",
+            "true",
+            "yes",
+        }
+
+        built = pipeline_board.build(
+            organization=request.organization,
+            pipeline=pipeline,
+            owner=request.user if mine else None,
+            include_closed=include_closed,
+        )
+        payload = built.as_dict()
+        for summary, stage in zip(built.stages, payload["stages"], strict=True):
+            stage["opportunities"] = s.OpportunitySerializer(summary.opportunities, many=True).data
+        return Response(payload)
+
+    @extend_schema(request=s.StageSerializer, responses={201: s.StageSerializer})
+    @action(detail=True, methods=["post"], url_path="stages")
+    def add_stage(self, request: Request, **kwargs: Any) -> Response:
+        from apps.pipeline import services as pipeline_services
+
+        pipeline = self.get_object()
+        serializer = s.StageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        stage = pipeline_services.add_stage(
+            pipeline=pipeline,
+            name=data["name"],
+            kind=data.get("kind", "open"),
+            counts_as_qualified=data.get("counts_as_qualified", False),
+            win_probability=data.get("win_probability"),
+            description=data.get("description", ""),
+            position=data.get("position"),
+        )
+        return Response(s.StageSerializer(stage).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(
+        # The id in the path is a Stage, not a field of the Pipeline this
+        # viewset is keyed on, so it has to be declared rather than derived.
+        parameters=[
+            OpenApiParameter(
+                "stage_id",
+                str,
+                location=OpenApiParameter.PATH,
+                description="The stage's public id.",
+            )
+        ],
+        request=s.StageSerializer,
+        responses={200: s.StageSerializer},
+    )
+    @action(detail=True, methods=["patch"], url_path=r"stages/(?P<stage_id>[^/.]+)")
+    def edit_stage(self, request: Request, stage_id: str = "", **kwargs: Any) -> Response:
+        pipeline = self.get_object()
+        stage = get_object_or_404(pipeline.stages, public_id=stage_id)
+        serializer = s.StageSerializer(stage, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("move_to", str, required=False),
+            OpenApiParameter(
+                "stage_id",
+                str,
+                location=OpenApiParameter.PATH,
+                description="The stage's public id.",
+            ),
+        ],
+        request=None,
+        responses={200: {"type": "object"}},
+    )
+    @action(detail=True, methods=["delete"], url_path=r"stages/(?P<stage_id>[^/.]+)/remove")
+    def remove_stage(self, request: Request, stage_id: str = "", **kwargs: Any) -> Response:
+        """Delete a stage, moving its opportunities somewhere first.
+
+        Refused while deals are in it and no destination was given. Deleting
+        anyway would lose somebody's pipeline to a configuration change.
+        """
+        from apps.pipeline import services as pipeline_services
+
+        pipeline = self.get_object()
+        stage = get_object_or_404(pipeline.stages, public_id=stage_id)
+
+        destination = None
+        wanted = request.query_params.get("move_to") or ""
+        if wanted:
+            destination = get_object_or_404(pipeline.stages, public_id=wanted)
+
+        try:
+            moved = pipeline_services.delete_stage(
+                stage=stage, move_to=destination, actor=request.user
+            )
+        except pipeline_services.PipelineError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        return Response({"removed": stage.name, "moved": moved})
+
+    @extend_schema(request=None, responses={200: s.StageSerializer(many=True)})
+    @action(detail=True, methods=["post"], url_path="stages-order")
+    def reorder(self, request: Request, **kwargs: Any) -> Response:
+        """Set the left-to-right order. Must list every stage exactly once."""
+        from apps.pipeline import services as pipeline_services
+
+        pipeline = self.get_object()
+        wanted = request.data.get("stages") or []
+        try:
+            ordered = pipeline_services.reorder_stages(pipeline=pipeline, stage_ids=wanted)
+        except pipeline_services.PipelineError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        return Response(s.StageSerializer(ordered, many=True).data)
+
+
+class OpportunityViewSet(TenantScopedViewSet):
+    """Deals (PRD section 44).
+
+    ``stage`` is not writable through PATCH. Moving one has to write history
+    and stamp qualification the first time it happens, and a plain field
+    write would do neither -- so ``move``, ``win`` and ``lose`` are actions.
+    """
+
+    queryset = Opportunity.objects.all()
+    serializer_class = s.OpportunitySerializer
+    required_capability = Capability.PIPELINE_VIEW
+    write_capability = Capability.PIPELINE_MANAGE
+    search_fields = ["title", "company__name", "person__full_name", "person__email"]
+    filterset_fields = {
+        "pipeline__public_id": ["exact"],
+        "stage__public_id": ["exact"],
+        "stage__kind": ["exact"],
+        "source": ["exact"],
+        "campaign__public_id": ["exact"],
+        "closed_at": ["isnull"],
+        "qualified_at": ["isnull"],
+    }
+    # Page numbers, like the inbox: the table view needs a total and a jump
+    # to page four, neither of which a cursor can give.
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self) -> Any:
+        return (
+            super()
+            .get_queryset()
+            .select_related("stage", "pipeline", "company", "person", "owner", "campaign")
+            .prefetch_related("tasks")
+        )
+
+    def perform_create(self, serializer: Any) -> None:
+        """Opening a deal by hand goes through the service, like every other.
+
+        The service picks the pipeline, writes the first history row and
+        refuses a duplicate open deal with the same person -- none of which
+        a serializer save would do.
+        """
+        from apps.pipeline import services as pipeline_services
+
+        company = _resolve_company(self.request)
+        person = _resolve_person(self.request)
+        data = serializer.validated_data
+
+        opened = pipeline_services.open_opportunity(
+            organization=self.request.organization,
+            company=company,
+            person=person,
+            title=data.get("title", ""),
+            created_by=self.request.user,
+            owner=self.request.user,
+            value_minor=data.get("value_minor"),
+            currency=data.get("currency", ""),
+            expected_close_on=data.get("expected_close_on"),
+        )
+        if not opened.created and opened.opportunity is not None:
+            # Not an error: the caller asked for this person to be in the
+            # pipeline and they are. Returning the existing card is what
+            # they wanted, and the reason says why nothing new appeared.
+            self._existing = opened.reason
+        serializer.instance = opened.opportunity
+
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        response = super().create(request, *args, **kwargs)
+        note = getattr(self, "_existing", "")
+        if note:
+            response.data = {**response.data, "already_existed": note}
+            response.status_code = status.HTTP_200_OK
+        return response
+
+    @extend_schema(request=None, responses={200: s.OpportunitySerializer})
+    @action(detail=True, methods=["post"])
+    def move(self, request: Request, **kwargs: Any) -> Response:
+        """Move a deal to a stage, writing who moved it and when."""
+        from apps.pipeline import services as pipeline_services
+
+        opportunity = self.get_object()
+        wanted = request.data.get("stage") or ""
+        stage = get_object_or_404(
+            Stage.objects.filter(pipeline=opportunity.pipeline), public_id=wanted
+        )
+        try:
+            moved = pipeline_services.move(
+                opportunity=opportunity,
+                to_stage=stage,
+                actor=request.user,
+                note=str(request.data.get("note") or "")[:300],
+            )
+        except pipeline_services.PipelineError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        return Response(self.get_serializer(moved).data)
+
+    @extend_schema(request=None, responses={200: s.OpportunitySerializer})
+    @action(detail=True, methods=["post"])
+    def win(self, request: Request, **kwargs: Any) -> Response:
+        return self._close(request, won=True)
+
+    @extend_schema(request=None, responses={200: s.OpportunitySerializer})
+    @action(detail=True, methods=["post"])
+    def lose(self, request: Request, **kwargs: Any) -> Response:
+        """Close a deal without a sale.
+
+        The reason is asked for rather than required. A mandatory field here
+        produces four hundred rows reading "n/a"; an optional one that the
+        screen asks for plainly gets written most of the time, and the reason
+        a deal died is the most useful sentence in a CRM.
+        """
+        return self._close(request, won=False)
+
+    def _close(self, request: Request, *, won: bool) -> Response:
+        from apps.pipeline import services as pipeline_services
+
+        opportunity = self.get_object()
+        try:
+            closed = pipeline_services.close(
+                opportunity=opportunity,
+                won=won,
+                reason=str(request.data.get("reason") or "")[:300],
+                actor=request.user,
+            )
+        except pipeline_services.PipelineError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        return Response(self.get_serializer(closed).data)
+
+    @extend_schema(request=None, responses={200: s.OpportunitySerializer})
+    @action(detail=True, methods=["post"])
+    def assign(self, request: Request, **kwargs: Any) -> Response:
+        """Hand a deal to somebody, or to nobody."""
+        from apps.pipeline import services as pipeline_services
+
+        opportunity = self.get_object()
+        email = str(request.data.get("owner") or "").strip()
+        owner = None
+        if email:
+            membership = get_object_or_404(
+                Membership.objects.filter(organization=request.organization),
+                user__email__iexact=email,
+            )
+            owner = membership.user
+        return Response(
+            self.get_serializer(
+                pipeline_services.reassign(opportunity=opportunity, owner=owner, actor=request.user)
+            ).data
+        )
+
+    @extend_schema(responses={200: s.StageChangeSerializer(many=True)})
+    @action(detail=True, methods=["get"])
+    def history(self, request: Request, **kwargs: Any) -> Response:
+        """Every move, newest first. Null ``by_email`` means a machine."""
+        opportunity = self.get_object()
+        rows = opportunity.stage_changes.select_related("by", "from_stage").order_by("-at", "-pk")
+        return Response(s.StageChangeSerializer(rows, many=True).data)
+
+    @extend_schema(request=s.TaskSerializer, responses={201: s.TaskSerializer})
+    @action(detail=True, methods=["get", "post"])
+    def tasks(self, request: Request, **kwargs: Any) -> Response:
+        from apps.pipeline import services as pipeline_services
+
+        opportunity = self.get_object()
+        if request.method == "GET":
+            rows = opportunity.tasks.select_related("assignee").all()
+            return Response(s.TaskSerializer(rows, many=True).data)
+
+        serializer = s.TaskSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        task = pipeline_services.add_task(
+            organization=request.organization,
+            opportunity=opportunity,
+            title=serializer.validated_data["title"],
+            details=serializer.validated_data.get("details", ""),
+            due_on=serializer.validated_data.get("due_on"),
+            created_by=request.user,
+        )
+        return Response(s.TaskSerializer(task).data, status=status.HTTP_201_CREATED)
+
+
+class TaskViewSet(TenantScopedViewSet):
+    """Things somebody said they would do (PRD section 44)."""
+
+    queryset = Task.objects.all()
+    serializer_class = s.TaskSerializer
+    required_capability = Capability.PIPELINE_VIEW
+    write_capability = Capability.PIPELINE_MANAGE
+    search_fields = ["title", "details"]
+    filterset_fields = {
+        "done_at": ["isnull"],
+        "opportunity__public_id": ["exact"],
+        "due_on": ["exact", "lte", "gte"],
+    }
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self) -> Any:
+        queryset = super().get_queryset().select_related("assignee", "opportunity")
+        if (self.request.query_params.get("mine") or "").lower() in {"1", "true", "yes"}:
+            queryset = queryset.filter(assignee=self.request.user)
+        return queryset
+
+    def perform_create(self, serializer: Any) -> None:
+        serializer.save(
+            organization=self.request.organization,
+            created_by=self.request.user,
+            # Defaulted rather than required: a task nobody owns is a task
+            # nobody does, and writing down your own next step is the common
+            # case by a long way.
+            assignee=self.request.user,
+        )
+
+    @extend_schema(request=None, responses={200: s.TaskSerializer})
+    @action(detail=True, methods=["post"])
+    def done(self, request: Request, **kwargs: Any) -> Response:
+        task = self.get_object()
+        task.complete(by=request.user)
+        return Response(self.get_serializer(task).data)
+
+    @extend_schema(request=None, responses={200: s.TaskSerializer})
+    @action(detail=True, methods=["post"])
+    def reopen(self, request: Request, **kwargs: Any) -> Response:
+        task = self.get_object()
+        task.reopen()
+        return Response(self.get_serializer(task).data)
+
+
+def _resolve_company(request: Request) -> Any:
+    from apps.companies.models import Company
+
+    wanted = str(request.data.get("company") or "").strip()
+    if not wanted:
+        raise ValidationError({"company": "An opportunity needs a company."})
+    return get_object_or_404(Company.objects.all(), public_id=wanted)
+
+
+def _resolve_person(request: Request) -> Any:
+    from apps.contacts.models import Person
+
+    wanted = str(request.data.get("person") or "").strip()
+    if not wanted:
+        return None
+    return get_object_or_404(Person.objects.all(), public_id=wanted)

@@ -193,6 +193,8 @@ class InboundReport:
     unknown_sender: int = 0
     machine: int = 0
     replies: int = 0
+    #: Opportunities opened because somebody wrote back (section 44).
+    opportunities: int = 0
     suppressed: list[str] = field(default_factory=list)
     stopped: int = 0
     #: Handed to the classifier (section 42). Queued, not labelled: the label
@@ -209,6 +211,7 @@ class InboundReport:
             "suppressed": len(self.suppressed),
             "stopped": self.stopped,
             "queued": self.queued,
+            "opportunities": self.opportunities,
         }
 
 
@@ -284,7 +287,7 @@ def apply_effects(row: Any) -> dict[str, Any]:
     from apps.campaigns import services as campaign_services
     from apps.compliance import services as compliance
 
-    result: dict[str, Any] = {"suppressed": "", "stopped": False}
+    result: dict[str, Any] = {"suppressed": "", "stopped": False, "opportunity": ""}
 
     if row.opt_out_detected and row.from_address:
         # Before anything else, and regardless of whether the thread could
@@ -318,11 +321,30 @@ def apply_effects(row: Any) -> dict[str, Any]:
 
     if row.is_human:
         _mark_engaged(row)
+        # Somebody wrote back, which is a fact rather than a reading, so it
+        # opens an opportunity (section 44). Deliberately on `is_human` and
+        # not on the section 42 label: a label is an interpretation and ADR
+        # 0020 keeps those out of decisions. An out-of-office opens nothing.
+        result["opportunity"] = _open_opportunity(row)
 
     if row.conversation is not None:
         _touch(row)
 
     return result
+
+
+def _open_opportunity(row: Any) -> str:
+    """Put a replying person in the pipeline, and never fail ingestion for it.
+
+    Returns the opportunity's public id, or "" when none was opened -- which
+    includes the ordinary case of one already being open with this person.
+    """
+    from apps.pipeline import services as pipeline_services
+
+    opened = pipeline_services.open_from_reply(inbound=row)
+    if not opened.ok:
+        return ""
+    return str(opened.opportunity.public_id) if opened.created else ""
 
 
 def queue_classification(row: Any) -> None:
@@ -434,6 +456,8 @@ def ingest(*, mailbox: Any, messages: list[Inbound]) -> InboundReport:
             report.suppressed.append(outcome["suppressed"])
         if outcome["stopped"]:
             report.stopped += 1
+        if outcome["opportunity"]:
+            report.opportunities += 1
 
         queue_classification(row)
         report.queued += 1

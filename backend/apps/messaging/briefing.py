@@ -410,18 +410,26 @@ def stored_brief(conversation: Any) -> ConversationBrief | None:
 
 
 def crm_stage(conversation: Any) -> dict[str, Any]:
-    """Section 43's "CRM stage", which does not exist yet.
+    """Section 43's CRM stage, which 4.2 finally supplies.
 
-    Reported as unavailable and naming the phase that will supply it, rather
-    than as a plausible-looking value derived from something else. Section 8.9
-    forbids presenting an unmeasured thing as measured, and a pipeline stage
-    invented from a lead status is exactly that -- the nine stages in section
-    44 are not the seven in ``LeadStatus`` and conflating them would make the
-    inbox disagree with the pipeline the moment one exists.
+    Until the pipeline existed this returned ``None`` and named the phase
+    that would fill it, rather than inventing a stage from a lead status --
+    section 44's nine stages are not ``LeadStatus``'s seven, and conflating
+    them would have made the inbox disagree with the pipeline the moment one
+    existed. That disagreement is now avoidable, so the real stage is read.
 
-    What *is* returned is the lead's own status, labelled as what it is.
+    **Not in the pipeline is a state, not a gap**, and the two must read
+    differently: `in_pipeline` false means nobody has opened an opportunity
+    with this person, which is a thing somebody can act on. The old `None`
+    meant the feature did not exist.
+
+    The lead's score comes back too. They answer different questions -- the
+    score is what the product thinks of the prospect, the stage is what the
+    salesperson has decided -- and section 8.9 wants the first labelled as a
+    claim rather than merged into the second.
     """
     from apps.leads.models import Lead
+    from apps.pipeline.board import stage_for_person
 
     lead = (
         Lead.all_objects.filter(
@@ -431,9 +439,24 @@ def crm_stage(conversation: Any) -> dict[str, Any]:
         .order_by("-score")
         .first()
     )
-    return {
+
+    crm: dict[str, Any] = {
+        "in_pipeline": False,
         "stage": None,
-        "stage_source": "the CRM pipeline (section 44, Phase 4.2)",
+        "pipeline": None,
+        "opportunity_id": None,
+        "is_qualified": False,
+        "owner": None,
+    }
+    if conversation.person_id is not None:
+        crm = stage_for_person(organization=conversation.organization, person=conversation.person)
+
+    return {
+        **crm,
+        # Kept for the clients written against 3.9, which read this key to
+        # decide whether to show "not built yet". It now names the live
+        # source instead of a phase number.
+        "stage_source": "the CRM pipeline (section 44)",
         "lead_status": lead.status if lead is not None else None,
         "opportunity_score": lead.score if lead is not None else None,
         "score_band": (lead.score_breakdown or {}).get("band") if lead is not None else None,

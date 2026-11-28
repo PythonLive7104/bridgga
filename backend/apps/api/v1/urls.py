@@ -42,6 +42,9 @@ router.register("campaign-messages", views.CampaignMessageViewSet, basename="cam
 router.register("campaigns-segments", views.SegmentViewSet, basename="segment")
 router.register("campaigns-offers", views.OfferViewSet, basename="offer")
 router.register("conversations", views.ConversationViewSet, basename="conversation")
+router.register("pipelines", views.PipelineViewSet, basename="pipeline")
+router.register("opportunities", views.OpportunityViewSet, basename="opportunity")
+router.register("tasks", views.TaskViewSet, basename="task")
 
 WEBHOOK_PATHS = [
     # Public and unauthenticated by necessity: a provider cannot hold a

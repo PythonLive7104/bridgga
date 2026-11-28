@@ -406,16 +406,43 @@ def test_the_context_contains_the_thread_and_nothing_invented(
 # --------------------------------------------------------------------------- #
 
 
-def test_the_crm_stage_is_reported_as_missing(organization: Any, replied: Any) -> None:
-    """Section 44's nine-stage pipeline is Phase 4.2. Deriving a stage from a
-    lead status would be inventing one -- the two lists are different lengths
-    and mean different things."""
+def test_the_crm_stage_is_the_real_one_now(organization: Any, replied: Any) -> None:
+    """Until 4.2 this asserted the opposite -- that the stage was reported as
+    missing and named the phase that would supply it -- because deriving one
+    from a lead status would have invented it. The pipeline exists now, so
+    the honest answer is the stage the deal is actually in.
+
+    The fixture's reply opened the opportunity itself: somebody writing back
+    is a fact, and section 44's pipeline treats it as one.
+    """
     with tenant_context(organization=organization):
         crm = briefing.crm_stage(replied)
 
-    assert crm["stage"] is None
+    assert crm["in_pipeline"] is True
+    assert crm["stage"] == "Engaged"
+    assert crm["pipeline"] == "Sales"
+    assert crm["opportunity_id"]
+    # Replying is not being qualified. Section 8.8, and the whole reason the
+    # reply lands short of the qualification line.
+    assert crm["is_qualified"] is False
     assert "section 44" in crm["stage_source"]
-    assert "Phase 4.2" in crm["stage_source"]
+    assert "Phase" not in crm["stage_source"], "it still names a phase as if unbuilt"
+
+
+def test_somebody_not_in_the_pipeline_reads_differently_from_a_missing_feature(
+    organization: Any, replied: Any
+) -> None:
+    """`in_pipeline: False` is a state somebody can act on. The old `None`
+    meant the feature did not exist, and the two must not look the same."""
+    from apps.pipeline.models import Opportunity
+
+    with tenant_context(organization=organization):
+        Opportunity.objects.all().delete()
+        crm = briefing.crm_stage(replied)
+
+    assert crm["in_pipeline"] is False
+    assert crm["stage"] is None
+    assert crm["opportunity_id"] is None
 
 
 def test_the_lead_status_is_returned_labelled_as_itself(organization: Any, replied: Any) -> None:
@@ -672,8 +699,9 @@ def test_the_thread_endpoint_returns_section_43s_panel(
 
     assert body["conversation"]["person_email"] == replied.person.email
     assert len(body["thread"]) == 2
-    assert body["crm"]["stage"] is None
-    assert "Phase 4.2" in body["crm"]["stage_source"]
+    assert body["crm"]["in_pipeline"] is True
+    assert body["crm"]["stage"] == "Engaged"
+    assert "section 44" in body["crm"]["stage_source"]
     assert body["brief"] is None, "a GET must not spend money"
 
 

@@ -53,6 +53,7 @@ from apps.leads.scoring_models import DEFAULT_WEIGHTS, ScoreComponent, merge_wei
 from apps.messaging.models import Conversation, InboundMessage, MailboxConnection
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
 from apps.organizations.roles import Role, capabilities_for
+from apps.pipeline.models import Opportunity, Pipeline, Stage, StageChange, Task
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -1810,4 +1811,192 @@ class AbuseFindingSerializer(serializers.ModelSerializer):
                 "active": action.is_active,
             }
             for action in obj.actions.all().select_related("applied_by")
+        ]
+
+
+# --------------------------------------------------------------------------- #
+# Pipeline (PRD section 44)
+# --------------------------------------------------------------------------- #
+
+
+class StageSerializer(serializers.ModelSerializer):
+    """One column of a pipeline.
+
+    ``kind`` and ``counts_as_qualified`` are writable and ``name`` is just a
+    label, which is the whole design: nothing in this product decides what a
+    stage means by reading its name, so a customer can call the won stage
+    whatever they like without breaking revenue attribution.
+    """
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    is_closed = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = Stage
+        fields = [
+            "id",
+            "name",
+            "position",
+            "kind",
+            "counts_as_qualified",
+            "win_probability",
+            "description",
+            "is_closed",
+        ]
+        read_only_fields = ["id", "is_closed"]
+
+
+class PipelineSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    stages = StageSerializer(many=True, read_only=True)
+    qualifies_anywhere = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = Pipeline
+        fields = [
+            "id",
+            "name",
+            "description",
+            "is_default",
+            "is_archived",
+            "stages",
+            # Surfaced because a pipeline where nothing qualifies makes the
+            # product's headline metric unavailable rather than zero, and a
+            # screen has to be able to say which (section 8.9).
+            "qualifies_anywhere",
+            "created_at",
+        ]
+        read_only_fields = ["id", "stages", "qualifies_anywhere", "created_at"]
+
+
+class StageChangeSerializer(serializers.ModelSerializer):
+    """One move. ``by`` is null when a machine did it."""
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    by_email = serializers.CharField(source="by.email", read_only=True, default=None)
+    from_stage_name = serializers.CharField(source="from_stage.name", read_only=True, default=None)
+
+    class Meta:
+        model = StageChange
+        fields = ["id", "from_stage_name", "to_stage_name", "by_email", "note", "at"]
+        read_only_fields = fields
+
+
+class OpportunitySerializer(serializers.ModelSerializer):
+    """One deal.
+
+    ``stage`` is read-only here on purpose. A move has to write history and
+    stamp qualification, and a plain PATCH on a foreign key would do neither
+    -- so moving is its own action on the viewset.
+    """
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    stage_id = serializers.UUIDField(source="stage.public_id", read_only=True)
+    stage_name = serializers.CharField(source="stage.name", read_only=True)
+    stage_kind = serializers.CharField(source="stage.kind", read_only=True)
+    pipeline_id = serializers.UUIDField(source="pipeline.public_id", read_only=True)
+    pipeline_name = serializers.CharField(source="pipeline.name", read_only=True)
+    company_name = serializers.CharField(source="company.name", read_only=True)
+    person_name = serializers.CharField(source="person.full_name", read_only=True, default=None)
+    person_email = serializers.CharField(source="person.email", read_only=True, default=None)
+    campaign_name = serializers.CharField(source="campaign.name", read_only=True, default=None)
+    conversation_id = serializers.UUIDField(
+        source="conversation.public_id", read_only=True, default=None
+    )
+    owner_email = serializers.CharField(source="owner.email", read_only=True, default=None)
+    is_open = serializers.BooleanField(read_only=True)
+    is_won = serializers.BooleanField(read_only=True)
+    is_lost = serializers.BooleanField(read_only=True)
+    # Both, because they answer different questions: one is a historical fact
+    # no later move retracts, the other is where the card sits today.
+    was_ever_qualified = serializers.BooleanField(read_only=True)
+    is_qualified_now = serializers.BooleanField(read_only=True)
+    days_in_stage = serializers.IntegerField(read_only=True)
+    open_tasks = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Opportunity
+        fields = [
+            "id",
+            "title",
+            "stage_id",
+            "stage_name",
+            "stage_kind",
+            "pipeline_id",
+            "pipeline_name",
+            "company_name",
+            "person_name",
+            "person_email",
+            "source",
+            "campaign_name",
+            "conversation_id",
+            "value_minor",
+            "currency",
+            "expected_close_on",
+            "owner_email",
+            "qualified_at",
+            "closed_at",
+            "close_reason",
+            "last_activity_at",
+            "notes",
+            "is_open",
+            "is_won",
+            "is_lost",
+            "was_ever_qualified",
+            "is_qualified_now",
+            "days_in_stage",
+            "open_tasks",
+            "created_at",
+        ]
+        read_only_fields = [
+            field
+            for field in fields
+            if field not in {"title", "value_minor", "currency", "expected_close_on", "notes"}
+        ]
+
+    def get_open_tasks(self, obj: Opportunity) -> int:
+        return sum(1 for task in obj.tasks.all() if task.done_at is None)
+
+    def validate(self, attrs: dict) -> dict:
+        """A figure without a currency is not an amount (ADR 0005)."""
+        value = attrs.get("value_minor", getattr(self.instance, "value_minor", None))
+        currency = attrs.get("currency", getattr(self.instance, "currency", ""))
+        if value is not None and not currency:
+            raise serializers.ValidationError(
+                {"currency": "A value needs a currency. 400000 is not an amount on its own."}
+            )
+        return attrs
+
+
+class TaskSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    assignee_email = serializers.CharField(source="assignee.email", read_only=True, default=None)
+    opportunity_title = serializers.CharField(
+        source="opportunity.title", read_only=True, default=None
+    )
+    is_done = serializers.BooleanField(read_only=True)
+    is_overdue = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = Task
+        fields = [
+            "id",
+            "title",
+            "details",
+            "due_on",
+            "assignee_email",
+            "opportunity_title",
+            "done_at",
+            "is_done",
+            "is_overdue",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "assignee_email",
+            "opportunity_title",
+            "done_at",
+            "is_done",
+            "is_overdue",
+            "created_at",
         ]
