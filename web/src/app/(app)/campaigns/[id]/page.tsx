@@ -8,7 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiError } from "@/lib/api/client";
-import type { PreLaunchNote, PreLaunchPanel } from "@/lib/api/types";
+import type { AnalyticsTile, PreLaunchNote, PreLaunchPanel } from "@/lib/api/types";
+import { useCampaignAnalytics } from "@/lib/hooks/use-analytics";
 import {
   useCampaign,
   useLaunchCampaign,
@@ -16,7 +17,7 @@ import {
   usePreLaunch,
   useStopCampaign,
 } from "@/lib/hooks/use-campaigns";
-import { cn } from "@/lib/utils";
+import { cn, formatMoneyMinor } from "@/lib/utils";
 
 /**
  * The last screen before anything is sent (PRD sections 36 and 8.4).
@@ -103,6 +104,79 @@ function Numbers({ panel }: { panel: PreLaunchPanel }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/**
+ * Section 118's figures for one campaign.
+ *
+ * The server sends `headline` before `diagnostics` and this renders them in
+ * that order, which is the whole mechanism: section 118 requires qualified
+ * opportunities and revenue to take visual priority, and section 8.8 says
+ * the biggest number on a screen is the one a team chases. Audience,
+ * messages sent and delivery are all here — below, smaller, where they
+ * serve as diagnostics rather than targets.
+ */
+function CampaignAnalytics({ id }: { id: string }) {
+  const analytics = useCampaignAnalytics(id);
+  const data = analytics.data;
+
+  if (analytics.isLoading) {
+    return <div className="h-24 animate-pulse rounded bg-bg-subtle" aria-busy />;
+  }
+  if (!data) return null;
+
+  const show = (tile: AnalyticsTile) => {
+    if (tile.state === "unavailable") return "not measured";
+    if (tile.amounts.length > 0) {
+      return tile.amounts
+        .map((item) => formatMoneyMinor(item.minor, item.currency))
+        .join(" + ");
+    }
+    return tile.value === null ? "not measured" : String(tile.value);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {data.headline.map((tile) => (
+          <div key={tile.key} className="rounded-lg border border-border p-3">
+            <p className="text-xs font-medium tracking-wider text-fg-subtle uppercase">
+              {tile.label}
+            </p>
+            <p className="tabular mt-1 text-2xl font-semibold text-fg">{show(tile)}</p>
+          </div>
+        ))}
+      </div>
+
+      <div>
+        <p className="mb-2 text-xs font-medium tracking-wider text-fg-subtle uppercase">
+          Diagnostics
+        </p>
+        <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+          {data.diagnostics.map((tile) => (
+            <div key={tile.key} className="flex items-baseline gap-1.5">
+              <dt className="text-fg-subtle">{tile.label}</dt>
+              <dd className="tabular text-fg-muted" title={tile.note || undefined}>
+                {show(tile)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      {/* Shown, not dropped. A missing figure would make the panel look
+          complete; each one says why it has no source. */}
+      {data.unavailable.length > 0 ? (
+        <div className="space-y-1 border-t border-border pt-3">
+          {data.unavailable.map((tile) => (
+            <p key={tile.key} className="text-xs text-fg-subtle">
+              <span className="text-fg-muted">{tile.label}:</span> {tile.note}
+            </p>
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -285,6 +359,17 @@ export default function CampaignDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {(running || finished) && id ? (
+        <Card className="mt-5">
+          <CardHeader>
+            <CardTitle>How it is doing</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <CampaignAnalytics id={id} />
+          </CardContent>
+        </Card>
+      ) : null}
 
       {error ? (
         <p className="mt-4 rounded-lg border border-negative/40 bg-negative/8 p-3 text-sm text-negative">

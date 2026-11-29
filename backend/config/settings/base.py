@@ -136,6 +136,7 @@ LOCAL_APPS = [
     "apps.pipeline",
     "apps.meetings",
     "apps.revenue",
+    "apps.analytics",
     "apps.ai",
     "apps.audit",
     "apps.billing",

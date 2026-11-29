@@ -69,6 +69,12 @@ WEBHOOK_PATHS = [
     # money. Not a viewset, because the answer is one table whose parts
     # only mean anything read together.
     path("revenue/report", views.RevenueReportView.as_view(), name="revenue-report"),
+    # Section 116's dashboard, section 47's metric list, and one metric over
+    # time. Not viewsets: each answer is one ordered payload whose parts only
+    # mean anything read together.
+    path("analytics/dashboard", views.DashboardView.as_view(), name="analytics-dashboard"),
+    path("analytics/metrics", views.MetricsView.as_view(), name="analytics-metrics"),
+    path("analytics/series", views.MetricSeriesView.as_view(), name="analytics-series"),
     # A booking pushed by Calendly or Cal.com. Its own path for the same
     # reason the delivery and reply webhooks have separate ones: reading a
     # booking out of a bounce payload would be guesswork.

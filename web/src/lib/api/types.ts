@@ -1289,3 +1289,139 @@ export interface DealChain {
    * a conversation that started another way. */
   broken_at: string;
 }
+
+// --------------------------------------------------------------------------
+// Analytics (PRD sections 47, 89, 116 and 118)
+// --------------------------------------------------------------------------
+
+/**
+ * What a reported number may claim.
+ *
+ * - `measured` — counted, and the number is what it says.
+ * - `caveated` — computable but incomplete in a way that matters. `note`
+ *   travels with it and must be shown.
+ * - `unavailable` — no source. `value` is null and `note` says why. Never
+ *   render this as a zero; they are opposite claims.
+ */
+export type MetricState = "measured" | "caveated" | "unavailable";
+
+export interface Metric {
+  key: string;
+  label: string;
+  group: "acquisition" | "engagement" | "sales" | "financial";
+  state: MetricState;
+  /** Null whenever the state is `unavailable`. */
+  value: number | null;
+  /** Per currency, never summed across them. */
+  amounts: Money[];
+  unit: string;
+  /** Required whenever the state is not `measured`. */
+  note: string;
+}
+
+export interface MetricsPayload {
+  metrics: Metric[];
+  groups: Record<string, Metric[]>;
+  /** Shown as a block: "what we cannot tell you, and why". */
+  unavailable: Metric[];
+  since: string | null;
+  until: string | null;
+  /** What the product gives instead of section 47's `proposals`, which it
+   * deliberately cannot compute (stage names belong to the customer). */
+  pipeline_by_stage: {
+    stage: string;
+    kind: string;
+    counts_as_qualified: boolean;
+    open: number;
+  }[];
+  /** A floor, not LTV: most customers have not finished. */
+  revenue_per_customer_so_far: Money[];
+}
+
+export type FunnelStepState = "reached" | "not_reached" | "unmeasurable";
+
+export interface FunnelStep {
+  key: string;
+  label: string;
+  state: FunnelStepState;
+  /** What to do to reach it. Empty once reached. */
+  how: string;
+  /** Why it cannot be measured, where it cannot. */
+  note: string;
+  /** True when back-filled from a later step rather than observed. */
+  inferred: boolean;
+  path: string;
+}
+
+export interface FunnelPayload {
+  steps: FunnelStep[];
+  reached: number;
+  /** Excludes the step nobody can ever reach, so "3 of 9" is honest. */
+  measurable: number;
+  next: FunnelStep | null;
+  complete: boolean;
+}
+
+export interface DashboardPayload {
+  /** Section 116's top row, in its order. Outcomes only. */
+  headline: Metric[];
+  funnel: FunnelPayload;
+  best_campaigns: (CampaignRevenue & { accounts_for_everything: boolean })[];
+  hot_opportunities: {
+    id: string;
+    title: string;
+    company: string;
+    stage: string;
+    is_qualified: boolean;
+    value_minor: number | null;
+    currency: string;
+    last_activity_at: string | null;
+  }[];
+  recent_conversations: {
+    id: string;
+    person: string;
+    company: string | null;
+    state: string;
+    category: string;
+    last_inbound_at: string | null;
+  }[];
+  tasks: {
+    id: string;
+    title: string;
+    due_on: string | null;
+    is_overdue: boolean;
+    opportunity: string | null;
+  }[];
+  unavailable: Metric[];
+}
+
+export interface MetricSeries {
+  metric: string;
+  /** Days with no snapshot are absent, not zero. */
+  points: {
+    on_date: string;
+    value: number | null;
+    amount_minor: number | null;
+    currency: string;
+  }[];
+  gaps_mean: string;
+}
+
+export interface AnalyticsTile {
+  key: string;
+  label: string;
+  value: number | null;
+  amounts: Money[];
+  state: MetricState;
+  note: string;
+}
+
+export interface CampaignAnalytics {
+  campaign_id: string;
+  campaign_name: string;
+  /** Outcomes. Render before `diagnostics` — the order is the contract. */
+  headline: AnalyticsTile[];
+  /** Volume, delivery, replies. What you need to debug, not to optimise. */
+  diagnostics: AnalyticsTile[];
+  unavailable: AnalyticsTile[];
+}

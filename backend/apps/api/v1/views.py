@@ -2064,6 +2064,29 @@ class CampaignViewSet(TenantScopedViewSet):
         report = experiments.results(organization=self.request.organization, campaign=campaign)
         return Response(report.as_dict())
 
+    @extend_schema(responses={200: {"type": "object"}})
+    @action(detail=True, methods=["get"])
+    def analytics(self, request: Request, **kwargs: Any) -> Response:
+        """Section 118's eleven figures, ordered by what matters.
+
+        ``headline`` holds qualified opportunities, revenue, customers and
+        meetings. ``diagnostics`` holds audience, messages sent, delivery and
+        replies -- the numbers you need to debug a campaign that is not
+        working, and must not optimise for.
+
+        The split is in the data rather than left to a stylesheet, because
+        section 8.8 is explicit that the largest number on a screen is the
+        one a team will chase, and a campaign view led by message volume
+        trains them to send more mail.
+        """
+        from apps.analytics import dashboard as analytics_dashboard
+
+        return Response(
+            analytics_dashboard.for_campaign(
+                organization=self.request.organization, campaign=self.get_object()
+            ).as_dict()
+        )
+
 
 class CampaignMessageViewSet(TenantReadOnlyViewSet):
     """Planned and delivered messages, with approval (PRD section 36).
@@ -3705,5 +3728,139 @@ class RevenueReportView(APIView):
             {
                 **built.as_dict(),
                 "customers": attribution.customer_counts(organization=request.organization),
+            }
+        )
+
+
+# --------------------------------------------------------------------------- #
+# Analytics (PRD sections 47, 89, 116 and 118)
+# --------------------------------------------------------------------------- #
+
+
+class DashboardView(APIView):
+    """Section 116's dashboard in one request.
+
+    One endpoint because the page is one screen, and because its parts have
+    to be read together: the headline tiles mean something different when
+    the unavailable block beside them says four metrics have no source.
+
+    The payload is **ordered**. ``headline`` holds outcomes, in section
+    116's own order, and nothing else goes in it. A client that renders the
+    fields in sequence cannot promote message volume above revenue, which is
+    what section 8.8 forbids.
+    """
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.ANALYTICS_VIEW
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("since", str, required=False),
+            OpenApiParameter("until", str, required=False),
+        ],
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request: Request) -> Response:
+        from django.utils.dateparse import parse_datetime
+
+        from apps.analytics import dashboard
+
+        since = parse_datetime(str(request.query_params.get("since") or "")) or None
+        until = parse_datetime(str(request.query_params.get("until") or "")) or None
+        built = dashboard.build(organization=request.organization, since=since, until=until)
+        return Response(built.as_dict())
+
+
+class MetricsView(APIView):
+    """Every section 47 metric, with what each one may claim.
+
+    Returned whole, including the ones with no source. Dropping those would
+    make the screen look complete; each carries the reason it cannot be
+    measured instead (section 8.9).
+    """
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.ANALYTICS_VIEW
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("since", str, required=False),
+            OpenApiParameter("until", str, required=False),
+        ],
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request: Request) -> Response:
+        from django.utils.dateparse import parse_datetime
+
+        from apps.analytics import metrics as metrics_module
+
+        since = parse_datetime(str(request.query_params.get("since") or "")) or None
+        until = parse_datetime(str(request.query_params.get("until") or "")) or None
+        collected = metrics_module.collect(
+            organization=request.organization, since=since, until=until
+        )
+        return Response(
+            {
+                **collected.as_dict(),
+                # The answer the product gives instead of section 47's
+                # `proposals`, which it deliberately cannot compute.
+                "pipeline_by_stage": metrics_module.pipeline_by_stage(
+                    organization=request.organization
+                ),
+                # A floor, not LTV. Named separately for that reason.
+                "revenue_per_customer_so_far": metrics_module.revenue_per_customer(
+                    organization=request.organization
+                ),
+            }
+        )
+
+
+class MetricSeriesView(APIView):
+    """One metric over time, with gaps left as gaps.
+
+    Days with no snapshot are absent rather than zero. A missing day means
+    the metric could not be measured then, and a chart that joins the line
+    across it draws a trend nobody observed.
+    """
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.ANALYTICS_VIEW
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("metric", str, required=True),
+            OpenApiParameter("days", int, required=False),
+        ],
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request: Request) -> Response:
+        from datetime import timedelta
+
+        from django.utils import timezone as django_timezone
+
+        from apps.analytics.models import series
+
+        metric = str(request.query_params.get("metric") or "").strip()
+        if not metric:
+            raise ValidationError({"metric": "Name the metric you want."})
+
+        days = min(int(request.query_params.get("days") or 30), 365)
+        until = django_timezone.localdate()
+        rows = series(
+            organization=request.organization,
+            metric=metric,
+            since=until - timedelta(days=days),
+            until=until,
+        )
+        return Response(
+            {
+                "metric": metric,
+                "points": rows,
+                # Named, so a chart knows a gap is a gap rather than
+                # reaching for an interpolation.
+                "gaps_mean": (
+                    "A missing day is a day the metric could not be measured. "
+                    "Do not join the line across it."
+                ),
             }
         )

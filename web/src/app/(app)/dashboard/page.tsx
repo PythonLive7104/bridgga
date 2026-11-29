@@ -1,39 +1,91 @@
 "use client";
 
+import { ArrowRight, Check, CircleDashed, EyeOff, Info, Minus } from "lucide-react";
 import Link from "next/link";
+import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatTile } from "@/components/ui/stat-tile";
+import type { FunnelStep, Metric } from "@/lib/api/types";
+import { useDashboard } from "@/lib/hooks/use-analytics";
 import { useSession } from "@/lib/hooks/use-session";
+import { cn, formatMoneyMinor } from "@/lib/utils";
 
 /**
- * Dashboard layout follows PRD section 116: revenue-shaped metrics on top, the
- * acquisition funnel and live work in the middle, recommendations below.
+ * The dashboard (PRD sections 116, 89 and 8.8).
  *
- * Phase 1 has no prospects, campaigns or deals yet, so every panel shows a
- * real empty state. Seeding the dashboard with invented numbers would make the
- * product look finished and make the first real data impossible to trust.
+ * **The top row is outcomes, in the PRD's order, and the server decides
+ * what goes in it.** Customers, pipeline, revenue, meetings. Message volume
+ * and reply counts are real numbers and they are not here: section 8.8 is
+ * explicit that the largest figure on a screen is the one a team chases, so
+ * a dashboard led by "4,210 sent" trains people to send more mail.
+ *
+ * **Unavailable is not zero.** Every metric with no source is shown in its
+ * own block with the reason. Until this phase the funnel was a hardcoded
+ * list of step names with nothing behind it — a tester could not tell
+ * whether they had done the step, whether the product could see it, or
+ * whether the feature existed. Now each step is reached, not reached, or
+ * unmeasurable, and the three look different.
+ *
+ * **The funnel says what to do next.** One step, with a sentence and a link.
+ * Steps after it are not failures; colouring them red teaches people to
+ * ignore the colour.
  */
 
-const FUNNEL_STAGES = [
-  "Signup",
-  "Onboarding complete",
-  "ICP created",
-  "First prospect",
-  "First campaign",
-  "First reply",
-  "First opportunity",
-  "First meeting",
-  "First customer",
-];
+function metricValue(metric: Metric): string {
+  if (metric.state === "unavailable") return "not measured";
+  if (metric.amounts.length > 0) {
+    return metric.amounts
+      .map((item) => formatMoneyMinor(item.minor, item.currency))
+      .join(" + ");
+  }
+  if (metric.value === null) return "not measured";
+  return metric.unit === "%" ? `${metric.value}%` : String(metric.value);
+}
+
+function StepRow({ step }: { step: FunnelStep }) {
+  const icon =
+    step.state === "reached" ? (
+      <Check className="size-4 shrink-0 text-positive" aria-hidden />
+    ) : step.state === "unmeasurable" ? (
+      <EyeOff className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+    ) : (
+      <CircleDashed className="size-4 shrink-0 text-fg-subtle" aria-hidden />
+    );
+
+  return (
+    <li className="flex items-start gap-2.5 py-1.5">
+      {icon}
+      <div className="min-w-0">
+        <p
+          className={cn(
+            "text-sm",
+            step.state === "reached" ? "text-fg" : "text-fg-muted",
+            step.state === "unmeasurable" && "text-fg-subtle",
+          )}
+        >
+          {step.label}
+          {/* Back-filled rather than observed. Somebody debugging their own
+              funnel needs to know which it is. */}
+          {step.inferred ? (
+            <span className="ml-1.5 text-xs text-fg-subtle">
+              (implied by a later step)
+            </span>
+          ) : null}
+        </p>
+        {step.note ? <p className="text-xs text-fg-subtle">{step.note}</p> : null}
+      </div>
+    </li>
+  );
+}
 
 export default function DashboardPage() {
-  const { me, organization, needsOnboarding, needsOrganizationChoice, isLoading } =
-    useSession();
+  const { needsOnboarding, isLoading: sessionLoading } = useSession();
+  const dashboard = useDashboard();
 
-  if (isLoading) {
+  if (sessionLoading) {
     return (
       <div className="space-y-4" aria-busy>
         <div className="h-8 w-56 animate-pulse rounded bg-bg-subtle" />
@@ -58,110 +110,245 @@ export default function DashboardPage() {
         action={
           <Link
             href="/onboarding"
-            className="inline-flex h-10 items-center justify-center rounded-[var(--radius-control)] bg-accent px-5 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover"
+            className="inline-flex h-10 items-center rounded-[var(--radius-control)] bg-accent px-4 text-sm font-medium text-accent-fg"
           >
-            Create organization
+            Start onboarding
           </Link>
         }
       />
     );
   }
 
-  if (needsOrganizationChoice) {
+  if (dashboard.isLoading || !dashboard.data) {
     return (
-      <EmptyState
-        className="mt-10"
-        title="Choose an organization"
-        description="You belong to more than one organization. Pick which one you are working in -- we will not guess, because the wrong guess writes data into the wrong place."
-      />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-busy>
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div
+            key={index}
+            className="h-28 animate-pulse rounded-[var(--radius-card)] bg-bg-subtle"
+          />
+        ))}
+      </div>
     );
   }
 
+  const data = dashboard.data;
+  const next = data.funnel.next;
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">
-          {greeting(me?.user.first_name)}
-        </h1>
-        <p className="mt-1 text-sm text-fg-muted">
-          {organization?.name} &middot; nothing has run yet. Start by giving us your
-          website.
-        </p>
-      </div>
-
-      {/* Top row: PRD section 116 leads with outcomes, not activity. */}
+    <div className="space-y-5">
+      {/* Section 116's top row, in its order, decided server-side so a
+          redesign cannot quietly promote a diagnostic into it. */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Customers generated" value="0" hint="The north-star metric" />
-        <StatTile label="Pipeline" value="—" hint="Open opportunity value" />
-        <StatTile label="Revenue attributed" value="—" hint="Closed won, by campaign" />
-        <StatTile label="Meetings booked" value="0" hint="Next 30 days" />
+        {data.headline.map((metric) => (
+          <StatTile
+            key={metric.key}
+            label={metric.label}
+            value={metricValue(metric)}
+            hint={metric.note || undefined}
+          />
+        ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Activation funnel</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {FUNNEL_STAGES.map((stage, index) => {
-              const done = index === 0;
-              return (
-                <div
-                  key={stage}
-                  className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2"
-                >
-                  <span className="text-sm text-fg-muted">{stage}</span>
-                  <Badge tone={done ? "positive" : "neutral"}>
-                    {done ? "Done" : "Not yet"}
-                  </Badge>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-
-        <div className="space-y-4">
+      <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
+        <div className="space-y-5">
           <Card>
-            <CardHeader>
-              <CardTitle>Hot opportunities</CardTitle>
+            <CardHeader className="flex-row items-start justify-between gap-3">
+              <CardTitle>Getting to your first customer</CardTitle>
+              <span className="tabular shrink-0 text-xs text-fg-subtle">
+                {/* The denominator excludes the step nobody can reach. */}
+                {data.funnel.reached} of {data.funnel.measurable}
+              </span>
             </CardHeader>
-            <CardContent>
-              <EmptyState
-                title="No scored prospects yet"
-                description="Once an ICP exists, the highest-scoring companies with live buying signals surface here."
-              />
+            <CardContent className="pt-0">
+              <ul>
+                {data.funnel.steps.map((step) => (
+                  <StepRow key={step.key} step={step} />
+                ))}
+              </ul>
+
+              {next ? (
+                <Link
+                  href={next.path}
+                  className="mt-3 flex items-start gap-2 rounded-lg border border-accent/40 bg-accent-subtle p-3 text-sm transition hover:border-accent"
+                >
+                  <ArrowRight
+                    className="mt-0.5 size-4 shrink-0 text-accent"
+                    aria-hidden
+                  />
+                  <span>
+                    <span className="font-medium text-fg">Next: {next.label}</span>
+                    <span className="block text-fg-muted">{next.how}</span>
+                  </span>
+                </Link>
+              ) : (
+                <p className="mt-3 text-sm text-fg-muted">
+                  Everything measurable is done. The rest is doing more of it.
+                </p>
+              )}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>Recent conversations</CardTitle>
+              <CardTitle>Best campaigns</CardTitle>
             </CardHeader>
-            <CardContent>
-              <EmptyState
-                title="No conversations yet"
-                description="Replies from every connected channel land in one inbox, classified and summarised."
-              />
+            <CardContent className="pt-0">
+              {data.best_campaigns.length === 0 ? (
+                <p className="text-sm text-fg-subtle">
+                  Nothing has produced revenue yet. When a deal is signed against a
+                  campaign, it appears here.
+                </p>
+              ) : (
+                <>
+                  <ul className="space-y-2">
+                    {data.best_campaigns.map((row) => (
+                      <li
+                        key={row.campaign_id}
+                        className="flex flex-wrap items-baseline justify-between gap-2 text-sm"
+                      >
+                        <span className="text-fg">{row.campaign_name}</span>
+                        <span className="tabular text-fg-muted">
+                          {row.recognised.length > 0
+                            ? row.recognised
+                                .map((item) =>
+                                  formatMoneyMinor(item.minor, item.currency),
+                                )
+                                .join(" + ")
+                            : "nothing received yet"}
+                          <span className="text-fg-subtle">
+                            {" "}
+                            · {row.deals} deal{row.deals === 1 ? "" : "s"}
+                          </span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {data.best_campaigns.some((row) => !row.accounts_for_everything) ? (
+                    <p className="mt-3 flex items-start gap-1.5 text-xs text-fg-subtle">
+                      <Info className="mt-0.5 size-3 shrink-0" aria-hidden />
+                      Some revenue cannot be traced to a campaign. See the revenue page
+                      for the rest.
+                    </p>
+                  ) : null}
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Needs you</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 pt-0">
+              {data.hot_opportunities.length === 0 &&
+              data.recent_conversations.length === 0 &&
+              data.tasks.length === 0 ? (
+                <p className="text-sm text-fg-subtle">Nothing open.</p>
+              ) : null}
+
+              {data.hot_opportunities.length > 0 ? (
+                <div>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-wider text-fg-subtle">
+                    Open deals
+                  </p>
+                  <ul className="space-y-1">
+                    {data.hot_opportunities.map((row) => (
+                      <li
+                        key={row.id}
+                        className="flex flex-wrap items-baseline justify-between gap-2 text-sm"
+                      >
+                        <span className="text-fg">
+                          {row.company}
+                          {row.is_qualified ? (
+                            <Badge tone="accent" className="ml-1.5 text-[10px]">
+                              qualified
+                            </Badge>
+                          ) : null}
+                        </span>
+                        <span className="tabular text-xs text-fg-muted">
+                          {row.stage}
+                          {row.value_minor !== null
+                            ? ` · ${formatMoneyMinor(row.value_minor, row.currency)}`
+                            : " · not sized"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {data.tasks.length > 0 ? (
+                <div>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-wider text-fg-subtle">
+                    Tasks
+                  </p>
+                  <ul className="space-y-1">
+                    {data.tasks.map((row) => (
+                      <li key={row.id} className="flex items-baseline gap-2 text-sm">
+                        <Minus className="size-3 shrink-0 text-fg-subtle" aria-hidden />
+                        <span
+                          className={cn("text-fg", row.is_overdue && "text-negative")}
+                        >
+                          {row.title}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
+              {data.recent_conversations.length > 0 ? (
+                <div>
+                  <p className="mb-1 text-xs font-medium uppercase tracking-wider text-fg-subtle">
+                    Latest replies
+                  </p>
+                  <ul className="space-y-1">
+                    {data.recent_conversations.map((row) => (
+                      <li
+                        key={row.id}
+                        className="flex flex-wrap items-baseline justify-between gap-2 text-sm"
+                      >
+                        <span className="text-fg">{row.person}</span>
+                        <span className="text-xs text-fg-muted">
+                          {row.category
+                            ? row.category.replace(/_/g, " ")
+                            : "not yet read"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         </div>
-      </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>AI recommendations</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <EmptyState
-            title="Not enough data to advise on yet"
-            description="The growth advisor needs real funnel data before it can diagnose anything. It will stay quiet rather than invent a recommendation."
-          />
-        </CardContent>
-      </Card>
+        {/* "What we cannot tell you, and why" as a block, rather than
+            scattered through the grid above where blanks read as zeros. */}
+        <Card className="h-fit">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <EyeOff className="size-4 text-fg-subtle" aria-hidden />
+              Not measured
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 pt-0">
+            {data.unavailable.length === 0 ? (
+              <p className="text-sm text-fg-subtle">
+                Everything on this page has a source.
+              </p>
+            ) : (
+              data.unavailable.map((metric) => (
+                <div key={metric.key}>
+                  <p className="text-sm text-fg">{metric.label}</p>
+                  <p className="mt-0.5 text-xs text-fg-subtle">{metric.note}</p>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
-}
-
-function greeting(firstName?: string): string {
-  return firstName ? `Welcome back, ${firstName}` : "Welcome back";
 }

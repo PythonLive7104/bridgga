@@ -13,7 +13,7 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1, 2 and 3 are complete, and **Phase 4 is under way**: 4.1 (reply classification), 4.2 (the CRM), 4.3 (meetings) and 4.4/4.5 (the revenue chain and attribution) are done. **4.6 is next** — analytics aggregation and the dashboards (§47, §116, §118), which is where every number Phase 4 made measurable finally gets a screen. 1494 tests on SQLite, 24 live — no step should lower that.
+Phases 0, 1, 2 and 3 are complete, and **Phase 4 is under way**: 4.1 (reply classification), 4.2 (the CRM), 4.3 (meetings) 4.4/4.5 (the revenue chain and attribution) and 4.6 (analytics and the dashboards) are done. **4.11 is next** — §107's end-to-end test, signup through "revenue appears in analytics", running in CI on every merge. It is worth doing before 4.7-4.10 because it is the one thing that proves the whole chain holds together, and because Gate U comes after it. 1535 tests on SQLite, 24 live — no step should lower that.
 
 Before Phase 4, **Gate U** is worth doing: nothing is deployed, so no outside user can reach any of this, and Phase 3's own exit gate needs a publicly reachable webhook URL.
 
@@ -367,6 +367,18 @@ Asked 2026-10-11, and worth stating as a gate because it is not any phase's exit
 
    **The experiment report is complete.** All four outcome columns now have a live source — and `available_outcomes()` still checks each one, because an organization with no deals has no source and a zero would say "nothing converted".
 6. Analytics aggregation jobs and dashboards (§47), dashboard layout per §116, campaign analytics per §118 with qualified opportunities and revenue given visual priority.
+
+   **Done.** 38 tests, [ADR 0024](docs/adr/0024-a-metric-declares-what-it-may-claim.md). New app `apps/analytics`: a metric registry, §89's funnel, the §116 dashboard, §118's campaign view and a daily `MetricSnapshot`.
+
+   **Every metric declares its own state** — measured, caveated or unavailable — and the type enforces it: a `Metric` that is unavailable *and* carries a value raises at construction, because those are opposite claims and a type that permits both permits the bug. Unavailable metrics stay in the payload with their reason; dropping them would make the screen look complete.
+
+   **Three metrics §47 asks for are declined.** `visitors` by the 2026-10-10 decision, noted as *permanent, not pending*. `ltv` because it extrapolates and the product only knows a floor, offered separately under its own name. `proposals` because ADR 0021 made stage names the customer's — the first time a PRD requirement has been declined on the strength of an earlier ADR, which is the system working: 0021 traded a named metric for a renameable pipeline, and this is the bill arriving. Churn is unavailable until somebody existed who could have left; three customers signed this month is not a 0% churn rate.
+
+   **Order is the contract.** `headline` holds outcomes, `diagnostics` holds volume and delivery, and the split is in the data rather than a stylesheet — a client rendering the fields in sequence gets §8.8's hierarchy for free, and one that reorders them has decided to.
+
+   **The funnel is real.** Gate U's complaint was a static list of step names with nothing behind it. Each step is now reached, not reached, or unmeasurable; the unmeasurable first step is out of the denominator; and steps are back-filled from the furthest one reached *and marked as inferred*, because somebody who imported a list never "found" a prospect and hiding the inconsistency hides real information.
+
+   **A snapshot is kept because it cannot be reconstructed**, and a metric with no source writes no row — so a gap in a series is a gap, and the API says not to join a line across it.
 7. `GrowthAdvisorAgent` (§48): diagnosis, evidence, recommendations, expected impact.
 8. Billing for real (§67–69): Paystack, Flutterwave, Stripe; plans, seats, usage, credits with pre-operation cost estimates, invoices, tax fields, upgrade/downgrade/cancel, dunning.
 9. Notifications (§73) across email and in-app.
