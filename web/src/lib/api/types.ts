@@ -1164,3 +1164,128 @@ export interface PublicBooking {
   verified: boolean;
   claim: string;
 }
+
+// --------------------------------------------------------------------------
+// Revenue (PRD sections 46 and 80)
+// --------------------------------------------------------------------------
+
+export interface Customer {
+  id: string;
+  company_name: string;
+  status: "active" | "churned";
+  became_customer_on: string;
+  churned_on: string | null;
+  churn_reason: string;
+  owner_email: string | null;
+  notes: string;
+  is_active: boolean;
+  deals: number;
+  created_at: string;
+}
+
+export interface Deal {
+  id: string;
+  name: string;
+  kind: "new" | "renewal" | "expansion";
+  status: "active" | "completed" | "cancelled";
+  company_name: string;
+  customer_id: string;
+  opportunity_id: string | null;
+  /** What somebody hoped to sell. Returned beside the agreed amount so a
+   * team can see how their forecasting is doing. */
+  opportunity_estimate_minor: number | null;
+  campaign_name: string | null;
+  /** **Booked**, not received. Never added to `recognised`. */
+  amount_minor: number;
+  currency: string;
+  /** Null for a one-off: it is not monthly recurring revenue. */
+  monthly_minor: number | null;
+  /** Money that actually moved against this deal, per currency. */
+  recognised: Money[];
+  signed_on: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  term_months: number | null;
+  owner_email: string | null;
+  notes: string;
+  created_at: string;
+}
+
+export interface RevenueEventRow {
+  id: string;
+  deal_name: string;
+  company_name: string;
+  kind: "payment" | "invoiced" | "refund" | "credit";
+  amount_minor: number;
+  currency: string;
+  occurred_at: string;
+  reference: string;
+  description: string;
+  source: string;
+  /** An invoice is a claim on somebody; cash is cash. Only recognised rows
+   * may be summed into a revenue figure. */
+  is_recognised: boolean;
+  created_at: string;
+}
+
+export interface CampaignRevenue {
+  campaign_id: string;
+  campaign_name: string;
+  booked: Money[];
+  recognised: Money[];
+  deals: number;
+  customers: number;
+}
+
+/**
+ * What a cost figure is made of.
+ *
+ * `complete` is always false and is not a placeholder: the platform cannot
+ * see a customer's payroll, so nothing derived from what it does see is a
+ * complete cost. Any screen showing a cost number must show `caveat` too.
+ */
+export interface CostBasis {
+  includes: string[];
+  excludes: string[];
+  complete: boolean;
+  caveat: string;
+}
+
+export interface RevenueReport {
+  /** Named so nobody reads the figures as multi-touch when they are not. */
+  model: string;
+  campaigns: CampaignRevenue[];
+  /** Deals whose chain back to a campaign is broken. A row, not a silence. */
+  unattributed: CampaignRevenue;
+  /** False whenever anything is unattributed. Read this before drawing a
+   * pie chart of campaign revenue. */
+  accounts_for_everything: boolean;
+  totals: {
+    booked: Money[];
+    recognised: Money[];
+    customers: number;
+  };
+  cost: {
+    platform_spend: Money[];
+    /** Not CAC. It omits every cost the platform cannot see. */
+    spend_per_customer: Money[];
+    /** Not ROI, and in the flattering direction. Keyed by currency. */
+    return_on_platform_spend: Record<string, number>;
+    basis: CostBasis;
+  };
+  customers: { active: number; churned: number };
+}
+
+export interface DealChain {
+  deal_id: string;
+  campaign_id: string;
+  campaign_name: string;
+  opportunity_id: string;
+  conversation_id: string;
+  meeting_id: string;
+  attributed: boolean;
+  /** Empty when the chain is whole. Named rather than a bare
+   * "unattributed": no opportunity is a data-entry problem, no campaign is
+   * a conversation that started another way. */
+  broken_at: string;
+}

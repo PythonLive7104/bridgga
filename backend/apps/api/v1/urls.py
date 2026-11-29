@@ -50,6 +50,8 @@ router.register(
     "meetings/calendars", views.CalendarConnectionViewSet, basename="calendarconnection"
 )
 router.register("meetings", views.MeetingViewSet, basename="meeting")
+router.register("customers", views.CustomerViewSet, basename="customer")
+router.register("deals", views.DealViewSet, basename="deal")
 
 WEBHOOK_PATHS = [
     # Public and unauthenticated by necessity: a provider cannot hold a
@@ -63,6 +65,10 @@ WEBHOOK_PATHS = [
     # Separate path from the delivery webhook above: a provider posts
     # delivery events and forwarded replies to different URLs, and reading a
     # reply out of a bounce payload would be guesswork.
+    # Section 46's question in one request: which campaigns are generating
+    # money. Not a viewset, because the answer is one table whose parts
+    # only mean anything read together.
+    path("revenue/report", views.RevenueReportView.as_view(), name="revenue-report"),
     # A booking pushed by Calendly or Cal.com. Its own path for the same
     # reason the delivery and reply webhooks have separate ones: reading a
     # booking out of a bounce payload would be guesswork.

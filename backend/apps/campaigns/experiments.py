@@ -10,24 +10,24 @@ diagnostic.
 
 **Section 8.9** forbids presenting an unmeasured thing as a zero.
 
-Qualified opportunities became measurable in 4.2 and booked meetings in 4.3.
-Paid conversions still have no source: the revenue
-is section 44 and the revenue chain is section 46, both Phase 4. Automatic
-reply detection is Phase 3.8. So the only number this module can currently
-compute for most arms is how many messages went out -- which is exactly the
-number section 8.8 says must not lead.
+When this module was written, none of the four outcomes had a source. The
+only number it could compute was how many messages went out -- which is
+exactly the number section 8.8 says must not lead.
 
-The honest resolution is not to show the number it has. It is to report each
+The resolution was not to show the number it had. It was to report each
 outcome as **unavailable, naming what would make it available**, and to
-refuse to name a winning arm while the metric that would decide it has no
-data. ``summarise()` says "nothing can be concluded yet" and why, rather than
-ranking four arms by how much mail they sent -- which would be a leaderboard
-rewarding the arm that happened to get the biggest audience.
+refuse to name a winning arm while the metric that would decide it had no
+data. ``summarise()`` says "nothing can be concluded yet" and why, rather
+than ranking four arms by how much mail they sent -- a leaderboard rewarding
+whichever arm got the biggest audience.
 
-``available_outcomes()`` is the single place that decides which metrics are
-real. As each phase lands, one entry flips and the report starts answering
-more. Nothing else in this module needs to change, and until then no screen
-can accidentally present a zero as a finding.
+All four have arrived since: replies in 3.8, qualified opportunities in 4.2,
+booked meetings in 4.3 and paying customers in 4.4. ``available_outcomes()``
+still checks each one rather than returning True, and that is deliberate. An
+organization that has never signed a deal has no source for the last column,
+and a zero there would say "nothing converted" when it means "nothing has
+happened yet". The machinery is the point, and it stays: the next outcome
+anybody adds arrives with it already working.
 """
 
 from __future__ import annotations
@@ -39,6 +39,8 @@ from apps.campaigns.models import ATTEMPTED_STATUSES, Enrollment, EnrollmentStat
 from apps.meetings.models import Meeting, MeetingStatus
 from apps.pipeline import board as pipeline_board
 from apps.pipeline.models import Opportunity
+from apps.revenue import attribution
+from apps.revenue.models import Deal
 
 #: Meeting statuses the `demo` column counts: every one where a booking was
 #: made and not undone. A meeting awaiting its outcome counts, because the
@@ -71,7 +73,9 @@ OUTCOME_SOURCES: dict[str, str] = {
     # has marked yet is counted here: it was booked, which is what the
     # column says.
     "demo": "meetings booked (section 45, Phase 4.3)",
-    "paid": "the revenue chain (section 46, Phase 4)",
+    # A signed deal, not an invoice and not a hope. The chain is section
+    # 46's: a person, an opportunity, a deal.
+    "paid": "signed deals (section 46, Phase 4.4)",
 }
 
 
@@ -98,7 +102,11 @@ def available_outcomes() -> dict[str, bool]:
         # unbooked -- but one awaiting its outcome does, because it
         # happened as far as anybody knows and the column counts bookings.
         "demo": Meeting.all_objects.filter(status__in=COUNTED_MEETING_STATUSES).exists(),
-        "paid": False,
+        # Live from 4.4. A deal with no opportunity has no person behind it
+        # and so cannot reach an arm -- it is real revenue and it is not
+        # this campaign's, which is exactly what the unattributed row in
+        # the revenue report is for.
+        "paid": Deal.all_objects.filter(opportunity__person__isnull=False).exists(),
     }
 
 
@@ -329,6 +337,22 @@ def results(*, organization: Any, campaign: Any = None) -> ExperimentReport:
             booked = set()
         for key, arm in arms.items():
             arm.demo = len(enrollments_by_arm[key] & booked)
+
+    if available.get("paid"):
+        paying = attribution.paying_people(organization=organization)
+        if paying:
+            by_person: dict[int, set[int]] = {}
+            for enrollment_id, person_id in Enrollment.all_objects.filter(
+                organization=organization,
+                pk__in={pk for group in enrollments_by_arm.values() for pk in group},
+                person_id__in=paying,
+            ).values_list("pk", "person_id"):
+                by_person.setdefault(person_id, set()).add(enrollment_id)
+            paid = {pk for group in by_person.values() for pk in group}
+        else:
+            paid = set()
+        for key, arm in arms.items():
+            arm.paid = len(enrollments_by_arm[key] & paid)
 
     if available.get("qualified"):
         # The join section 8.10 permitted deferring: capture shipped with

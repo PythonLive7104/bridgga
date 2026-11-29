@@ -13,7 +13,7 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1, 2 and 3 are complete, and **Phase 4 is under way**: 4.1 (reply classification), 4.2 (the CRM) and 4.3 (meetings) are done. **4.4 and 4.5 are next** — the Opportunity → Deal → Customer → RevenueEvent chain (§80) and revenue attribution (§46), which together close the last unavailable column in the experiment report and answer "which campaigns are generating money?". 1443 tests on SQLite, 24 live — no step should lower that.
+Phases 0, 1, 2 and 3 are complete, and **Phase 4 is under way**: 4.1 (reply classification), 4.2 (the CRM), 4.3 (meetings) and 4.4/4.5 (the revenue chain and attribution) are done. **4.6 is next** — analytics aggregation and the dashboards (§47, §116, §118), which is where every number Phase 4 made measurable finally gets a screen. 1494 tests on SQLite, 24 live — no step should lower that.
 
 Before Phase 4, **Gate U** is worth doing: nothing is deployed, so no outside user can reach any of this, and Phase 3's own exit gate needs a publicly reachable webhook URL.
 
@@ -352,6 +352,20 @@ Asked 2026-10-11, and worth stating as a gate because it is not any phase's exit
    `available_outcomes()["demo"]` is live, counting meetings booked. Only `paid` is left, now naming §46's revenue chain rather than a phase number.
 4. The Opportunity to Deal to Customer to RevenueEvent chain (§80).
 5. **Revenue attribution** (§46) — the campaign-to-revenue join that answers "which campaigns are generating money?"
+
+   **4.4 and 4.5 done together.** 42 tests, [ADR 0023](docs/adr/0023-booked-is-not-received-and-unattributed-is-not-zero.md). New app `apps/revenue`: `Customer`, `Deal`, `RevenueEvent`, plus an attribution module and a `/revenue` and `/customers` screen.
+
+   A revenue screen is the most consequential thing in this product, because its numbers get repeated. Every mistake available here is flattering, which is why they survive review — the total looks healthier, so nobody queries it. Four of them, avoided:
+
+   **An estimate is not an agreement.** Winning a card does not create a deal; `sign()` requires an amount and never defaults to the opportunity's estimate. Both are kept and both are shown, so a team can see how their forecasting is doing. A won opportunity with no deal is shown as work owed.
+
+   **An agreement is not money received.** `Deal.amount_minor` is booked, `RevenueEvent` is recognised, and nothing adds them — a signed annual contract is not this month's takings. An invoice is deliberately not recognised: it is a claim on somebody, and cash is cash. The ledger is append-only and a refund is a negative row, with a check constraint tying the sign to the kind because a mistyped sign turns money out into revenue.
+
+   **Unattributed revenue is a row, not a silence and not a guess.** A table summing to less than the total implies the campaigns produced all of it; assigning the rest to the nearest campaign tells a customer to spend more on something that did not work. `accounts_for_everything` is the flag a screen reads before drawing a pie chart, and `chain_for()` names *where* the chain broke — no opportunity is a data-entry problem, no campaign is not. First touch, named in every report.
+
+   **CAC is not computable here, so it is not claimed.** The only cost the platform sees is its own AI spend. A figure built on that and labelled CAC would be wrong by roughly the cost of a salesperson, in the flattering direction. So: `spend_per_customer` and `return_on_platform_spend`, with a `CostBasis` whose `complete` is permanently False and whose exclusion list travels with every figure. Ratios only within one currency.
+
+   **The experiment report is complete.** All four outcome columns now have a live source — and `available_outcomes()` still checks each one, because an organization with no deals has no source and a zero would say "nothing converted".
 6. Analytics aggregation jobs and dashboards (§47), dashboard layout per §116, campaign analytics per §118 with qualified opportunities and revenue given visual priority.
 7. `GrowthAdvisorAgent` (§48): diagnosis, evidence, recommendations, expected impact.
 8. Billing for real (§67–69): Paystack, Flutterwave, Stripe; plans, seats, usage, credits with pre-operation cost estimates, invoices, tax fields, upgrade/downgrade/cancel, dunning.

@@ -14,10 +14,12 @@ which makes the exemption reviewable in the diff that introduces it.
 
 from __future__ import annotations
 
+from datetime import time, timedelta
 from typing import Any
 
 import pytest
 from django.db import models as django_models
+from django.utils import timezone
 from model_bakery import baker
 
 from apps.common.managers import tenant_model_classes, tenant_scope_exempt
@@ -35,9 +37,61 @@ def _model_ids() -> list[str]:
     return [m._meta.label for m in _covered_models()]
 
 
+#: Values bakery cannot invent correctly, by ``app_label.ModelName``.
+#:
+#: Bakery fills an integer field with any integer, which is right until a
+#: model has a check constraint it cannot see. Rather than weaken a
+#: constraint so a generic test can build a row -- the constraints are there
+#: because money is involved -- the test is told what a valid row looks like.
+#:
+#: Each entry is a callable taking the organization, because a hint
+#: sometimes has to build a **related** row too: bakery follows foreign keys
+#: and invents those with the same blind randomness. A ``RevenueEvent``
+#: whose own fields are valid still fails if the ``Deal`` bakery made for it
+#: has a negative amount -- which it did, intermittently, depending on the
+#: random seed.
+#:
+#: Keep this as small as it can be. Every entry is a model whose rules a
+#: reader of this file now has to take on trust, so each one names why.
+_FIELD_HINTS: dict[str, Any] = {
+    # A deal's amount may not be negative and needs a currency.
+    "revenue.Deal": lambda org: {"amount_minor": 1_000, "currency": "USD"},
+    # A revenue row's sign has to match its kind: a payment is money in.
+    # Its deal and customer are built here too, for the reason above.
+    "revenue.RevenueEvent": lambda org: {
+        "kind": "payment",
+        "amount_minor": 1_000,
+        "currency": "USD",
+        "deal": baker.make("revenue.Deal", organization=org, amount_minor=1_000, currency="USD"),
+    },
+    # A stage's win probability is a percentage.
+    "pipeline.Stage": lambda org: {"win_probability": 50},
+    # An opportunity's value needs a currency when it has a figure.
+    "pipeline.Opportunity": lambda org: {"value_minor": None, "currency": ""},
+    # A booking window and a meeting both have to end after they start.
+    "meetings.BookingLink": lambda org: {
+        "duration_minutes": 30,
+        "available_from": time(9, 0),
+        "available_to": time(17, 0),
+    },
+    "meetings.Meeting": lambda org: {
+        "starts_at": timezone.now(),
+        "ends_at": timezone.now() + timedelta(minutes=30),
+    },
+    "meetings.BusyBlock": lambda org: {
+        "starts_at": timezone.now(),
+        "ends_at": timezone.now() + timedelta(hours=1),
+    },
+}
+
+
 def _build_row(model: type[django_models.Model], organization: Organization) -> Any:
     """Create one row of ``model`` owned by ``organization``."""
     kwargs: dict[str, Any] = {"organization": organization}
+    hint = _FIELD_HINTS.get(model._meta.label)
+    if hint is not None:
+        with unscoped():
+            kwargs.update(hint(organization))
 
     field_names = {f.name for f in model._meta.get_fields() if hasattr(f, "attname")}
     if "workspace" in field_names:

@@ -82,6 +82,7 @@ from apps.organizations import services
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
 from apps.organizations.roles import Capability, capabilities_for
 from apps.pipeline.models import Opportunity, Pipeline, Stage, Task
+from apps.revenue.models import Customer, Deal
 
 logger = structlog.get_logger(__name__)
 
@@ -3481,3 +3482,228 @@ class MeetingWebhookView(APIView):
             return Response({"detail": "rejected"}, status=status.HTTP_401_UNAUTHORIZED)
 
         return Response(outcome)
+
+
+# --------------------------------------------------------------------------- #
+# Revenue (PRD sections 46 and 80)
+# --------------------------------------------------------------------------- #
+
+
+class CustomerViewSet(TenantScopedViewSet):
+    """Companies that have signed at least one deal (PRD section 80)."""
+
+    queryset = Customer.objects.all()
+    serializer_class = s.CustomerSerializer
+    required_capability = Capability.PIPELINE_VIEW
+    write_capability = Capability.PIPELINE_MANAGE
+    search_fields = ["company__name"]
+    filterset_fields = ["status"]
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self) -> Any:
+        return super().get_queryset().select_related("company", "owner").prefetch_related("deals")
+
+    @extend_schema(request=None, responses={200: s.CustomerSerializer})
+    @action(detail=True, methods=["post"])
+    def churn(self, request: Request, **kwargs: Any) -> Response:
+        """They stopped paying. The row stays, with the date and the reason.
+
+        Deleting it would make retention unmeasurable while making the
+        numbers look better, which is the combination to be most
+        suspicious of.
+        """
+        from apps.revenue import services as revenue_services
+
+        customer = self.get_object()
+        return Response(
+            self.get_serializer(
+                revenue_services.churn(
+                    customer=customer,
+                    reason=str(request.data.get("reason") or "")[:300],
+                    by=request.user,
+                )
+            ).data
+        )
+
+    @extend_schema(request=None, responses={200: s.CustomerSerializer})
+    @action(detail=True, methods=["post"])
+    def reactivate(self, request: Request, **kwargs: Any) -> Response:
+        """They came back. The anniversary does not move."""
+        from apps.revenue import services as revenue_services
+
+        return Response(
+            self.get_serializer(
+                revenue_services.reactivate(customer=self.get_object(), by=request.user)
+            ).data
+        )
+
+
+class DealViewSet(TenantScopedViewSet):
+    """Signed agreements (PRD sections 46 and 80).
+
+    Creating one goes through the service, which requires an amount. A deal
+    defaulted from the opportunity's estimate would promote a forecast into
+    a result, and the revenue report would become a report of what somebody
+    once hoped.
+    """
+
+    queryset = Deal.objects.all()
+    serializer_class = s.DealSerializer
+    required_capability = Capability.PIPELINE_VIEW
+    write_capability = Capability.PIPELINE_MANAGE
+    search_fields = ["name", "company__name"]
+    filterset_fields = {
+        "kind": ["exact"],
+        "status": ["exact"],
+        "customer__public_id": ["exact"],
+        "signed_on": ["gte", "lte"],
+    }
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self) -> Any:
+        return (
+            super()
+            .get_queryset()
+            .select_related("company", "customer", "owner", "opportunity", "opportunity__campaign")
+            .prefetch_related("revenue")
+        )
+
+    def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        from apps.companies.models import Company
+        from apps.pipeline.models import Opportunity
+        from apps.revenue import services as revenue_services
+
+        opportunity = None
+        wanted = str(request.data.get("opportunity") or "").strip()
+        if wanted:
+            opportunity = get_object_or_404(Opportunity.objects.all(), public_id=wanted)
+            company = opportunity.company
+        else:
+            company = get_object_or_404(
+                Company.objects.all(), public_id=str(request.data.get("company") or "")
+            )
+
+        try:
+            signed = revenue_services.sign(
+                organization=request.organization,
+                company=company,
+                opportunity=opportunity,
+                # Absent stays absent rather than becoming zero. Coercing
+                # it here would slip past the service's own check and
+                # record an agreement worth nothing, which is a different
+                # thing from a free pilot somebody typed 0 for.
+                amount_minor=(
+                    int(request.data["amount_minor"])
+                    if str(request.data.get("amount_minor") or "").strip()
+                    else None
+                ),
+                currency=str(request.data.get("currency") or ""),
+                name=str(request.data.get("name") or ""),
+                kind=str(request.data.get("kind") or "new"),
+                term_months=request.data.get("term_months") or None,
+                owner=request.user,
+                created_by=request.user,
+                notes=str(request.data.get("notes") or ""),
+            )
+        except revenue_services.RevenueError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+
+        body = self.get_serializer(signed.deal).data
+        if signed.reason:
+            body = {**body, "already_existed": signed.reason}
+        return Response(body, status=status.HTTP_201_CREATED)
+
+    @extend_schema(responses={200: {"type": "object"}})
+    @action(detail=True, methods=["get"])
+    def chain(self, request: Request, **kwargs: Any) -> Response:
+        """How this deal reaches a campaign, or where the chain stops.
+
+        The break is named rather than reported as a bare "unattributed":
+        no opportunity means somebody recorded a deal outside the pipeline,
+        and no campaign means the conversation started another way. Only the
+        first is a data-entry problem.
+        """
+        from apps.revenue.attribution import chain_for
+
+        return Response(chain_for(self.get_object()).as_dict())
+
+    @extend_schema(request=s.RevenueEventSerializer, responses={201: s.RevenueEventSerializer})
+    @action(detail=True, methods=["get", "post"], url_path="revenue")
+    def revenue(self, request: Request, **kwargs: Any) -> Response:
+        """The ledger for one deal. Appended, never edited.
+
+        A refund is posted as a negative amount and the database enforces
+        the sign: a mistyped one would turn money going out into revenue,
+        which is the error most likely to survive review because the total
+        looks healthier.
+        """
+        from apps.revenue import services as revenue_services
+
+        deal = self.get_object()
+        if request.method == "GET":
+            return Response(s.RevenueEventSerializer(deal.revenue.all(), many=True).data)
+
+        try:
+            event = revenue_services.record_revenue(
+                deal=deal,
+                amount_minor=int(request.data.get("amount_minor") or 0),
+                kind=str(request.data.get("kind") or "payment"),
+                currency=str(request.data.get("currency") or ""),
+                reference=str(request.data.get("reference") or ""),
+                description=str(request.data.get("description") or ""),
+                source="manual",
+                recorded_by=request.user,
+            )
+        except revenue_services.RevenueError as exc:
+            raise ValidationError({"detail": str(exc)}) from exc
+        return Response(s.RevenueEventSerializer(event).data, status=status.HTTP_201_CREATED)
+
+    @extend_schema(responses={200: s.OpportunitySerializer(many=True)})
+    @action(detail=False, methods=["get"], url_path="awaiting")
+    def awaiting(self, request: Request, **kwargs: Any) -> Response:
+        """Won opportunities with no deal recorded yet.
+
+        Shown as work owed rather than filled in from the estimate. A board
+        that quietly turned a drag into a signed agreement would make every
+        revenue figure downstream a report of what somebody hoped.
+        """
+        from apps.revenue import services as revenue_services
+
+        rows = revenue_services.opportunities_awaiting_a_deal(organization=request.organization)
+        return Response(s.OpportunitySerializer(rows, many=True).data)
+
+
+class RevenueReportView(APIView):
+    """Section 46's question: which campaigns are generating money?
+
+    One endpoint, because the answer is one table and every part of it has
+    to be read together -- the per-campaign rows mean nothing without the
+    unattributed row beside them, and the cost figures mean nothing without
+    the basis that says what they exclude.
+    """
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.ANALYTICS_VIEW
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter("since", str, required=False),
+            OpenApiParameter("until", str, required=False),
+        ],
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request: Request) -> Response:
+        from django.utils.dateparse import parse_datetime
+
+        from apps.revenue import attribution
+
+        since = parse_datetime(str(request.query_params.get("since") or "")) or None
+        until = parse_datetime(str(request.query_params.get("until") or "")) or None
+
+        built = attribution.report(organization=request.organization, since=since, until=until)
+        return Response(
+            {
+                **built.as_dict(),
+                "customers": attribution.customer_counts(organization=request.organization),
+            }
+        )

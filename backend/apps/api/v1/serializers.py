@@ -60,6 +60,7 @@ from apps.messaging.models import Conversation, InboundMessage, MailboxConnectio
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
 from apps.organizations.roles import Role, capabilities_for
 from apps.pipeline.models import Opportunity, Pipeline, Stage, StageChange, Task
+from apps.revenue.models import Customer, Deal, RevenueEvent
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -2186,4 +2187,136 @@ class MeetingReminderSerializer(serializers.ModelSerializer):
     class Meta:
         model = MeetingReminder
         fields = ["id", "minutes_before", "due_at", "status", "sent_at", "detail"]
+        read_only_fields = fields
+
+
+# --------------------------------------------------------------------------- #
+# Revenue (PRD sections 46 and 80)
+# --------------------------------------------------------------------------- #
+
+
+class CustomerSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    company_name = serializers.CharField(source="company.name", read_only=True)
+    owner_email = serializers.CharField(source="owner.email", read_only=True, default=None)
+    is_active = serializers.BooleanField(read_only=True)
+    deals = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Customer
+        fields = [
+            "id",
+            "company_name",
+            "status",
+            "became_customer_on",
+            "churned_on",
+            "churn_reason",
+            "owner_email",
+            "notes",
+            "is_active",
+            "deals",
+            "created_at",
+        ]
+        read_only_fields = [field for field in fields if field not in {"notes", "churn_reason"}]
+
+    @extend_schema_field(serializers.IntegerField())
+    def get_deals(self, obj: Customer) -> int:
+        return obj.deals.count()
+
+
+class DealSerializer(serializers.ModelSerializer):
+    """One signed agreement.
+
+    ``amount_minor`` is **booked**, not received. The recognised figure
+    lives on the revenue events and the two are never added -- a signed
+    annual contract is a commitment, not this month's takings.
+    """
+
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    company_name = serializers.CharField(source="company.name", read_only=True)
+    customer_id = serializers.UUIDField(source="customer.public_id", read_only=True)
+    opportunity_id = serializers.UUIDField(
+        source="opportunity.public_id", read_only=True, default=None
+    )
+    opportunity_estimate_minor = serializers.IntegerField(
+        source="opportunity.value_minor", read_only=True, default=None
+    )
+    campaign_name = serializers.CharField(
+        source="opportunity.campaign.name", read_only=True, default=None
+    )
+    owner_email = serializers.CharField(source="owner.email", read_only=True, default=None)
+    monthly_minor = serializers.IntegerField(read_only=True)
+    recognised = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Deal
+        fields = [
+            "id",
+            "name",
+            "kind",
+            "status",
+            "company_name",
+            "customer_id",
+            "opportunity_id",
+            # Returned beside the agreed amount on purpose: an estimate and
+            # an agreement are different claims, and showing both is how a
+            # team learns whether their forecasting is any good.
+            "opportunity_estimate_minor",
+            "campaign_name",
+            "amount_minor",
+            "currency",
+            "monthly_minor",
+            "recognised",
+            "signed_on",
+            "starts_on",
+            "ends_on",
+            "term_months",
+            "owner_email",
+            "notes",
+            "created_at",
+        ]
+        read_only_fields = [
+            field
+            for field in fields
+            if field not in {"name", "status", "notes", "starts_on", "ends_on", "term_months"}
+        ]
+
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_recognised(self, obj: Deal) -> list[dict]:
+        """Money actually received against this deal, per currency."""
+        from collections import defaultdict
+
+        from apps.revenue.models import RECOGNISED_KINDS
+
+        totals: dict[str, int] = defaultdict(int)
+        for event in obj.revenue.all():
+            if event.kind in RECOGNISED_KINDS:
+                totals[event.currency] += event.amount_minor
+        return [{"currency": code, "minor": total} for code, total in sorted(totals.items())]
+
+
+class RevenueEventSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    deal_name = serializers.CharField(source="deal.name", read_only=True)
+    company_name = serializers.CharField(source="customer.company.name", read_only=True)
+    is_recognised = serializers.BooleanField(read_only=True)
+
+    class Meta:
+        model = RevenueEvent
+        fields = [
+            "id",
+            "deal_name",
+            "company_name",
+            "kind",
+            "amount_minor",
+            "currency",
+            "occurred_at",
+            "reference",
+            "description",
+            "source",
+            # An invoice is a claim on somebody; cash is cash. The flag says
+            # which rows a revenue figure may sum.
+            "is_recognised",
+            "created_at",
+        ]
         read_only_fields = fields
