@@ -24,6 +24,10 @@ PLANS: list[dict[str, Any]] = [
         "max_seats": 2,
         "max_workspaces": 1,
         "max_prospects_per_month": 50,
+        # $5. About forty onboardings, and far more than somebody
+        # evaluating the product will use -- a runaway script meets it,
+        # a person does not (Gate U).
+        "ai_monthly_cap_minor": 500,
         "sort_order": 0,
     },
     {
@@ -35,6 +39,7 @@ PLANS: list[dict[str, Any]] = [
         "max_seats": 3,
         "max_workspaces": 2,
         "max_prospects_per_month": 1000,
+        "ai_monthly_cap_minor": 5000,
         "sort_order": 1,
     },
     {
@@ -46,6 +51,7 @@ PLANS: list[dict[str, Any]] = [
         "max_seats": 10,
         "max_workspaces": 5,
         "max_prospects_per_month": 10000,
+        "ai_monthly_cap_minor": 20000,
         "sort_order": 2,
     },
     {
@@ -57,6 +63,7 @@ PLANS: list[dict[str, Any]] = [
         "max_seats": 25,
         "max_workspaces": 25,
         "max_prospects_per_month": 50000,
+        "ai_monthly_cap_minor": 60000,
         "sort_order": 3,
     },
     {
@@ -68,6 +75,9 @@ PLANS: list[dict[str, Any]] = [
         "max_seats": None,
         "max_workspaces": None,
         "max_prospects_per_month": None,
+        # Null, not a big number: the quotas above use the same idiom,
+        # and "no cap" is a different claim from "a very large cap".
+        "ai_monthly_cap_minor": None,
         "is_public": False,
         "sort_order": 4,
     },

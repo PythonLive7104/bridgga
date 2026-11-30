@@ -23,6 +23,7 @@ from rest_framework import exceptions, status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
+from apps.billing.spend import SpendCapReached
 from apps.common.tenancy import TenantScopeError
 
 logger = structlog.get_logger(__name__)
@@ -45,6 +46,13 @@ def api_exception_handler(exc: Exception, context: dict[str, Any]) -> Response |
         exc = exceptions.NotFound()
     elif isinstance(exc, PermissionDenied):
         exc = exceptions.PermissionDenied()
+    elif isinstance(exc, SpendCapReached):
+        # 402, not 500. The request was understood and refused for a reason
+        # the caller can act on, and the body carries the numbers so a
+        # screen can say "4.80 of 5.00 used, resets on 1 Jan" rather than
+        # "something went wrong".
+        exc = exceptions.APIException(detail=exc.verdict.message, code="ai_budget_reached")
+        exc.status_code = 402
     elif isinstance(exc, TenantScopeError):
         # A missing tenant scope is a server-side programming error, not a
         # client error. Log it loudly and do not explain the internals.

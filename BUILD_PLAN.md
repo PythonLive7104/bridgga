@@ -13,7 +13,7 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1, 2 and 3 are complete, and **Phase 4 is most of the way**: 4.1 (reply classification), 4.2 (the CRM), 4.3 (meetings), 4.4/4.5 (the revenue chain and attribution), 4.6 (analytics and the dashboards) and 4.11 (§107's end-to-end journey) are done. **Gate U is next**, and it is the thing standing between this and anybody else using it: nothing is deployed. Two of its blockers are code — a per-organization AI spend cap and a mailbox connection screen — and the third, hosting with a real domain and TLS, needs the owner's cloud account. 4.7–4.10 (the growth advisor, real billing, notifications and data rights) are real features and none of them blocks a thorough test. 1536 tests on SQLite, 24 live — no step should lower that.
+Phases 0, 1, 2 and 3 are complete, and **Phase 4 is most of the way**: 4.1 (reply classification), 4.2 (the CRM), 4.3 (meetings), 4.4/4.5 (the revenue chain and attribution), 4.6 (analytics and the dashboards) and 4.11 (§107's end-to-end journey) are done. **Gate U's two code blockers are now done too** — a per-organization AI spend cap and the mailbox connection screen — which leaves hosting with a real domain and TLS as the only thing between this and an outside tester. That needs an account and a card. 4.7–4.10 (the growth advisor, real billing, notifications and data rights) are real features and none of them blocks a thorough test. 1561 tests on SQLite, 24 live — no step should lower that.
 
 Before Phase 4, **Gate U** is worth doing: nothing is deployed, so no outside user can reach any of this, and Phase 3's own exit gate needs a publicly reachable webhook URL.
 
@@ -299,14 +299,37 @@ Asked 2026-10-11, and worth stating as a gate because it is not any phase's exit
 
 | Needed | State |
 |---|---|
-| A hosted environment with a real domain and TLS | **absent** — the only gate that matters |
-| Per-organization AI spend cap | **absent** — each signup is ~$0.12 for the three onboarding calls, plus per-prospect research. Ten testers browsing freely is real money |
-| The §89 dashboard funnel re-pointed, or hidden | **misleading** — it shows "First campaign / First reply / First customer", which a tester cannot reach and will ask about |
-| A mailbox connection screen | **absent** — 3.2 is API only, so nobody can reach the pre-launch panel unaided |
+| A hosted environment with a real domain and TLS | **absent — and now the only thing left.** Needs an account and a card |
+| Per-organization AI spend cap | **done** — [ADR 0025](docs/adr/0025-a-cap-checked-after-the-call-is-a-receipt.md). 25 tests |
+| The §89 dashboard funnel re-pointed, or hidden | **done** in 4.6 — every step is now reached, not reached, or unmeasurable, against real data |
+| A mailbox connection screen | **done** — `/integrations`, with verify, the domain check and the webhook URL |
+
+**The spend cap**, in short. Checked **before** the call, in `ai.runner` so
+every agent is covered by one check rather than by each remembering — a test
+asserts the check is still there, and fails loudly on the day somebody
+refactors it out. It is a ceiling with a lip, not an exact one: an estimate
+can be wrong, so spend stops *within one call* of the cap, and the payload
+and the screen both say so. Four states rather than one nullable column —
+explicitly unlimited, an override, the plan's quota, the default — because
+the first draft crammed three meanings into a nullable integer and clearing
+an override silently fell back to the plan. A new workspace is capped at $5
+by default: a person evaluating the product will not meet it, a runaway
+script will. Hitting it is a 402 naming the spend, the cap, the reset date
+and who can raise it.
+
+**The mailbox screen** separates *saved* from *connected*, because 3.2's rule
+is that a mailbox is connected only once something proved it. It reports
+three domain states rather than two — `unknown` means the DNS lookup did not
+answer, which is not `fail`, and telling somebody their SPF is broken when a
+query timed out sends them to rewrite a record that was fine. And it names
+Gmail and Microsoft as not connectable, with the reason and the SMTP route
+that works today, rather than leaving a gap in the provider list.
 
 **What is already testable the moment it is hosted** — and it is the half worth feedback on, because the Phase 2 exit gate asks exactly this question: the free website audit with no signup, then signup → website → AI company profile → correct it → ICP → markets → scored prospects carrying signals, evidence and a reason to contact.
 
-**What is not**: launching a campaign end to end. 3.5 added the campaign list, the pre-launch panel and the launch, pause and stop actions, so a campaign can now be reviewed and started from the browser. Connecting a mailbox still has no screen, which means a tester cannot get as far as the panel without help.
+**What is now also testable**: launching a campaign end to end. 3.5 added the campaign list, the pre-launch panel and the launch, pause and stop actions; `/integrations` added the mailbox connection screen that was the missing step in front of them. A tester can get from signup to a sent campaign without anybody running `curl` for them.
+
+**What still needs the deploy**: a publicly reachable webhook, so replies, bounces and bookings arrive on their own rather than being posted by hand — and the two OAuth integrations (Gmail and Microsoft mailboxes, Google and Microsoft calendars), which need a verified application at a public domain.
 
 ---
 

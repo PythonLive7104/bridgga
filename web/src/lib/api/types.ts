@@ -1425,3 +1425,101 @@ export interface CampaignAnalytics {
   diagnostics: AnalyticsTile[];
   unavailable: AnalyticsTile[];
 }
+
+// --------------------------------------------------------------------------
+// Mailboxes (PRD section 39) and the AI budget (Gate U)
+// --------------------------------------------------------------------------
+
+export type MailboxProviderName =
+  "smtp" | "gmail" | "microsoft" | "resend" | "sendgrid" | "mailgun" | "postmark" | "ses";
+
+export type MailboxStatusName = "pending" | "connected" | "error" | "paused";
+
+/**
+ * One finding from the sending-domain check.
+ *
+ * `status` is the honest part: `unknown` means the lookup did not answer,
+ * which is not the same as `fail`. Telling somebody their SPF is broken when
+ * the DNS query timed out sends them to rewrite a record that was fine.
+ *
+ * `fix` is only populated for `warn` and `fail` — there is nothing to fix
+ * when a record passes.
+ */
+export interface DomainFinding {
+  id: string;
+  label: string;
+  status: "pass" | "warn" | "fail" | "unknown";
+  detail: string;
+  fix: string;
+  record: string;
+}
+
+export interface DomainReport {
+  domain: string;
+  provider: string;
+  status: string;
+  /** Every blocking record is in place. */
+  ready_to_send: boolean;
+  findings: DomainFinding[];
+}
+
+export interface Mailbox {
+  id: string;
+  provider: MailboxProviderName;
+  email_address: string;
+  display_name: string;
+  reply_to: string;
+  /** `connected` only once something proved it works (3.2's rule). */
+  status: MailboxStatusName;
+  last_error: string;
+  verified_at: string | null;
+  host: string;
+  port: number | null;
+  use_tls: boolean;
+  username: string;
+  /** Write-only going up; this says whether one is stored. */
+  has_secret: boolean;
+  domain: string;
+  daily_limit: number;
+  hourly_limit: number;
+  warmup_started_on: string | null;
+  allowance_today: number;
+  is_warming_up: boolean;
+  send_window_start: string;
+  send_window_end: string;
+  send_days: number[];
+  timezone_name: string;
+  can_send_now: boolean;
+  sent_total: number;
+  bounced_total: number;
+  complained_total: number;
+  bounce_rate: number;
+  complaint_rate: number;
+  /** Non-empty when the numbers above say something is going wrong. */
+  reputation_warning: string;
+  last_sent_at: string | null;
+  domain_report: Partial<DomainReport>;
+  domain_checked_at: string | null;
+  /** Every record the domain needs is in place. */
+  domain_ready: boolean;
+  has_webhook_secret: boolean;
+  /** Paste this into the provider's console. */
+  webhook_url: string | null;
+  last_event_at: string | null;
+  created_at: string;
+}
+
+export interface AIBudget {
+  allowed: boolean;
+  /** False means no cap at all — a different claim from a very large one. */
+  capped: boolean;
+  cap_minor: number | null;
+  spent_minor: number;
+  remaining_minor: number | null;
+  used_percent: number | null;
+  period_start: string | null;
+  period_end: string | null;
+  message: string;
+  /** Spend stops within one call of the cap, not exactly at it. */
+  overshoot: string;
+}

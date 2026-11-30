@@ -37,6 +37,7 @@ from apps.ai.providers.base import (
     CompletionRequest,
 )
 from apps.ai.registry import get_provider
+from apps.billing.spend import assert_within_cap
 from apps.common.tenancy import tenant_context
 
 logger = structlog.get_logger(__name__)
@@ -139,6 +140,49 @@ def run_prompt(
         untrusted=untrusted,
     )
     body = request.user_content
+
+    # The spend cap, before the provider is touched (Gate U). Pre-flight on
+    # purpose: a cap checked after the call is not a cap, it is a receipt.
+    #
+    # The estimate uses the provider's own token count, so the figure the
+    # cap reasons about is the one the pre-launch panel showed somebody. It
+    # is still an estimate, so spend stops within one call of the cap rather
+    # than exactly at it -- see ``billing.spend``.
+    #
+    # No job row is written for a refusal. Nothing was attempted, nothing was
+    # billed, and a table of "jobs" full of calls that never happened would
+    # make the cost reporting in section 59 wrong in the other direction.
+    # An estimate that cannot be produced must not break the call. A provider
+    # adapter without a working `count_tokens` is a bug in that adapter, and
+    # turning it into "your budget was refused" would send somebody to the
+    # billing page to fix a bug in our code.
+    #
+    # Falling back to zero keeps the guarantee that matters -- a workspace
+    # already over its cap is still stopped, because that test does not need
+    # an estimate -- and gives up only the ability to refuse *this* call for
+    # being the one that crosses. The spend it incurs is recorded, so the
+    # next call is refused.
+    try:
+        estimate_minor = micro_usd_to_minor_units(
+            spec.cost_micro_usd(
+                input_tokens=provider.count_tokens(request, spec=spec),
+                output_tokens=prompt.max_output_tokens,
+            )
+        )
+    except Exception as exc:
+        logger.warning(
+            "ai_cost_estimate_failed",
+            feature=feature,
+            provider=provider.name,
+            error=f"{type(exc).__name__}: {exc}"[:200],
+        )
+        estimate_minor = 0
+
+    assert_within_cap(
+        organization=organization,
+        estimate_minor=estimate_minor,
+        feature=feature,
+    )
 
     with tenant_context(organization=organization):
         job = AIJob.objects.create(

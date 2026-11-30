@@ -3864,3 +3864,85 @@ class MetricSeriesView(APIView):
                 ),
             }
         )
+
+
+class AIBudgetView(APIView):
+    """The workspace's AI budget and what it has spent (Gate U).
+
+    ``GET`` is a view capability, because everybody whose work can be refused
+    by the cap should be able to see how close it is. ``PATCH`` needs billing
+    rights: raising a spending limit is a billing decision.
+    """
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.BILLING_VIEW
+    write_capability = Capability.BILLING_MANAGE
+
+    @extend_schema(responses={200: {"type": "object"}})
+    def get(self, request: Request) -> Response:
+        from apps.billing.spend import status as spend_status
+
+        return Response(spend_status(organization=request.organization).as_dict())
+
+    @extend_schema(request=None, responses={200: {"type": "object"}})
+    def patch(self, request: Request) -> Response:
+        """Raise, lower or remove this workspace's cap.
+
+        ``null`` removes it, which is unlimited -- not a cap of zero. The
+        two are different claims and the field says which, so a value of 0
+        is refused rather than silently read as one or the other.
+        """
+        from apps.billing.models import Subscription
+        from apps.billing.spend import status as spend_status
+
+        if "cap_minor" not in request.data:
+            raise ValidationError({"cap_minor": "Give a budget in minor units, or null."})
+
+        raw = request.data.get("cap_minor")
+        if raw is None:
+            wanted = None
+        else:
+            try:
+                wanted = int(raw)
+            except (TypeError, ValueError) as exc:
+                raise ValidationError(
+                    {"cap_minor": "A budget is a whole number of minor units, or null."}
+                ) from exc
+            if wanted <= 0:
+                raise ValidationError(
+                    {
+                        "cap_minor": (
+                            "A budget of zero would stop every AI feature. Send null "
+                            "to remove the cap, or a positive amount to set one."
+                        )
+                    }
+                )
+
+        subscription = Subscription.objects.first()
+        if subscription is None:
+            raise ValidationError(
+                {"detail": "This workspace has no subscription to attach a budget to."}
+            )
+        # Null here means "no cap", which is a separate flag rather than an
+        # empty override: an empty override means "use the plan's", and
+        # collapsing the two is how a workspace ends up uncapped because
+        # somebody meant to reset it.
+        subscription.ai_cap_unlimited = wanted is None
+        subscription.ai_cap_minor_override = wanted
+        subscription.save(
+            update_fields=[
+                "ai_cap_unlimited",
+                "ai_cap_minor_override",
+                "updated_at",
+            ]
+        )
+
+        record_audit(
+            organization=request.organization,
+            action="billing.ai_budget_changed",
+            actor=request.user,
+            target=subscription,
+            metadata={"cap_minor": wanted},
+            request=request,
+        )
+        return Response(spend_status(organization=request.organization).as_dict())

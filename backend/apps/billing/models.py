@@ -59,6 +59,16 @@ class Plan(BaseModel):
     max_prospects_per_month = models.IntegerField(
         _("max prospects per month"), null=True, blank=True
     )
+    #: What a workspace on this plan may spend on AI per billing period, in
+    #: minor units of USD. Null is unlimited, following the quotas above --
+    #: and a deliberate unlimited is different from an organization nobody
+    #: has configured, which falls back to ``spend.DEFAULT_CAP_MINOR``.
+    ai_monthly_cap_minor = models.BigIntegerField(
+        _("AI budget per period (minor units)"),
+        null=True,
+        blank=True,
+        help_text=_("Null means no cap. Zero is not a cap of zero -- it is read as no cap."),
+    )
 
     is_public = models.BooleanField(_("publicly selectable"), default=True)
     sort_order = models.IntegerField(_("sort order"), default=0)
@@ -107,6 +117,20 @@ class Subscription(TenantOwnedModel):
     )
 
     seats = models.IntegerField(_("seats"), default=1)
+    #: Raises or lowers this one workspace's AI budget without editing the
+    #: plan everybody else is on. Null defers to the plan.
+    #:
+    #: A nullable integer has two states and the product needs three --
+    #: "use the plan's", "use this number", and "no cap at all" -- so the
+    #: third gets its own flag below. Overloading null to mean both "defer"
+    #: and "unlimited" is how a workspace ends up uncapped because somebody
+    #: meant to reset it.
+    ai_cap_minor_override = models.BigIntegerField(
+        _("AI budget override (minor units)"), null=True, blank=True
+    )
+    #: Explicitly no cap for this workspace, whatever the plan says. Beats
+    #: the override and the plan.
+    ai_cap_unlimited = models.BooleanField(_("no AI budget cap"), default=False)
     currency = models.CharField(_("currency"), max_length=3, default="USD")
 
     current_period_start = models.DateTimeField(_("period start"), null=True, blank=True)

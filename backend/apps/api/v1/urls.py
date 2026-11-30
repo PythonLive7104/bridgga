@@ -72,6 +72,9 @@ WEBHOOK_PATHS = [
     # Section 116's dashboard, section 47's metric list, and one metric over
     # time. Not viewsets: each answer is one ordered payload whose parts only
     # mean anything read together.
+    # Gate U: a workspace has to be able to see the cap that can refuse
+    # its work, and somebody with billing rights has to be able to raise it.
+    path("billing/ai-budget", views.AIBudgetView.as_view(), name="ai-budget"),
     path("analytics/dashboard", views.DashboardView.as_view(), name="analytics-dashboard"),
     path("analytics/metrics", views.MetricsView.as_view(), name="analytics-metrics"),
     path("analytics/series", views.MetricSeriesView.as_view(), name="analytics-series"),
