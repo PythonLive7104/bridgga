@@ -499,7 +499,7 @@ function Budget() {
 }
 
 export default function IntegrationsPage() {
-  const { mailboxes, total, isLoading } = useMailboxes();
+  const { mailboxes, isLoading } = useMailboxes();
   const [connecting, setConnecting] = React.useState(false);
 
   return (
@@ -525,7 +525,7 @@ export default function IntegrationsPage() {
 
           {isLoading ? (
             <div className="h-40 animate-pulse rounded-xl bg-bg-subtle" aria-busy />
-          ) : total === 0 && !connecting ? (
+          ) : mailboxes.length === 0 && !connecting ? (
             <EmptyState
               title="No mailbox connected"
               description={
