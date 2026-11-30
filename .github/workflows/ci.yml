@@ -100,6 +100,17 @@ jobs:
         # and so -x stops at the first cross-tenant leak.
         run: pytest -m tenancy -x -q
 
+      # Section 107's journey: signup through "revenue appears in analytics".
+      # Run again on its own for the same reason as the tenancy suite -- it
+      # is the one test that proves the joins between features hold, and a
+      # failure buried in 1500 lines of output is a failure nobody reads.
+      #
+      # Every other suite can be green while this is red: a renamed field or
+      # a filter that quietly drops a row leaves both sides of a join passing
+      # their own tests, and the symptom is a revenue report that says zero.
+      - name: End-to-end journey
+        run: pytest -m e2e -x -q
+
       # Section 42 asks for a confusion matrix in CI. What CI can honestly
       # assert is the part that does not need a model: that every one of the
       # twelve labels has cases. The provider here is the stub, which answers

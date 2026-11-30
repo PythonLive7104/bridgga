@@ -13,7 +13,7 @@ Derived from `prd.md` (AI Customer Acquisition OS, v1.0). Section references lik
 
 ### Progress
 
-Phases 0, 1, 2 and 3 are complete, and **Phase 4 is under way**: 4.1 (reply classification), 4.2 (the CRM), 4.3 (meetings) 4.4/4.5 (the revenue chain and attribution) and 4.6 (analytics and the dashboards) are done. **4.11 is next** — §107's end-to-end test, signup through "revenue appears in analytics", running in CI on every merge. It is worth doing before 4.7-4.10 because it is the one thing that proves the whole chain holds together, and because Gate U comes after it. 1535 tests on SQLite, 24 live — no step should lower that.
+Phases 0, 1, 2 and 3 are complete, and **Phase 4 is most of the way**: 4.1 (reply classification), 4.2 (the CRM), 4.3 (meetings), 4.4/4.5 (the revenue chain and attribution), 4.6 (analytics and the dashboards) and 4.11 (§107's end-to-end journey) are done. **Gate U is next**, and it is the thing standing between this and anybody else using it: nothing is deployed. Two of its blockers are code — a per-organization AI spend cap and a mailbox connection screen — and the third, hosting with a real domain and TLS, needs the owner's cloud account. 4.7–4.10 (the growth advisor, real billing, notifications and data rights) are real features and none of them blocks a thorough test. 1536 tests on SQLite, 24 live — no step should lower that.
 
 Before Phase 4, **Gate U** is worth doing: nothing is deployed, so no outside user can reach any of this, and Phase 3's own exit gate needs a publicly reachable webhook URL.
 
@@ -384,6 +384,18 @@ Asked 2026-10-11, and worth stating as a gate because it is not any phase's exit
 9. Notifications (§73) across email and in-app.
 10. Data rights: async export (§122), account deletion flow (§121), configurable retention (§120).
 11. **The critical E2E test (§107)** — signup through "revenue appears in analytics" — running in CI on every merge.
+
+   **Done.** One test, eighteen steps, `tests/test_e2e_journey.py`, marked `e2e` and run in CI twice — once in the main suite and once on its own with `-x`, like the tenancy suite, so a failure in the chain is unmistakable in the log.
+
+   **Why it exists when 1535 other tests pass** — and the honest answer, checked rather than assumed. Breaking a join deliberately (a reply-opened opportunity dropping its campaign) fails eight existing tests across `test_pipeline`, `test_revenue` and `test_analytics`. The service-level coverage is real.
+
+   What it adds is the **API contract between the steps**, which nothing else walks end to end. Writing it surfaced four mismatches 1535 passing tests did not: the company analysis and the prospect research both answer 202 and do the work on a worker, so a client must read the result back; enrolling takes `person_ids` and the id a client holds comes from the prospect row's `contact`; the message list is cursor-paginated with no `count` while the prospect and conversation lists are page-numbered. None is a bug — each is something a client gets wrong first time, and nothing in CI would have noticed if one changed.
+
+   So the assertions are about the **identity** of what flows through, not that each step returns 200: the opportunity's campaign is *the campaign created in step 9*, the meeting attaches to *that* opportunity, the revenue in analytics is *the amount recorded in step 17*. It also gives one named failure point — `step 'book the meeting' returned 400` rather than eight assertion errors in three files.
+
+   Almost every step is an HTTP call, which puts serialisation, permissions and tenant scoping on the path too. Two have no API and say so where they happen: sending is a worker tick, and seeding the prospect pool stands in for discovery, which ranks with Postgres full-text search and is skipped on SQLite (ADR 0006) — the search API is still exercised against those rows. The booking step uses a second, sessionless client, because a booking link a stranger cannot open is not a booking link.
+
+   Nothing real is contacted: the stub AI provider, a fake email provider, a replaced crawler. The test asserts that at the end, so a future change that starts spending money on every merge fails rather than bills.
 12. Walk the 28-item Definition of Done (§135) as a literal checklist.
 
 **Exit gate:** all 28 §135 items pass on staging, performed by someone who did not build the feature. The §107 E2E test is green in CI.

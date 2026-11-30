@@ -74,6 +74,9 @@ markers = [
     "security: asserts an authorisation or injection control",
     # Skipped unless --live-ai is passed. These call a paid API and cost money.
     "live_ai: calls the real configured AI provider",
+    # Section 107's journey. Runs in CI on every merge, and again on its own
+    # so a failure in the chain is unmistakable in the log.
+    "e2e: the complete signup-to-revenue journey",
 ]
 filterwarnings = [
     "error::DeprecationWarning:apps.*",
