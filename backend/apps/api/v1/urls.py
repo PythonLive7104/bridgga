@@ -84,6 +84,8 @@ WEBHOOK_PATHS = [
     ),
     path("data/deletion", views.OrganizationDeletionView.as_view(), name="data-deletion"),
     path("account/deletion", views.AccountDeletionView.as_view(), name="account-deletion"),
+    # Section 48: the growth advisor. GET reads the saved report, POST builds one.
+    path("advisor/report", views.AdvisorReportView.as_view(), name="advisor-report"),
     # Section 73. Per person: every row is addressed to whoever is asking.
     path("notifications", views.NotificationListView.as_view(), name="notifications"),
     path(

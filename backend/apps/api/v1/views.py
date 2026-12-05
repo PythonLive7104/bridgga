@@ -4498,3 +4498,59 @@ class BillingWebhookView(APIView):
             return refusal
         outcome = webhooks.process(event)
         return Response({"received": True, "outcome": outcome})
+
+
+# --------------------------------------------------------------------------- #
+# Growth advisor (PRD section 48)
+# --------------------------------------------------------------------------- #
+
+
+def _advisor_json(report: Any, *, saved_copy: bool = False) -> dict[str, Any]:
+    return {
+        "id": str(report.public_id),
+        "created_at": report.created_at.isoformat(),
+        "saved_copy": saved_copy,
+        "mode": report.mode,
+        "summary": report.summary,
+        "findings": report.findings,
+        "recommendations": report.recommendations,
+        "insufficient": report.insufficient,
+        "not_assessed": report.not_assessed,
+        "facts": report.facts,
+        "ai_used": report.ai_used,
+        "ai_note": report.ai_note,
+    }
+
+
+class AdvisorReportView(APIView):
+    """'Why aren't I getting customers?' (section 48).
+
+    ``GET`` returns the last report, if any, without computing or spending
+    anything. ``POST`` builds a fresh one: findings from the workspace's own
+    numbers, plus optionally a model's wording. An unchanged workspace gets
+    its saved report back at no cost.
+    """
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.ANALYTICS_VIEW
+    # Building a report can spend the workspace's AI budget, so it needs more
+    # than the right to look at numbers.
+    write_capability = Capability.CAMPAIGN_MANAGE
+
+    @extend_schema(responses={200: {"type": "object"}})
+    def get(self, request: Request) -> Response:
+        from apps.advisor.models import AdvisorReport
+
+        latest = AdvisorReport.objects.filter(organization=request.organization).first()
+        return Response({"report": _advisor_json(latest, saved_copy=True) if latest else None})
+
+    @extend_schema(request={"type": "object"}, responses={200: {"type": "object"}})
+    def post(self, request: Request) -> Response:
+        from apps.advisor import agent
+
+        report, saved_copy = agent.ask(
+            organization=request.organization,
+            user=request.user,
+            refresh=bool(request.data.get("refresh", False)),
+        )
+        return Response({"report": _advisor_json(report, saved_copy=saved_copy)})

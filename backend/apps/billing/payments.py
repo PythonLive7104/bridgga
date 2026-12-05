@@ -544,7 +544,8 @@ def _send_pay_link(subscription: Subscription, payment: Payment, profile: Billin
         send_mail(
             f"Renew your {payment.plan.name} plan",
             f"Your {payment.plan.name} plan is due for renewal "
-            f"({payment.amount_minor / 100:.2f} {payment.currency}).\n\nPay here: {payment.checkout_url}\n\n"
+            f"({payment.amount_minor / 100:.2f} {payment.currency}).\n\n"
+            f"Pay here: {payment.checkout_url}\n\n"
             "If it is not paid your workspace moves to the Free plan after a short grace "
             "period. "
             "Your data is not deleted.",

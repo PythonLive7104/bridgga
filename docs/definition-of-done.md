@@ -34,7 +34,7 @@ drives the whole API from signup to revenue. It runs on the stub AI provider.
 | 21 | Mark a deal won | Done | E2E 16. |
 | 22 | Record revenue | Done | E2E 17; `/revenue`, `/customers`. |
 | 23 | Campaign's contribution to revenue | Done | E2E 18; unattributed revenue is shown as its own row, never as zero. |
-| 24 | **AI recommendation for improving acquisition** | **Not built** | This is 4.7, the growth advisor (PRD section 48). It is the one item with no code at all. |
+| 24 | AI recommendation for improving acquisition | Done in code | `/advisor`; ADR 0029. Findings are counted from the workspace's own numbers by rules; a model only words them, and its wording is checked. Works with no model. The real model's wording has not been evaluated. |
 | 25 | Export their data | Done | `/settings/data`; ADR 0027. |
 | 26 | Manage opt-outs and suppression | Done | `/settings/suppression` (new screen; the API existed), the public unsubscribe page, automatic suppression from replies and complaints. |
 | 27 | Manage billing | Built, **untested against Bachs** | `/billing`; ADR 0028. Needs the sandbox walk-through in `docs/deploy.md` before any live key. |
@@ -42,10 +42,9 @@ drives the whole API from signup to revenue. It runs on the stub AI provider.
 
 ## What this means
 
-**25 of 28 are done in the sense above, 2 are partial or unverified, and 1 is
-not built.**
+**26 of 28 are done in the sense above, and 2 are partial or unverified. None is
+missing.**
 
-- **Not built:** 24, the growth advisor.
 - **Partial:** 8, because a customer must bring their own prospect list.
 - **Built but unproven against the outside world:** 14, 16, 19 (real mailbox and
   calendar), 27 (Bachs), and every AI-dependent item (4, 12, 13, 17) which has only

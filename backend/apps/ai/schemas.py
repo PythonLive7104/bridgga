@@ -479,6 +479,39 @@ class ReplyClassification(StrictModel):
     suggested_next_step: str = ""
 
 
+class AdvisorNote(StrictModel):
+    """Plain wording for one finding. The finding itself is not the model's to write."""
+
+    finding_id: str = Field(description="The id of one of the findings you were given.")
+    advice: str = Field(
+        default="",
+        max_length=400,
+        description="What to do about it, specific to this business, in plain words.",
+    )
+
+
+class GrowthAdvice(StrictModel):
+    """The model's contribution to a growth report (PRD section 48).
+
+    Deliberately narrow. The *findings* are computed from the customer's own
+    numbers by rules, so they cannot be invented. The model is asked only to
+    put them into words and to say which matters most. It is not asked for
+    figures, benchmarks or forecasts, and any number in its wording that is not
+    in the findings causes that wording to be discarded.
+    """
+
+    summary: str = Field(
+        default="",
+        max_length=700,
+        description="Two or three plain sentences: where the problem most likely is.",
+    )
+    priority: list[str] = Field(
+        default_factory=list,
+        description="Finding ids, most important first. Only ids you were given.",
+    )
+    notes: list[AdvisorNote] = Field(default_factory=list, max_length=8)
+
+
 class PersonalizedMessage(StrictModel):
     """One outbound message written for one person (PRD section 38).
 

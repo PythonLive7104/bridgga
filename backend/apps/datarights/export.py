@@ -86,6 +86,7 @@ EXPORTED: frozenset[str] = frozenset(
         "billing.CreditEntry",
         "billing.UsageRecord",
         "billing.BillingProfile",
+        "advisor.AdvisorReport",
         "billing.Payment",
         # What the product learned about the business, and its settings
         "intelligence.CompanyProfile",
