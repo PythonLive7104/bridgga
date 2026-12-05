@@ -4054,9 +4054,7 @@ class NotificationPreferencesView(APIView):
         for item in items:
             if not isinstance(item, dict) or item.get("kind") not in Kind.values:
                 return Response(
-                    {
-                        "detail": f"Unknown kind: {item.get('kind') if isinstance(item, dict) else item!r}"
-                    },
+                    {"detail": "Unknown notification kind."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             if not all(isinstance(item.get(k), bool) for k in ("in_app", "email")):

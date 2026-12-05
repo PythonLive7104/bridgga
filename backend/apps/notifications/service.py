@@ -74,7 +74,7 @@ def notify(
             link=link,
             dedupe_key=dedupe_key,
         )
-    except Exception as exc:  # noqa: BLE001 - see the module docstring
+    except Exception as exc:
         logger.warning("notify_failed", kind=str(kind), error=type(exc).__name__)
         return 0
 
