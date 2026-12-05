@@ -56,9 +56,37 @@ GRACE = timedelta(days=14)
 
 RETAINED = (
     "A receipt: the workspace's name, who asked, the dates, and how many records of "
-    "each kind were removed. No customer content. No invoices exist yet; when billing "
-    "is added, tax records will be kept as the law requires."
+    "each kind were removed. No customer content. Payment records (receipt numbers, "
+    "dates, amounts and the billing name and tax id) are kept because accounting and "
+    "tax rules require it; no card details are kept."
 )
+
+
+def _billing_records(organization: Any) -> dict[str, Any]:
+    from apps.billing.models import BillingProfile, Payment, PaymentStatus
+
+    with unscoped():
+        profile = BillingProfile.all_objects.filter(organization=organization).first()
+        paid = Payment.all_objects.filter(
+            organization=organization, status=PaymentStatus.SUCCEEDED
+        ).select_related("plan")
+        return {
+            "billed_to": {
+                "legal_name": profile.legal_name if profile else "",
+                "tax_id": profile.tax_id if profile else "",
+                "address": profile.address if profile else "",
+            },
+            "receipts": [
+                {
+                    "receipt_number": p.receipt_number,
+                    "paid_at": p.paid_at.isoformat() if p.paid_at else None,
+                    "amount_minor": p.amount_minor,
+                    "currency": p.currency,
+                    "plan": p.plan.name,
+                }
+                for p in paid
+            ],
+        }
 
 
 class DeletionError(Exception):
@@ -149,6 +177,7 @@ def execute(request: DeletionRequest) -> DeletionReceipt:
     organization = request.organization
     try:
         _revoke_integrations(organization)
+        billing_records = _billing_records(organization)
         with unscoped():
             for export in DataExport.all_objects.filter(organization=organization):
                 from apps.datarights.export import remove_file
@@ -165,6 +194,7 @@ def execute(request: DeletionRequest) -> DeletionReceipt:
                     requested_at=request.created_at,
                     completed_at=timezone.now(),
                     row_counts=counts,
+                    billing_records=billing_records,
                     retained=RETAINED,
                 )
     except Exception as exc:

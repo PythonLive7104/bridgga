@@ -30,6 +30,7 @@ REQUIRED_CAPABILITY: dict[str, str] = {
     Kind.OPPORTUNITY: Capability.PIPELINE_VIEW,
     Kind.CAMPAIGN_PAUSED: Capability.CAMPAIGN_VIEW,
     Kind.INTEGRATION_ERROR: Capability.INTEGRATION_MANAGE,
+    Kind.BILLING: Capability.BILLING_MANAGE,
 }
 
 

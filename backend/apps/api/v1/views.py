@@ -4239,3 +4239,262 @@ class AccountDeletionView(APIView):
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         logout(request._request)
         return Response({"deleted": True})
+
+
+# --------------------------------------------------------------------------- #
+# Billing (PRD sections 67-68)
+# --------------------------------------------------------------------------- #
+
+
+def _money(minor: int, currency: str) -> dict[str, Any]:
+    return {"amount_minor": int(minor), "currency": currency}
+
+
+def _payment_json(p: Any) -> dict[str, Any]:
+    return {
+        "id": str(p.public_id),
+        "kind": p.kind,
+        "status": p.status,
+        "plan": p.plan.name,
+        "description": p.description,
+        **_money(p.amount_minor, p.currency),
+        "created_at": p.created_at.isoformat(),
+        "paid_at": p.paid_at.isoformat() if p.paid_at else None,
+        "receipt_number": p.receipt_number,
+        "failure_reason": p.failure_reason,
+        # Only a payment still waiting for money has a link worth showing.
+        "pay_url": p.checkout_url if p.status == "pending" else "",
+    }
+
+
+class BillingOverviewView(APIView):
+    """Everything the billing page needs, in one read."""
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.BILLING_VIEW
+
+    @extend_schema(responses={200: {"type": "object"}})
+    def get(self, request: Request) -> Response:
+        from django.utils import timezone
+
+        from apps.billing import payments
+        from apps.billing.models import Payment, Plan
+        from apps.billing.providers.registry import payments_enabled
+
+        organization = request.organization
+        subscription = payments.current_subscription(organization)
+        profile = payments.profile_for(organization)
+        now = timezone.now()
+
+        plans = []
+        for plan in Plan.objects.filter(is_public=True):
+            row = {
+                "tier": plan.tier,
+                "name": plan.name,
+                "description": plan.description,
+                **_money(plan.monthly_price_minor, plan.currency),
+                "included_credits": plan.included_credits,
+                "max_seats": plan.max_seats,
+                "max_workspaces": plan.max_workspaces,
+                "max_prospects_per_month": plan.max_prospects_per_month,
+                "ai_monthly_cap_minor": plan.ai_monthly_cap_minor,
+                "action": "unavailable",
+                "due_now_minor": None,
+            }
+            if subscription is not None:
+                current_price = subscription.plan.monthly_price_minor
+                if plan.pk == subscription.plan_id:
+                    row["action"] = "current"
+                elif plan.monthly_price_minor > current_price:
+                    row["action"] = "upgrade"
+                    row["due_now_minor"] = payments.proration(
+                        subscription=subscription, target=plan, now=now
+                    )[0]
+                else:
+                    row["action"] = "downgrade"
+            plans.append(row)
+
+        sub_json = None
+        if subscription is not None:
+            sub_json = {
+                "plan": subscription.plan.tier,
+                "plan_name": subscription.plan.name,
+                "status": subscription.status,
+                "current_period_end": subscription.current_period_end.isoformat()
+                if subscription.current_period_end
+                else None,
+                "cancel_at_period_end": subscription.cancel_at_period_end,
+                "pending_plan": subscription.pending_plan.name
+                if subscription.pending_plan
+                else None,
+                "grace_ends_at": subscription.grace_ends_at.isoformat()
+                if subscription.grace_ends_at
+                else None,
+            }
+
+        history = Payment.objects.filter(organization=organization).select_related("plan")[:24]
+        return Response(
+            {
+                "payments_enabled": payments_enabled(),
+                "subscription": sub_json,
+                "card": {
+                    "brand": profile.card_brand,
+                    "last4": profile.card_last4,
+                    "exp_month": profile.card_exp_month,
+                    "exp_year": profile.card_exp_year,
+                }
+                if profile.card_last4
+                else None,
+                "profile": {
+                    "legal_name": profile.legal_name,
+                    "billing_email": profile.billing_email,
+                    "tax_id": profile.tax_id,
+                    "address": profile.address,
+                    "country": profile.country,
+                },
+                "plans": plans,
+                "payments": [_payment_json(p) for p in history],
+                "notes": [
+                    "Prices are in US dollars and charged by card.",
+                    "Receipts are references for your records, not tax invoices for any "
+                    "particular country. Tax is not calculated.",
+                ],
+            }
+        )
+
+
+class BillingChangePlanView(APIView):
+    """Choose a plan: pay now to move up, or schedule a move down."""
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.BILLING_MANAGE
+
+    @extend_schema(request={"type": "object"}, responses={200: {"type": "object"}})
+    def post(self, request: Request) -> Response:
+        from apps.billing import payments
+        from apps.billing.models import Plan
+        from apps.billing.providers.base import BillingNotConfigured
+
+        plan = Plan.objects.filter(tier=str(request.data.get("plan", "")), is_public=True).first()
+        if plan is None:
+            return Response({"detail": "Unknown plan."}, status=status.HTTP_400_BAD_REQUEST)
+        subscription = payments.current_subscription(request.organization)
+        if subscription is None:
+            return Response(
+                {"detail": "This workspace has no subscription yet."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            if plan.monthly_price_minor < subscription.plan.monthly_price_minor:
+                payments.schedule_change(subscription=subscription, target=plan)
+                return Response({"scheduled": True, "takes_effect": "at the end of this period"})
+            payment = payments.start_checkout(
+                organization=request.organization, user=request.user, target=plan
+            )
+        except BillingNotConfigured as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except payments.BillingError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            {
+                "scheduled": False,
+                "checkout_url": payment.checkout_url,
+                **_money(payment.amount_minor, payment.currency),
+            }
+        )
+
+
+class BillingCancelView(APIView):
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.BILLING_MANAGE
+
+    @extend_schema(request=None, responses={200: {"type": "object"}})
+    def post(self, request: Request) -> Response:
+        from apps.billing import payments
+
+        subscription = payments.current_subscription(request.organization)
+        if subscription is None:
+            return Response({"detail": "No subscription."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            payments.cancel(subscription=subscription)
+        except payments.BillingError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"cancel_at_period_end": True})
+
+    @extend_schema(request=None, responses={200: {"type": "object"}})
+    def delete(self, request: Request) -> Response:
+        from apps.billing import payments
+
+        subscription = payments.current_subscription(request.organization)
+        if subscription is None:
+            return Response({"detail": "No subscription."}, status=status.HTTP_400_BAD_REQUEST)
+        payments.resume(subscription=subscription)
+        return Response({"cancel_at_period_end": False})
+
+
+class BillingProfileView(APIView):
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.BILLING_VIEW
+    write_capability = Capability.BILLING_MANAGE
+
+    FIELDS = {"legal_name": 200, "billing_email": 254, "tax_id": 64, "address": 300, "country": 2}
+
+    @extend_schema(request={"type": "object"}, responses={200: {"type": "object"}})
+    def patch(self, request: Request) -> Response:
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from django.core.validators import validate_email
+
+        from apps.billing import payments
+
+        profile = payments.profile_for(request.organization)
+        changed = []
+        for field, limit in self.FIELDS.items():
+            if field not in request.data:
+                continue
+            value = str(request.data.get(field) or "").strip()
+            if len(value) > limit:
+                raise ValidationError({field: f"At most {limit} characters."})
+            if field == "billing_email" and value:
+                try:
+                    validate_email(value)
+                except DjangoValidationError as exc:
+                    raise ValidationError({field: "Not a valid email address."}) from exc
+            setattr(profile, field, value.upper() if field == "country" else value)
+            changed.append(field)
+        if changed:
+            profile.save(update_fields=[*changed, "updated_at"])
+        return Response({f: getattr(profile, f) for f in self.FIELDS})
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class BillingWebhookView(APIView):
+    """Payment events from Bachs.
+
+    Public by necessity, so the signature is the whole defence, and the
+    refusals are all alike: nothing here says whether a header, a timestamp or
+    a signature was the problem. A duplicate is answered 200 because the
+    provider retries everything else.
+    """
+
+    authentication_classes: list[Any] = []
+    permission_classes: list[Any] = []
+    throttle_classes = [AnonBurstThrottle]
+
+    @extend_schema(
+        request={"application/json": {"type": "object"}}, responses={200: {"type": "object"}}
+    )
+    def post(self, request: Request) -> Response:
+        from apps.billing import webhooks
+        from apps.billing.providers.base import BillingNotConfigured
+        from apps.billing.providers.registry import get_provider
+
+        refusal = Response({"detail": "Rejected."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            provider = get_provider()
+            event = provider.verify_webhook(
+                body=request.body or b"", headers=dict(request.headers.items())
+            )
+        except (BillingNotConfigured, ValueError):
+            return refusal
+        outcome = webhooks.process(event)
+        return Response({"received": True, "outcome": outcome})

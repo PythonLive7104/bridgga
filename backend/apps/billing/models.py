@@ -133,6 +133,17 @@ class Subscription(TenantOwnedModel):
     ai_cap_unlimited = models.BooleanField(_("no AI budget cap"), default=False)
     currency = models.CharField(_("currency"), max_length=3, default="USD")
 
+    #: Stop renewing at the end of the paid period. Access continues until
+    #: then: somebody who cancels on the 3rd has paid for the 30th.
+    cancel_at_period_end = models.BooleanField(_("cancel at period end"), default=False)
+    #: A downgrade chosen mid-period takes effect at the next renewal, not at
+    #: once, for the same reason.
+    pending_plan = models.ForeignKey(
+        Plan, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    #: When a failed renewal stops being a grace period and becomes a downgrade.
+    grace_ends_at = models.DateTimeField(_("grace ends at"), null=True, blank=True)
+
     current_period_start = models.DateTimeField(_("period start"), null=True, blank=True)
     current_period_end = models.DateTimeField(_("period end"), null=True, blank=True)
     trial_ends_at = models.DateTimeField(_("trial ends at"), null=True, blank=True)
@@ -251,3 +262,136 @@ class UsageRecord(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.metric}={self.quantity} {self.unit}".strip()
+
+
+class BillingProfile(TenantOwnedModel):
+    """Who is being billed: tax details and the card on file.
+
+    Only what is needed to put on a receipt and to charge a renewal. The card
+    itself is held by the payment provider; here is the reference to it and the
+    last four digits, which is what a customer needs to recognise it.
+    """
+
+    legal_name = models.CharField(_("legal name"), max_length=200, blank=True)
+    billing_email = models.EmailField(_("billing email"), blank=True)
+    tax_id = models.CharField(_("tax id"), max_length=64, blank=True)
+    address = models.CharField(_("address"), max_length=300, blank=True)
+    country = models.CharField(_("country"), max_length=2, blank=True)
+
+    provider_customer_id = models.CharField(_("provider customer"), max_length=200, blank=True)
+    payment_method_id = models.CharField(_("saved card reference"), max_length=200, blank=True)
+    card_brand = models.CharField(_("card brand"), max_length=32, blank=True)
+    card_last4 = models.CharField(_("card last 4"), max_length=4, blank=True)
+    card_exp_month = models.PositiveSmallIntegerField(_("card expiry month"), null=True, blank=True)
+    card_exp_year = models.PositiveSmallIntegerField(_("card expiry year"), null=True, blank=True)
+
+    class Meta:
+        verbose_name = _("billing profile")
+        verbose_name_plural = _("billing profiles")
+        constraints = [
+            models.UniqueConstraint(fields=["organization"], name="one_billing_profile_per_org"),
+        ]
+
+    @property
+    def can_charge_card(self) -> bool:
+        return bool(self.provider_customer_id and self.payment_method_id)
+
+
+class PaymentKind(models.TextChoices):
+    SUBSCRIBE = "subscribe", _("New subscription or upgrade")
+    RENEWAL = "renewal", _("Renewal")
+
+
+class PaymentStatus(models.TextChoices):
+    PENDING = "pending", _("Waiting for payment")
+    SUCCEEDED = "succeeded", _("Paid")
+    FAILED = "failed", _("Failed")
+    EXPIRED = "expired", _("Expired")
+    #: Money arrived but not the amount we asked for. Never grants access on
+    #: its own: a person looks at it.
+    MISMATCH = "mismatch", _("Needs review")
+    REFUNDED = "refunded", _("Refunded")
+
+
+class Payment(TenantOwnedModel):
+    """One attempt to be paid, and the receipt once it is.
+
+    Created *before* the customer is sent anywhere, with the amount we expect.
+    A payment confirmation is then checked against what we asked for rather
+    than trusted for its own figures, and a confirmation that matches no row
+    here grants nothing.
+    """
+
+    kind = models.CharField(_("kind"), max_length=16, choices=PaymentKind.choices)
+    status = models.CharField(
+        _("status"), max_length=16, choices=PaymentStatus.choices, default=PaymentStatus.PENDING
+    )
+    plan = models.ForeignKey(Plan, on_delete=models.PROTECT, related_name="payments")
+    provider = models.CharField(
+        _("provider"), max_length=32, choices=PaymentProvider.choices, default=PaymentProvider.BACHS
+    )
+
+    amount_minor = models.BigIntegerField(_("amount (minor units)"))
+    currency = models.CharField(_("currency"), max_length=3, default="USD")
+    #: What the amount is made of, in words, for the receipt. A prorated
+    #: upgrade has to say it is prorated or the number looks wrong.
+    description = models.CharField(_("description"), max_length=255, blank=True)
+
+    checkout_id = models.CharField(_("checkout id"), max_length=200, blank=True, db_index=True)
+    checkout_url = models.CharField(_("checkout url"), max_length=500, blank=True)
+    charge_id = models.CharField(_("charge id"), max_length=200, blank=True, db_index=True)
+
+    period_start = models.DateTimeField(_("period start"), null=True, blank=True)
+    period_end = models.DateTimeField(_("period end"), null=True, blank=True)
+    paid_at = models.DateTimeField(_("paid at"), null=True, blank=True)
+    failure_reason = models.CharField(_("failure reason"), max_length=255, blank=True)
+    #: Assigned when paid and never before, so an unpaid attempt has none. It is
+    #: derived from the row's id: unique and increasing, but with gaps (failed
+    #: attempts use ids too). It is a receipt reference, not a statutory tax
+    #: invoice number, and the screen does not call it one.
+    receipt_number = models.CharField(_("receipt number"), max_length=32, blank=True)
+
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        verbose_name = _("payment")
+        verbose_name_plural = _("payments")
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(amount_minor__gte=0), name="payment_amount_not_negative"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.amount_minor} {self.currency} ({self.status})"
+
+
+class WebhookEvent(BaseModel):
+    """A provider event, kept so a redelivery is recognised and a mystery is traceable.
+
+    Deliberately **not** tenant-owned: it arrives before anybody knows whose it
+    is. The unique ``event_id`` is the idempotency guarantee; providers deliver
+    at least once. Only a whitelisted summary is stored, never the whole body,
+    which carries customer details this table has no use for.
+    """
+
+    provider = models.CharField(_("provider"), max_length=32)
+    event_id = models.CharField(_("event id"), max_length=200)
+    event_type = models.CharField(_("type"), max_length=100)
+    occurred_at = models.DateTimeField(_("occurred at"), null=True, blank=True)
+    summary = models.JSONField(_("summary"), default=dict, blank=True)
+    #: ``handled``, ``ignored`` (a type we do not act on), ``unmatched`` (it
+    #: names a payment we have no row for) or ``needs_review``.
+    outcome = models.CharField(_("outcome"), max_length=16, default="handled")
+    detail = models.CharField(_("detail"), max_length=255, blank=True)
+
+    class Meta:
+        verbose_name = _("webhook event")
+        verbose_name_plural = _("webhook events")
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["provider", "event_id"], name="one_row_per_event"),
+        ]

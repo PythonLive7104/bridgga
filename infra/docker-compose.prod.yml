@@ -48,6 +48,9 @@ x-backend-env: &backend_env
   EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
   EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
   DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-Bridgga <no-reply@${DOMAIN}>}
+  # Payments (Bachs). Empty means the product runs and paying is switched off.
+  BACHS_SECRET_KEY: ${BACHS_SECRET_KEY:-}
+  BACHS_WEBHOOK_SECRET: ${BACHS_WEBHOOK_SECRET:-}
   AI_PROVIDER: ${AI_PROVIDER:-stub}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}

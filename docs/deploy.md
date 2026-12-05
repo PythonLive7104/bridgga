@@ -109,3 +109,33 @@ A from-address on an unverified domain is rejected by Resend and signup will fai
 
 Customers' campaign mail does not use this. It goes out through each
 customer's own mailbox.
+
+## Payments (Bachs)
+
+Billing works without payments being switched on: the Billing page loads, shows
+the plans, and says paying is not set up. Turn it on when you are ready:
+
+1. In Bachs, create a **sandbox** API key (starts `sk_sandbox_`) and a webhook
+   endpoint pointing at `https://your-domain/api/v1/billing/webhooks/bachs`.
+   Subscribe it to at least: `collection.succeeded`, `collection.failed`,
+   `collection.underpaid`, `checkout.expired`, `payment_method.saved`, and the
+   `refund.*` and `dispute.*` events.
+2. Put the key in `BACHS_SECRET_KEY` and the endpoint's signing secret in
+   `BACHS_WEBHOOK_SECRET` in `infra/.env.prod`, then `up -d` again.
+3. **Run through it in the sandbox before using a live key:** upgrade a test
+   workspace, pay with a test card, and watch the plan change. Then wait for (or
+   force) a renewal and watch the saved card get charged.
+4. Only then switch to a live key (`sk_live_`; Bachs needs your account verified).
+
+**This integration was built from Bachs's documentation and tested against a
+stand-in. It has never talked to Bachs.** Step 3 is not optional. Three things
+to look for specifically:
+
+- After the first payment the Billing page should show **"Card on file: ... ending
+  1234"**. If it says no card is saved, Bachs's checkout object or card event
+  has a shape we did not expect. Nothing breaks (renewals fall back to emailing a
+  payment link) but it needs fixing before renewals can be automatic.
+- Check `WebhookEvent` rows in the admin: any with outcome `unmatched` or
+  `needs_review` are events we could not act on.
+- Prices are USD placeholders in `seed_plans` (PRD section 68: validate them with
+  real customers). Change them before real customers see them.

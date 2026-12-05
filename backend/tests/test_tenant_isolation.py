@@ -37,6 +37,12 @@ def _model_ids() -> list[str]:
     return [m._meta.label for m in _covered_models()]
 
 
+def _shared_plan() -> Any:
+    from apps.billing.models import Plan
+
+    return Plan.objects.first() or baker.make(Plan)
+
+
 #: Values bakery cannot invent correctly, by ``app_label.ModelName``.
 #:
 #: Bakery fills an integer field with any integer, which is right until a
@@ -63,6 +69,13 @@ _FIELD_HINTS: dict[str, Any] = {
         "amount_minor": 1_000,
         "currency": "USD",
         "deal": baker.make("revenue.Deal", organization=org, amount_minor=1_000, currency="USD"),
+    },
+    # A payment's amount may not be negative. Its plan is shared: a plan's tier
+    # is unique, so bakery inventing a fresh one per row collides on the second.
+    "billing.Payment": lambda org: {
+        "amount_minor": 1_000,
+        "currency": "USD",
+        "plan": _shared_plan(),
     },
     # A stage's win probability is a percentage.
     "pipeline.Stage": lambda org: {"win_probability": 50},

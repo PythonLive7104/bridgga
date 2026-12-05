@@ -53,6 +53,13 @@ AI_PROVIDER=stub
 OPENAI_API_KEY=
 ANTHROPIC_API_KEY=
 
+# Payments (Bachs). Leave empty until you have them; the app runs without.
+# Start with a sandbox key (sk_sandbox_...) and its webhook secret. The key's
+# prefix decides sandbox or live. Webhook URL to give Bachs:
+#   https://$DOMAIN/api/v1/billing/webhooks/bachs
+BACHS_SECRET_KEY=
+BACHS_WEBHOOK_SECRET=
+
 # Optional.
 SENTRY_DSN=
 BACKUP_DIR=./backups

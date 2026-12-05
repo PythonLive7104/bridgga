@@ -39,6 +39,7 @@ class Kind(models.TextChoices):
     OPPORTUNITY = "opportunity", _("A deal was won")
     CAMPAIGN_PAUSED = "campaign_paused", _("A campaign was paused")
     INTEGRATION_ERROR = "integration_error", _("An integration needs attention")
+    BILLING = "billing", _("A billing problem")
 
 
 #: Email is on by default only where waiting costs something. A reply email per
@@ -51,6 +52,7 @@ DEFAULT_EMAIL: dict[str, bool] = {
     Kind.OPPORTUNITY: False,
     Kind.CAMPAIGN_PAUSED: True,
     Kind.INTEGRATION_ERROR: True,
+    Kind.BILLING: True,
 }
 
 

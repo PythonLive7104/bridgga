@@ -192,6 +192,14 @@ urlpatterns = [
     path("messaging/domain-check", views.DomainCheckView.as_view(), name="domain-check"),
     path("onboarding", views.OnboardingView.as_view(), name="onboarding"),
     path("billing/subscription", views.SubscriptionView.as_view(), name="subscription"),
+    # Section 67: paying. The webhook is public and signed; the rest need billing rights.
+    path("billing/overview", views.BillingOverviewView.as_view(), name="billing-overview"),
+    path("billing/change-plan", views.BillingChangePlanView.as_view(), name="billing-change-plan"),
+    path("billing/cancel", views.BillingCancelView.as_view(), name="billing-cancel"),
+    path("billing/profile", views.BillingProfileView.as_view(), name="billing-profile"),
+    path(
+        "billing/webhooks/bachs", views.BillingWebhookView.as_view(), name="billing-webhook-bachs"
+    ),
     path("billing/balance", views.CreditBalanceView.as_view(), name="credit-balance"),
     *router.urls,
 ]

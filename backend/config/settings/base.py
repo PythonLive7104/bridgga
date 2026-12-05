@@ -275,6 +275,12 @@ SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 
 # Headless mode: the Next.js app is the only client, so allauth serves JSON.
 HEADLESS_ONLY = True
+# Payments (Bachs). Both optional: without a key the product runs and the
+# billing page says payments are not set up. The key's prefix (sk_sandbox_ or
+# sk_live_) selects the sandbox or the live service.
+BACHS_SECRET_KEY = env("BACHS_SECRET_KEY", "")
+BACHS_WEBHOOK_SECRET = env("BACHS_WEBHOOK_SECRET", "")
+
 FRONTEND_URL = env("FRONTEND_URL", "http://localhost:3000")
 
 # Where a *provider* reaches this API, which is not FRONTEND_URL: a
@@ -391,6 +397,9 @@ CELERY_BEAT_SCHEDULE = {
     "abuse-sweep": {"task": "apps.compliance.tasks.sweep_all", "schedule": 3600.0},
     "daily-snapshot": {"task": "apps.analytics.tasks.snapshot_all", "schedule": 86400.0},
     "prune-old-signals": {"task": "apps.companies.tasks.prune_expired_signals", "schedule": 86400.0},
+    # Renewals, retries and lapses. Hourly: a retry is allowed once a day and a
+    # renewal is idempotent, so more often would only add load.
+    "renew-subscriptions": {"task": "apps.billing.tasks.renew_due", "schedule": 3600.0},
     # Data rights (PRD sections 121-122).
     "run-due-deletions": {"task": "apps.datarights.tasks.run_due_deletions", "schedule": 3600.0},
     "expire-exports": {"task": "apps.datarights.tasks.expire_exports", "schedule": 86400.0},

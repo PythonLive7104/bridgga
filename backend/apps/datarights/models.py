@@ -91,6 +91,11 @@ class DeletionReceipt(BaseModel):
     requested_at = models.DateTimeField(_("requested at"))
     completed_at = models.DateTimeField(_("completed at"))
     row_counts = models.JSONField(_("rows deleted"), default=dict)
+    #: Who was billed and what they paid. Tax and accounting law generally
+    #: require this to outlive the customer, so it is the one place payment
+    #: facts survive a deletion. Receipt numbers, dates, amounts and the billing
+    #: identity; no card details, no customer content.
+    billing_records = models.JSONField(_("billing records kept"), default=dict, blank=True)
     retained = models.TextField(_("what was kept"), blank=True)
 
     class Meta:
