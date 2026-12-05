@@ -1,0 +1,252 @@
+# Production stack: one server, one domain, automatic TLS.
+#
+#   docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d --build
+#
+# Only Caddy publishes ports (80 and 443). The database, Redis, storage, the
+# API and the web server are reachable only on the internal network, so a
+# firewall mistake cannot expose them.
+#
+# What is deliberately NOT here, compared with the dev stack: MailHog (real
+# mail goes through the SMTP provider you configure), Flower (unauthenticated,
+# and it shows task arguments), and every published database port.
+#
+# Secrets live in infra/.env.prod, which `infra/scripts/setup-prod.sh` writes
+# and which is gitignored. Nothing in this file is a credential.
+name: bridgga-prod
+
+x-backend-build: &backend_build
+  context: ..
+  dockerfile: infra/Dockerfile.backend
+  target: prod
+
+x-backend-env: &backend_env
+  DJANGO_SETTINGS_MODULE: config.settings.prod
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?run infra/scripts/setup-prod.sh}
+  CREDENTIALS_ENCRYPTION_KEYS: ${CREDENTIALS_ENCRYPTION_KEYS:?run infra/scripts/setup-prod.sh}
+  ADMIN_URL_PREFIX: ${ADMIN_URL_PREFIX:?run infra/scripts/setup-prod.sh}
+  # localhost: the container healthcheck calls itself by that name.
+  DJANGO_ALLOWED_HOSTS: ${DOMAIN:?set DOMAIN in infra/.env.prod},localhost
+  CSRF_TRUSTED_ORIGINS: https://${DOMAIN}
+  CORS_ALLOWED_ORIGINS: https://${DOMAIN}
+  FRONTEND_URL: https://${DOMAIN}
+  PUBLIC_API_URL: https://${DOMAIN}
+  DATABASE_URL: postgresql://${POSTGRES_USER:-bridgga}:${POSTGRES_PASSWORD:?}@db:5432/${POSTGRES_DB:-bridgga}
+  # The database is on a private network inside this host. TLS to it would
+  # protect nothing and the stock Postgres image does not offer it; prod.py
+  # defaults to requiring it, so this must be said out loud.
+  DATABASE_SSL_REQUIRE: "false"
+  REDIS_URL: redis://redis:6379/0
+  AWS_S3_ENDPOINT_URL: http://storage:8333
+  AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
+  AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
+  AWS_STORAGE_BUCKET_NAME: ${AWS_STORAGE_BUCKET_NAME:-bridgga-prod}
+  # Resend (HTTP API) when RESEND_API_KEY is set; SMTP otherwise.
+  RESEND_API_KEY: ${RESEND_API_KEY:-}
+  EMAIL_HOST: ${EMAIL_HOST:-localhost}
+  EMAIL_PORT: ${EMAIL_PORT:-587}
+  EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+  EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+  EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-Bridgga <no-reply@${DOMAIN}>}
+  AI_PROVIDER: ${AI_PROVIDER:-stub}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  SENTRY_ENVIRONMENT: production
+  GIT_SHA: ${GIT_SHA:-unknown}
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bridgga}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:-bridgga}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bridgga} -d ${POSTGRES_DB:-bridgga}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # S3-compatible object storage on this host. See docs/deploy.md for the
+  # honest trade-off: it is one disk on one server, so it is included in the
+  # backup and is not a substitute for a managed bucket once there is real data.
+  storage:
+    image: chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/seaweedfs/s3.json -master.volumeSizeLimitMB=1024
+    volumes:
+      - storage_data:/data
+      # Written by setup-prod.sh from the generated keys. Not the committed dev
+      # file, whose credentials are public.
+      - ./seaweedfs/s3.prod.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9333/cluster/status"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  storage-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      storage:
+        condition: service_healthy
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
+      AWS_DEFAULT_REGION: us-east-1
+      BUCKET: ${AWS_STORAGE_BUCKET_NAME:-bridgga-prod}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        for i in $$(seq 1 30); do
+          if aws --endpoint-url http://storage:8333 s3 mb "s3://$$BUCKET" 2>/dev/null; then
+            echo "bucket $$BUCKET created"; exit 0
+          fi
+          if aws --endpoint-url http://storage:8333 s3 ls "s3://$$BUCKET" >/dev/null 2>&1; then
+            echo "bucket $$BUCKET already present"; exit 0
+          fi
+          sleep 2
+        done
+        echo "could not create bucket $$BUCKET" >&2; exit 1
+    restart: "no"
+
+  backend:
+    build: *backend_build
+    image: bridgga-backend:prod
+    environment:
+      <<: *backend_env
+      # Only this service migrates; the others share the image and would race.
+      RUN_MIGRATIONS: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  worker:
+    build: *backend_build
+    image: bridgga-backend:prod
+    command: celery -A config worker -l info -Q default,enrich,ai,send,analytics --concurrency 4
+    environment:
+      <<: *backend_env
+      RUN_MIGRATIONS: "0"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # The crawl queue fetches customer-supplied URLs, so it is the one worker
+  # that should be the first to lose network access if something goes wrong.
+  # It is its own container so that can be done to it alone (docs/deploy.md).
+  worker-crawl:
+    build: *backend_build
+    image: bridgga-backend:prod
+    command: celery -A config worker -l info -Q crawl --concurrency 2 -n crawl@%h
+    environment:
+      <<: *backend_env
+      RUN_MIGRATIONS: "0"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  beat:
+    build: *backend_build
+    image: bridgga-backend:prod
+    command: celery -A config beat -l info --scheduler django_celery_beat.schedulers:DatabaseScheduler
+    environment:
+      <<: *backend_env
+      RUN_MIGRATIONS: "0"
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.web
+      target: prod
+      args:
+        NEXT_PUBLIC_API_URL: https://${DOMAIN:?}
+    image: bridgga-web:prod
+    environment:
+      API_PROXY_URL: http://backend:8000
+      NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # The only service with published ports. Caddy gets and renews the
+  # certificate by itself; the volumes keep it across restarts so a redeploy
+  # does not burn Let's Encrypt's rate limit.
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?}
+      ADMIN_URL_PREFIX: ${ADMIN_URL_PREFIX:?}
+      ACME_EMAIL: ${ACME_EMAIL:?an address Let's Encrypt can warn about expiry}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - backend
+    restart: unless-stopped
+
+  # Nightly dump of Postgres, kept on this host and (optionally) copied off it.
+  # See infra/scripts/backup.sh for what it does and does not protect against.
+  backup:
+    image: postgres:16-alpine
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-bridgga}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: ${POSTGRES_DB:-bridgga}
+      KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    volumes:
+      - ./scripts/backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  storage_data:
+  caddy_data:
+  caddy_config:

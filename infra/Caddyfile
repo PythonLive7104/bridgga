@@ -1,0 +1,40 @@
+# Reverse proxy and TLS. One domain, one certificate.
+#
+# Caddy talks to Let's Encrypt itself. The only prerequisite is that DNS for
+# {$DOMAIN} already points at this server and ports 80 and 443 are open;
+# without that the certificate request fails and Caddy keeps retrying.
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Django-owned paths go straight to Django. Caddy sets X-Forwarded-Proto
+	# and keeps the Host header, which is what SECURE_PROXY_SSL_HEADER and
+	# ALLOWED_HOSTS need; routing them through the Next proxy as well would
+	# leave that to chance.
+	@django path /api/* /static/* /healthz /{$ADMIN_URL_PREFIX} /{$ADMIN_URL_PREFIX}/*
+	handle @django {
+		reverse_proxy backend:8000
+	}
+
+	# The browser calls /auth-api/..., which the app maps onto Django's /auth/...
+	handle_path /auth-api/* {
+		rewrite * /auth{path}
+		reverse_proxy backend:8000
+	}
+
+	# Everything else is the Next.js site.
+	handle {
+		reverse_proxy web:3000
+	}
+
+	header {
+		-Server
+	}
+
+	log {
+		output stdout
+	}
+}

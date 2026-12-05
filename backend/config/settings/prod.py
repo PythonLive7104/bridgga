@@ -69,12 +69,19 @@ STORAGES = {
 # Email
 # --------------------------------------------------------------------------- #
 
-EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
-EMAIL_HOST = env("EMAIL_HOST")
-EMAIL_PORT = int(env("EMAIL_PORT", "587"))
-EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
-EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+# Resend's HTTP API when RESEND_API_KEY is set; otherwise plain SMTP, which
+# then needs EMAIL_HOST. One of the two must be configured: a deploy that can
+# send no mail cannot finish a single signup.
+RESEND_API_KEY = env("RESEND_API_KEY", "")
+if RESEND_API_KEY:
+    EMAIL_BACKEND = "apps.common.resend_backend.ResendEmailBackend"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_HOST = env("EMAIL_HOST")
+    EMAIL_PORT = int(env("EMAIL_PORT", "587"))
+    EMAIL_HOST_USER = env("EMAIL_HOST_USER", "")
+    EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", "")
+    EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
 
 # --------------------------------------------------------------------------- #
 # Error reporting

@@ -43,3 +43,8 @@ Thumbs.db
 *.log
 npm-debug.log*
 celerybeat-schedule*
+
+# Production secrets and generated config
+infra/.env.prod
+infra/seaweedfs/s3.prod.json
+infra/backups/
