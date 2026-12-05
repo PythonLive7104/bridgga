@@ -172,3 +172,26 @@ def test_preferences_round_trip_and_reject_nonsense(organization, owner, auth_cl
 @pytest.mark.django_db
 def test_unauthenticated_is_refused(api_client):
     assert api_client.get("/api/v1/notifications").status_code in {401, 403}
+
+
+@pytest.mark.django_db
+def test_a_person_in_two_workspaces_sees_each_bell_separately(
+    organization, other_organization, owner, make_member, auth_client
+):
+    both = make_member(other_organization, Role.ADMIN, user=owner).user
+    notify(organization=organization, kind=Kind.MEETING, title="In Acme")
+    notify(organization=other_organization, kind=Kind.MEETING, title="In Rival")
+
+    acme = auth_client(both, organization).get("/api/v1/notifications").json()
+    rival = auth_client(both, other_organization).get("/api/v1/notifications").json()
+    assert [r["title"] for r in acme["results"]] == ["In Acme"]
+    assert [r["title"] for r in rival["results"]] == ["In Rival"]
+
+    # Preferences are per workspace too.
+    auth_client(both, organization).put(
+        "/api/v1/notifications/preferences",
+        {"preferences": [{"kind": "meeting", "in_app": False, "email": False}]},
+        format="json",
+    )
+    other = auth_client(both, other_organization).get("/api/v1/notifications/preferences").json()
+    assert next(p for p in other["preferences"] if p["kind"] == "meeting")["in_app"] is True

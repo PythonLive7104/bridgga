@@ -34,7 +34,7 @@ export default function NotificationSettingsPage() {
         {isLoading ? (
           <p className="p-4 text-sm text-fg-muted">Loading…</p>
         ) : isError ? (
-          <p className="p-4 text-sm text-danger">Could not load your settings.</p>
+          <p className="p-4 text-sm text-negative">Could not load your settings.</p>
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -71,7 +71,7 @@ export default function NotificationSettingsPage() {
           {save.isPending ? "Saving…" : "Save"}
         </Button>
         {save.isSuccess ? <span className="text-sm text-fg-muted">Saved.</span> : null}
-        {save.isError ? <span className="text-sm text-danger">{save.error.message}</span> : null}
+        {save.isError ? <span className="text-sm text-negative">{save.error.message}</span> : null}
       </div>
 
       <p className="text-xs text-fg-muted">

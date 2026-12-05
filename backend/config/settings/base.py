@@ -138,6 +138,7 @@ LOCAL_APPS = [
     "apps.revenue",
     "apps.analytics",
     "apps.notifications",
+    "apps.datarights",
     "apps.ai",
     "apps.audit",
     "apps.billing",
@@ -366,6 +367,34 @@ CELERY_TASK_TIME_LIMIT = 30 * 60
 CELERY_TASK_SOFT_TIME_LIMIT = 25 * 60
 CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 3600}
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
+
+# What runs on a clock. Before this existed nothing did: every sweeper in the
+# codebase was written against "the next beat tick" and no tick was ever
+# configured, so a deployed instance would have sent no mail, synced no
+# replies, sent no reminders and taken no snapshots. A test now fails if a
+# listed task does not exist, and if a task with no arguments that is meant to
+# be periodic is missing from here.
+#
+# DatabaseScheduler copies these into its tables when beat starts.
+CELERY_BEAT_SCHEDULE = {
+    # Outbound mail and its planning: the pulse of the product.
+    "send-due-messages": {"task": "apps.campaigns.tasks.run_scheduler", "schedule": 60.0},
+    "plan-running-campaigns": {"task": "apps.campaigns.tasks.plan_all_running", "schedule": 300.0},
+    # Inbound: replies, then their labels.
+    "sync-replies": {"task": "apps.messaging.tasks.sync_all_replies", "schedule": 300.0},
+    "classify-replies": {"task": "apps.messaging.tasks.classify_pending_replies", "schedule": 300.0},
+    # Meetings.
+    "send-meeting-reminders": {"task": "apps.meetings.tasks.send_meeting_reminders", "schedule": 300.0},
+    "close-past-meetings": {"task": "apps.meetings.tasks.close_past_meetings", "schedule": 900.0},
+    "sync-calendars": {"task": "apps.meetings.tasks.sync_calendars", "schedule": 900.0},
+    # Trust and safety, then the numbers.
+    "abuse-sweep": {"task": "apps.compliance.tasks.sweep_all", "schedule": 3600.0},
+    "daily-snapshot": {"task": "apps.analytics.tasks.snapshot_all", "schedule": 86400.0},
+    "prune-old-signals": {"task": "apps.companies.tasks.prune_expired_signals", "schedule": 86400.0},
+    # Data rights (PRD sections 121-122).
+    "run-due-deletions": {"task": "apps.datarights.tasks.run_due_deletions", "schedule": 3600.0},
+    "expire-exports": {"task": "apps.datarights.tasks.expire_exports", "schedule": 86400.0},
+}
 
 # Dedicated queues so a slow crawl or a long AI job cannot starve message
 # delivery (PRD sections 81 and 104).

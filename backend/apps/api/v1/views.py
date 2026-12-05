@@ -3981,12 +3981,16 @@ class NotificationListView(APIView):
     def get(self, request: Request) -> Response:
         from apps.notifications.models import Notification
 
-        rows = Notification.objects.filter(user=request.user, in_app=True)
+        # Explicit organization: tenant scoping is only switched on inside the
+        # tenant viewsets, and a plain APIView that leans on it returns every
+        # workspace's rows.
+        mine = Notification.objects.filter(
+            organization=request.organization, user=request.user, in_app=True
+        )
+        rows = mine
         if str(request.query_params.get("unread", "")).lower() in {"1", "true"}:
             rows = rows.filter(read_at__isnull=True)
-        unread = Notification.objects.filter(
-            user=request.user, in_app=True, read_at__isnull=True
-        ).count()
+        unread = mine.filter(read_at__isnull=True).count()
         # Newest 50. A bell is not an archive; older items stay in the table.
         return Response({"unread": unread, "results": [_notification_json(r) for r in rows[:50]]})
 
@@ -4002,14 +4006,15 @@ class NotificationReadView(APIView):
 
         from apps.notifications.models import Notification
 
-        rows = Notification.objects.filter(user=request.user, read_at__isnull=True)
+        owned = Notification.objects.filter(organization=request.organization, user=request.user)
+        rows = owned.filter(read_at__isnull=True)
         if public_id is not None:
             rows = rows.filter(public_id=public_id)
         updated = rows.update(read_at=timezone.now())
         if (
             public_id is not None
             and updated == 0
-            and not Notification.objects.filter(user=request.user, public_id=public_id).exists()
+            and not owned.filter(public_id=public_id).exists()
         ):
             return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
         return Response({"marked_read": updated})
@@ -4023,7 +4028,12 @@ class NotificationPreferencesView(APIView):
     def _current(self, request: Request) -> list[dict[str, Any]]:
         from apps.notifications.models import DEFAULT_EMAIL, Kind, NotificationPreference
 
-        saved = {p.kind: p for p in NotificationPreference.objects.filter(user=request.user)}
+        saved = {
+            p.kind: p
+            for p in NotificationPreference.objects.filter(
+                organization=request.organization, user=request.user
+            )
+        }
         out = []
         for kind in Kind:
             pref = saved.get(kind.value)
@@ -4070,3 +4080,162 @@ class NotificationPreferencesView(APIView):
                 defaults={"in_app": item["in_app"], "email": item["email"]},
             )
         return Response({"preferences": self._current(request)})
+
+
+# --------------------------------------------------------------------------- #
+# Data rights (PRD sections 120-122)
+# --------------------------------------------------------------------------- #
+
+
+def _export_json(row: Any) -> dict[str, Any]:
+    return {
+        "id": str(row.public_id),
+        "status": row.status,
+        "size_bytes": row.size_bytes,
+        "counts": row.counts,
+        "error": row.error,
+        "created_at": row.created_at.isoformat(),
+        "completed_at": row.completed_at.isoformat() if row.completed_at else None,
+        "expires_at": row.expires_at.isoformat() if row.expires_at else None,
+        "downloadable": row.status == "ready",
+    }
+
+
+class DataExportListView(APIView):
+    """Ask for a copy of the organization's data, and see the copies that exist."""
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.EXPORT_CREATE
+
+    @extend_schema(responses={200: {"type": "object"}})
+    def get(self, request: Request) -> Response:
+        from apps.datarights.export import EXCLUDED
+        from apps.datarights.models import DataExport
+
+        rows = DataExport.objects.filter(organization=request.organization)[:20]
+        return Response({"results": [_export_json(r) for r in rows], "not_included": EXCLUDED})
+
+    @extend_schema(request=None, responses={202: {"type": "object"}})
+    def post(self, request: Request) -> Response:
+        from django.db import transaction
+
+        from apps.datarights.models import DataExport, ExportStatus
+        from apps.datarights.tasks import run_export
+
+        # One at a time: two simultaneous exports of a large workspace is the
+        # same work twice and a very large storage bill for the second.
+        live = DataExport.objects.filter(
+            organization=request.organization,
+            status__in=[ExportStatus.QUEUED, ExportStatus.RUNNING],
+        ).first()
+        if live is not None:
+            return Response(_export_json(live), status=status.HTTP_200_OK)
+
+        row = DataExport.objects.create(
+            organization=request.organization, requested_by=request.user
+        )
+        transaction.on_commit(lambda: run_export.delay(row.pk))
+        row.refresh_from_db()
+        return Response(_export_json(row), status=status.HTTP_202_ACCEPTED)
+
+
+class DataExportDownloadView(APIView):
+    """The file itself, through the API so the caller's role is checked.
+
+    Never a public URL: an export is everything a customer has.
+    """
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.EXPORT_CREATE
+
+    @extend_schema(responses={200: OpenApiResponse(description="A ZIP file")})
+    def get(self, request: Request, public_id: str):
+        from django.core.files.storage import default_storage
+        from django.http import FileResponse
+
+        from apps.datarights.models import DataExport, ExportStatus
+
+        row = DataExport.objects.filter(
+            organization=request.organization, public_id=public_id
+        ).first()
+        if row is None or row.status != ExportStatus.READY or not row.storage_key:
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+        return FileResponse(
+            default_storage.open(row.storage_key, "rb"),
+            as_attachment=True,
+            filename=f"bridgga-export-{row.created_at:%Y%m%d}.zip",
+            content_type="application/zip",
+        )
+
+
+class OrganizationDeletionView(APIView):
+    """Schedule, see and cancel deleting the whole workspace.
+
+    Anyone who can see the organization can see that a deletion is scheduled,
+    because a teammate finding out on the day it happens is the worst version.
+    Asking for it, or cancelling it, is the owner's.
+    """
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.ORG_VIEW
+    write_capability = Capability.ORG_DELETE
+
+    def _current(self, request: Request) -> dict[str, Any]:
+        from apps.datarights.models import DeletionRequest, DeletionStatus
+
+        row = DeletionRequest.objects.filter(
+            organization=request.organization, status=DeletionStatus.PENDING
+        ).first()
+        if row is None:
+            return {"scheduled": False}
+        return {
+            "scheduled": True,
+            "execute_after": row.execute_after.isoformat(),
+            "requested_by": row.requested_by_email,
+        }
+
+    @extend_schema(responses={200: {"type": "object"}})
+    def get(self, request: Request) -> Response:
+        return Response(self._current(request))
+
+    @extend_schema(request={"type": "object"}, responses={202: {"type": "object"}})
+    def post(self, request: Request) -> Response:
+        from apps.datarights import deletion
+
+        try:
+            deletion.request_deletion(
+                organization=request.organization,
+                by=request.user,
+                confirm_name=str(request.data.get("confirm_name", "")),
+            )
+        except deletion.DeletionError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(self._current(request), status=status.HTTP_202_ACCEPTED)
+
+    @extend_schema(responses={200: {"type": "object"}})
+    def delete(self, request: Request) -> Response:
+        from apps.datarights import deletion
+
+        deletion.cancel_deletion(organization=request.organization)
+        return Response(self._current(request))
+
+
+class AccountDeletionView(APIView):
+    """Close the signed-in person's own login. Needs no organization."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(request={"type": "object"}, responses={200: {"type": "object"}})
+    def post(self, request: Request) -> Response:
+        from django.contrib.auth import logout
+
+        from apps.datarights import deletion
+
+        try:
+            deletion.delete_account(
+                user=request.user, confirm_email=str(request.data.get("confirm_email", ""))
+            )
+        except deletion.DeletionError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        logout(request._request)
+        return Response({"deleted": True})

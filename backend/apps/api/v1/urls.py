@@ -75,6 +75,15 @@ WEBHOOK_PATHS = [
     # Gate U: a workspace has to be able to see the cap that can refuse
     # its work, and somebody with billing rights has to be able to raise it.
     path("billing/ai-budget", views.AIBudgetView.as_view(), name="ai-budget"),
+    # Sections 121 and 122: take your data with you, or have it removed.
+    path("data/exports", views.DataExportListView.as_view(), name="data-exports"),
+    path(
+        "data/exports/<uuid:public_id>/download",
+        views.DataExportDownloadView.as_view(),
+        name="data-export-download",
+    ),
+    path("data/deletion", views.OrganizationDeletionView.as_view(), name="data-deletion"),
+    path("account/deletion", views.AccountDeletionView.as_view(), name="account-deletion"),
     # Section 73. Per person: every row is addressed to whoever is asking.
     path("notifications", views.NotificationListView.as_view(), name="notifications"),
     path(
