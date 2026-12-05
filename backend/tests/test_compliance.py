@@ -509,6 +509,15 @@ SENDING_ALLOWLIST = {
     "apps/organizations/services.py",
     "apps/accounts",
     "apps/compliance",
+    # The three below write only to the customer's own people, never to a
+    # prospect: a team member told a prospect replied, the requester of a
+    # deletion, and the owner or billing contact of a workspace. Each is a
+    # notice about the account, and the suppression list does not apply to them
+    # for the reason above. If one of them ever needs to address somebody
+    # outside the workspace, it stops belonging here.
+    "apps/notifications/tasks.py",
+    "apps/datarights/deletion.py",
+    "apps/billing/payments.py",
 }
 
 _SEND_CALLS = re.compile(r"\b(send_mail|EmailMultiAlternatives|EmailMessage|get_connection)\s*\(")
