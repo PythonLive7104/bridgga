@@ -9,6 +9,8 @@ import { WeightsEditor } from "@/components/prospects/weights-editor";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import Link from "next/link";
+
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import type { Prospect } from "@/lib/api/types";
@@ -213,6 +215,11 @@ export default function ProspectsPage() {
             Companies worth a conversation, with the evidence that says why.
           </p>
         </div>
+        {canManage ? (
+          <Link href="/prospects/import">
+            <Button variant="secondary">Import a list</Button>
+          </Link>
+        ) : null}
         {canManage && (query.q || activeFilters) ? (
           <Button
             variant="secondary"
@@ -321,9 +328,16 @@ export default function ProspectsPage() {
               title="No prospects match"
               description="Nothing here yet. Import a list, or widen the filters — a search that returns nothing usually has one filter too many."
               action={
-                <Button variant="secondary" onClick={() => setQuery({})}>
-                  Clear filters
-                </Button>
+                <div className="flex gap-2">
+                  <Button variant="secondary" onClick={() => setQuery({})}>
+                    Clear filters
+                  </Button>
+                  {canManage ? (
+                    <Link href="/prospects/import">
+                      <Button>Import a list</Button>
+                    </Link>
+                  ) : null}
+                </div>
               }
             />
           ) : (

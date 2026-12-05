@@ -9,6 +9,11 @@ const SECTIONS = [
     body: "Choose what you are told about, in the app and by email.",
   },
   {
+    href: "/settings/suppression",
+    title: "Opt-outs",
+    body: "Who we will never write to. Add addresses or domains, and see who asked to stop.",
+  },
+  {
     href: "/settings/data",
     title: "Your data",
     body: "Export a copy of everything, delete the workspace, or close your login.",
