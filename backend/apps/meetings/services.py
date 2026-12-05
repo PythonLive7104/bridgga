@@ -149,6 +149,17 @@ def book(
         target=meeting,
         metadata={"source": source, "starts_at": starts_at.isoformat()},
     )
+    from apps.notifications.models import Kind
+    from apps.notifications.service import notify
+
+    notify(
+        organization=organization,
+        kind=Kind.MEETING,
+        title=f"Meeting booked with {guest_name or guest_email}",
+        body=f"{starts_at:%A %d %B, %H:%M} UTC",
+        link="/meetings",
+        dedupe_key=f"meeting:{meeting.public_id}",
+    )
     logger.info(
         "meeting_booked",
         organization_id=str(organization.public_id),

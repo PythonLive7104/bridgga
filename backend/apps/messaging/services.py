@@ -47,6 +47,17 @@ def verify_mailbox(*, mailbox: MailboxConnection, provider: Any = None) -> Mailb
             mailbox.status = MailboxStatus.ERROR
             mailbox.last_error = str(exc)[:255]
             mailbox.save(update_fields=["status", "last_error", "updated_at"])
+            from apps.notifications.models import Kind
+            from apps.notifications.service import notify
+
+            notify(
+                organization=mailbox.organization,
+                kind=Kind.INTEGRATION_ERROR,
+                title=f"Mailbox {mailbox.email_address} could not connect",
+                body=str(exc)[:255],
+                link="/integrations",
+                dedupe_key=f"mailbox-error:{mailbox.public_id}:{timezone.localdate()}",
+            )
             logger.info(
                 "mailbox_verification_failed",
                 mailbox=mailbox.email_address,

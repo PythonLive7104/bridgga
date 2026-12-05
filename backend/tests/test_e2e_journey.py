@@ -631,3 +631,14 @@ def test_signup_through_revenue_appears_in_analytics(
             "a paid provider was used during the journey"
         )
     assert len(email_provider.sent) == 1, "more mail was handed over than expected"
+
+    # --- 19. The team was told, once per event --------------------------------
+    # A reply, a booked meeting and a won deal all happened above. The bell
+    # has to know, and a retry of the code that announced them must not add
+    # a second copy.
+    bell = ok(api_client.get("/api/v1/notifications"), step="notifications")
+    kinds = [row["kind"] for row in bell["results"]]
+    assert "meeting" in kinds, f"a booked meeting did not notify: {kinds}"
+    assert "opportunity" in kinds, f"a won deal did not notify: {kinds}"
+    assert {"reply", "hot_lead"} & set(kinds), f"a classified reply did not notify: {kinds}"
+    assert kinds.count("meeting") == 1, f"one booking notified more than once: {kinds}"

@@ -303,6 +303,18 @@ def pause(*, campaign: Any, reason: str = "") -> Any:
     campaign.stop_reason = reason[:255]
     campaign.save(update_fields=["status", "stop_reason", "updated_at"])
     logger.info("campaign_paused", campaign=str(campaign.public_id), reason=reason)
+
+    from apps.notifications.models import Kind
+    from apps.notifications.service import notify
+
+    notify(
+        organization=campaign.organization,
+        kind=Kind.CAMPAIGN_PAUSED,
+        title=f"Campaign paused: {campaign.name}",
+        body=reason or "Paused by a person.",
+        link="/campaigns",
+        dedupe_key=f"paused:{campaign.public_id}:{timezone.localdate()}",
+    )
     return campaign
 
 

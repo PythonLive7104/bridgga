@@ -409,6 +409,18 @@ def move(
             at=now,
         )
 
+    if to_stage.kind == StageKind.WON:
+        from apps.notifications.models import Kind
+        from apps.notifications.service import notify
+
+        notify(
+            organization=opportunity.organization,
+            kind=Kind.OPPORTUNITY,
+            title=f"Deal won: {opportunity.title}",
+            link="/opportunities",
+            dedupe_key=f"won:{opportunity.public_id}",
+        )
+
     record_audit(
         organization=opportunity.organization,
         action="pipeline.opportunity_moved",

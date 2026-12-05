@@ -3946,3 +3946,129 @@ class AIBudgetView(APIView):
             request=request,
         )
         return Response(spend_status(organization=request.organization).as_dict())
+
+
+# --------------------------------------------------------------------------- #
+# Notifications (PRD section 73)
+# --------------------------------------------------------------------------- #
+
+
+def _notification_json(row: Any) -> dict[str, Any]:
+    return {
+        "id": str(row.public_id),
+        "kind": row.kind,
+        "title": row.title,
+        "body": row.body,
+        "link": row.link,
+        "read": row.read_at is not None,
+        "created_at": row.created_at.isoformat(),
+    }
+
+
+class NotificationListView(APIView):
+    """The signed-in person's own notifications, newest first.
+
+    No capability is required: every row is addressed to the person asking,
+    so the only thing to check is whose it is.
+    """
+
+    permission_classes = [IsAuthenticated, RequireOrganization]
+
+    @extend_schema(
+        parameters=[OpenApiParameter("unread", bool, required=False)],
+        responses={200: {"type": "object"}},
+    )
+    def get(self, request: Request) -> Response:
+        from apps.notifications.models import Notification
+
+        rows = Notification.objects.filter(user=request.user, in_app=True)
+        if str(request.query_params.get("unread", "")).lower() in {"1", "true"}:
+            rows = rows.filter(read_at__isnull=True)
+        unread = Notification.objects.filter(
+            user=request.user, in_app=True, read_at__isnull=True
+        ).count()
+        # Newest 50. A bell is not an archive; older items stay in the table.
+        return Response({"unread": unread, "results": [_notification_json(r) for r in rows[:50]]})
+
+
+class NotificationReadView(APIView):
+    """Mark one notification, or all of them, read."""
+
+    permission_classes = [IsAuthenticated, RequireOrganization]
+
+    @extend_schema(request=None, responses={200: {"type": "object"}})
+    def post(self, request: Request, public_id: str | None = None) -> Response:
+        from django.utils import timezone
+
+        from apps.notifications.models import Notification
+
+        rows = Notification.objects.filter(user=request.user, read_at__isnull=True)
+        if public_id is not None:
+            rows = rows.filter(public_id=public_id)
+        updated = rows.update(read_at=timezone.now())
+        if (
+            public_id is not None
+            and updated == 0
+            and not Notification.objects.filter(user=request.user, public_id=public_id).exists()
+        ):
+            return Response({"detail": "Not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"marked_read": updated})
+
+
+class NotificationPreferencesView(APIView):
+    """Which kinds this person hears about, and where."""
+
+    permission_classes = [IsAuthenticated, RequireOrganization]
+
+    def _current(self, request: Request) -> list[dict[str, Any]]:
+        from apps.notifications.models import DEFAULT_EMAIL, Kind, NotificationPreference
+
+        saved = {p.kind: p for p in NotificationPreference.objects.filter(user=request.user)}
+        out = []
+        for kind in Kind:
+            pref = saved.get(kind.value)
+            out.append(
+                {
+                    "kind": kind.value,
+                    "label": str(kind.label),
+                    "in_app": pref.in_app if pref else True,
+                    "email": pref.email if pref else DEFAULT_EMAIL.get(kind.value, False),
+                }
+            )
+        return out
+
+    @extend_schema(responses={200: {"type": "object"}})
+    def get(self, request: Request) -> Response:
+        return Response({"preferences": self._current(request)})
+
+    @extend_schema(request={"type": "object"}, responses={200: {"type": "object"}})
+    def put(self, request: Request) -> Response:
+        from apps.notifications.models import Kind, NotificationPreference
+
+        items = request.data.get("preferences")
+        if not isinstance(items, list):
+            return Response(
+                {"detail": 'Send {"preferences": [{kind, in_app, email}, ...]}.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        for item in items:
+            if not isinstance(item, dict) or item.get("kind") not in Kind.values:
+                return Response(
+                    {
+                        "detail": f"Unknown kind: {item.get('kind') if isinstance(item, dict) else item!r}"
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if not all(isinstance(item.get(k), bool) for k in ("in_app", "email")):
+                return Response(
+                    {"detail": "in_app and email must be true or false."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        for item in items:
+            NotificationPreference.objects.update_or_create(
+                organization=request.organization,
+                user=request.user,
+                kind=item["kind"],
+                defaults={"in_app": item["in_app"], "email": item["email"]},
+            )
+        return Response({"preferences": self._current(request)})

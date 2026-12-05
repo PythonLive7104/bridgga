@@ -1,7 +1,8 @@
 "use client";
 
-import { Bell, Search } from "lucide-react";
+import { Search } from "lucide-react";
 
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { useSession } from "@/lib/hooks/use-session";
@@ -41,13 +42,7 @@ export function AppTopbar() {
         >
           <Search className="size-4" />
         </button>
-        <button
-          type="button"
-          aria-label="Notifications"
-          className="grid size-9 place-items-center rounded-[var(--radius-control)] text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg"
-        >
-          <Bell className="size-4" />
-        </button>
+        <NotificationBell />
         <ThemeToggle />
         <div
           aria-hidden

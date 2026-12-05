@@ -306,6 +306,37 @@ def _store(row: Any, classification: ReplyClassification, *, pin: str) -> None:
             ]
         )
         _touch_conversation(row)
+    _announce(row)
+
+
+#: Replies nobody needs a bell for: an auto-responder and junk.
+_QUIET = {"out_of_office", "spam", "unclear"}
+_HOT = {"interested", "meeting_request"}
+
+
+def _announce(row: Any) -> None:
+    """Tell the team about a reply. Never allowed to fail the classification.
+
+    Only the first classification of a reply announces: ``dedupe_key`` is the
+    reply itself, so a re-run of the classifier (a changed prompt, a retry)
+    does not ring the bell a second time.
+    """
+    from apps.notifications.models import Kind
+    from apps.notifications.service import notify
+
+    category = row.category
+    if category in _QUIET:
+        return
+    hot = category in _HOT
+    who = row.from_address or "A prospect"
+    notify(
+        organization=row.organization,
+        kind=Kind.HOT_LEAD if hot else Kind.REPLY,
+        title=f"{who} is interested" if hot else f"{who} replied",
+        body=(row.category_next_step or parsing.first_paragraph(row.new_text))[:300],
+        link="/inbox",
+        dedupe_key=f"reply:{row.public_id}",
+    )
 
 
 def _touch_conversation(row: Any) -> None:
