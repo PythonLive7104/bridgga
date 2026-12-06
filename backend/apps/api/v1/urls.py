@@ -190,6 +190,8 @@ urlpatterns = [
     # Reached from an email client by somebody who is not signed in. The
     # signed token is the whole of the authorisation (PRD section 63).
     path("unsubscribe/<str:token>", views.UnsubscribeView.as_view(), name="unsubscribe"),
+    # Open: the pricing page reads the same rows billing charges from.
+    path("public/plans", views.PublicPlansView.as_view(), name="public-plans"),
     # Connecting Gmail and Microsoft 365. The callback is open: the signed,
     # single-use state is its authorisation (PRD section 39).
     path("messaging/oauth", views.MailboxOAuthStartView.as_view(), name="mailbox-oauth"),

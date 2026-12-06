@@ -546,3 +546,44 @@ __all__ = [
     "send_due_reminders",
     "set_outcome",
 ]
+
+
+def connect_calendar_oauth(*, organization: Any, user: Any, provider: str, grant: Any) -> Any:
+    """Store the calendar a person just signed in to, and prove it by reading it.
+
+    Connected only after a first read of busy times succeeds. A calendar that
+    cannot be read must not look connected, because availability would then
+    claim to have checked something it never could. Signing in again for the
+    same address replaces the credential and keeps the connection.
+    """
+    from apps.common.tenancy import tenant_context
+    from apps.meetings.models import CalendarConnection, ConnectionStatus
+    from apps.meetings.providers import sync_busy
+    from apps.messaging import oauth
+
+    with tenant_context(organization=organization):
+        connection = CalendarConnection.objects.filter(
+            organization=organization, user=user, provider=provider, calendar_name=grant.email
+        ).first()
+        if connection is None:
+            connection = CalendarConnection(
+                organization=organization,
+                user=user,
+                provider=provider,
+                calendar_name=grant.email,
+                external_id="primary" if provider == "google" else "",
+            )
+        connection.status = ConnectionStatus.PENDING
+        connection.set_secret(grant.refresh_token)
+        connection.save()
+
+    oauth.forget_token(connection, oauth.CALENDAR)
+    try:
+        sync_busy(connection=connection)
+    except Exception as exc:  # the reason is already on the connection for auth failures
+        if connection.status != ConnectionStatus.ERROR:
+            connection.status = ConnectionStatus.ERROR
+            connection.last_error = str(exc)[:300]
+            connection.save(update_fields=["status", "last_error", "updated_at"])
+    connection.refresh_from_db()
+    return connection

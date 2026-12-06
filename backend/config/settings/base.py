@@ -633,3 +633,15 @@ MAIL_OAUTH_GOOGLE_CLIENT_SECRET = os.environ.get("MAIL_OAUTH_GOOGLE_CLIENT_SECRE
 MAIL_OAUTH_MICROSOFT_CLIENT_ID = os.environ.get("MAIL_OAUTH_MICROSOFT_CLIENT_ID", "")
 MAIL_OAUTH_MICROSOFT_CLIENT_SECRET = os.environ.get("MAIL_OAUTH_MICROSOFT_CLIENT_SECRET", "")
 MAIL_OAUTH_MICROSOFT_TENANT = os.environ.get("MAIL_OAUTH_MICROSOFT_TENANT", "common")
+
+# Calendar OAuth (PRD section 45): reading busy times from Google or Microsoft.
+# Its own app, apart from the mail one: calendar.freebusy is a sensitive scope
+# and mail.google.com is a restricted one, and a grant for one must never
+# carry the other. Blank means the button is not offered.
+CALENDAR_OAUTH_GOOGLE_CLIENT_ID = os.environ.get("CALENDAR_OAUTH_GOOGLE_CLIENT_ID", "")
+CALENDAR_OAUTH_GOOGLE_CLIENT_SECRET = os.environ.get("CALENDAR_OAUTH_GOOGLE_CLIENT_SECRET", "")
+CALENDAR_OAUTH_MICROSOFT_CLIENT_ID = os.environ.get("CALENDAR_OAUTH_MICROSOFT_CLIENT_ID", "")
+CALENDAR_OAUTH_MICROSOFT_CLIENT_SECRET = os.environ.get(
+    "CALENDAR_OAUTH_MICROSOFT_CLIENT_SECRET", ""
+)
+CALENDAR_OAUTH_MICROSOFT_TENANT = os.environ.get("CALENDAR_OAUTH_MICROSOFT_TENANT", "common")

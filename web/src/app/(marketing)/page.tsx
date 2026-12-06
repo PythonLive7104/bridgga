@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { SITE_NAME, SITE_URL } from "@/lib/site";
+
 import { Hero } from "@/components/marketing/hero";
 import { PipelineWalkthrough } from "@/components/marketing/pipeline-walkthrough";
 import {
@@ -36,9 +38,22 @@ export const metadata: Metadata = {
  * section owns its own content and layout, so reordering the page is a matter
  * of moving one line rather than untangling markup.
  */
+const STRUCTURED_DATA = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+    { "@type": "WebSite", name: SITE_NAME, url: SITE_URL },
+  ],
+};
+
 export default function HomePage() {
   return (
     <>
+      <script
+        type="application/ld+json"
+        // Static, built from constants above: nothing user-supplied reaches it.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
+      />
       <Hero />
       <ProblemSection />
       <ThreeQuestionsSection />

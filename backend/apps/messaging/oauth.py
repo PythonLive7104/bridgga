@@ -15,6 +15,10 @@ cache, never in the database.
 "restricted" at Google and need a security review. Sharing a client with login
 would hold sign-in hostage to that review.
 
+**Calendars use the same machinery** with ``purpose="calendar"``: a separate
+OAuth app (``CALENDAR_OAUTH_*``) and read-only scopes that expose busy times and
+nothing else, so a restricted mail scope is never attached to a calendar grant.
+
 Not yet run against Google or Microsoft: it is built from their documentation
 and tested with the HTTP calls replaced. See ``docs/deploy.md``.
 """
@@ -65,7 +69,14 @@ def redirect_uri() -> str:
     return f"{settings.PUBLIC_API_URL.rstrip('/')}/api/v1/messaging/oauth/callback"
 
 
-def app_for(provider: str) -> OAuthApp:
+MAIL = "mail"
+CALENDAR = "calendar"
+PURPOSES = (MAIL, CALENDAR)
+
+
+def app_for(provider: str, purpose: str = MAIL) -> OAuthApp:
+    if purpose == CALENDAR:
+        return _calendar_app(provider)
     if provider == MailboxProvider.GMAIL:
         return OAuthApp(
             provider=provider,
@@ -105,16 +116,63 @@ def app_for(provider: str) -> OAuthApp:
     raise NotConfigured(f"{provider!r} does not use OAuth.")
 
 
-def availability() -> dict[str, bool]:
+def _calendar_app(provider: str) -> OAuthApp:
+    """Busy times only. ``freebusy`` and ``ReadBasic`` return no titles, bodies or guests."""
+    if provider in ("google", MailboxProvider.GMAIL):
+        return OAuthApp(
+            provider="google",
+            authorize_url="https://accounts.google.com/o/oauth2/v2/auth",
+            token_url="https://oauth2.googleapis.com/token",  # noqa: S106
+            userinfo_url="https://openidconnect.googleapis.com/v1/userinfo",
+            scopes=("openid", "email", "https://www.googleapis.com/auth/calendar.freebusy"),
+            client_id=settings.CALENDAR_OAUTH_GOOGLE_CLIENT_ID,
+            client_secret=settings.CALENDAR_OAUTH_GOOGLE_CLIENT_SECRET,
+            smtp=("", 0),
+            imap=("", 0),
+            extra_authorize=(("access_type", "offline"), ("prompt", "consent")),
+        )
+    if provider == "microsoft":
+        tenant = settings.CALENDAR_OAUTH_MICROSOFT_TENANT or "common"
+        base = f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0"
+        return OAuthApp(
+            provider="microsoft",
+            authorize_url=f"{base}/authorize",
+            token_url=f"{base}/token",
+            userinfo_url="https://graph.microsoft.com/oidc/userinfo",
+            scopes=(
+                "openid",
+                "email",
+                "offline_access",
+                "https://graph.microsoft.com/Calendars.ReadBasic",
+            ),
+            client_id=settings.CALENDAR_OAUTH_MICROSOFT_CLIENT_ID,
+            client_secret=settings.CALENDAR_OAUTH_MICROSOFT_CLIENT_SECRET,
+            smtp=("", 0),
+            imap=("", 0),
+            extra_authorize=(("prompt", "select_account"),),
+        )
+    raise NotConfigured(f"{provider!r} is not a calendar that uses OAuth.")
+
+
+def availability(purpose: str = MAIL) -> dict[str, bool]:
+    if purpose == CALENDAR:
+        return {
+            "google": app_for("google", CALENDAR).configured,
+            "microsoft": app_for("microsoft", CALENDAR).configured,
+        }
     return {
         MailboxProvider.GMAIL: app_for(MailboxProvider.GMAIL).configured,
         MailboxProvider.MICROSOFT: app_for(MailboxProvider.MICROSOFT).configured,
     }
 
 
-def _require(provider: str) -> OAuthApp:
-    app = app_for(provider)
+def _require(provider: str, purpose: str = MAIL) -> OAuthApp:
+    app = app_for(provider, purpose)
     if not app.configured:
+        if purpose == CALENDAR:
+            raise NotConfigured(
+                f"{provider.title()} Calendar sign-in is not configured on this deployment."
+            )
         raise NotConfigured(
             f"{MailboxProvider(provider).label} sign-in is not configured on this deployment. "
             "You can connect the same mailbox over SMTP with an app password."
@@ -125,13 +183,14 @@ def _require(provider: str) -> OAuthApp:
 # --- the start of the flow ----------------------------------------------------
 
 
-def start(*, provider: str, organization_id: str, user_id: str) -> str:
+def start(*, provider: str, organization_id: str, user_id: str, purpose: str = MAIL) -> str:
     """The URL to send the customer's browser to."""
-    app = _require(provider)
+    app = _require(provider, purpose)
     nonce = secrets.token_urlsafe(16)
     cache.set(f"mail-oauth-nonce:{nonce}", 1, STATE_MAX_AGE)
     state = signing.dumps(
-        {"p": provider, "o": organization_id, "u": user_id, "n": nonce}, salt=STATE_SALT
+        {"p": provider, "o": organization_id, "u": user_id, "n": nonce, "k": purpose},
+        salt=STATE_SALT,
     )
     params = {
         "client_id": app.client_id,
@@ -149,6 +208,7 @@ class State:
     provider: str
     organization_id: str
     user_id: str
+    purpose: str = MAIL
 
 
 def read_state(token: str) -> State:
@@ -161,7 +221,12 @@ def read_state(token: str) -> State:
     if not cache.get(key):
         raise MailboxAuthError("This sign-in link was already used. Start again.")
     cache.delete(key)
-    return State(provider=data["p"], organization_id=data["o"], user_id=data["u"])
+    return State(
+        provider=data["p"],
+        organization_id=data["o"],
+        user_id=data["u"],
+        purpose=data.get("k", MAIL),
+    )
 
 
 # --- talking to the provider --------------------------------------------------
@@ -206,8 +271,8 @@ class Grant:
     expires_in: int
 
 
-def exchange_code(*, provider: str, code: str) -> Grant:
-    app = _require(provider)
+def exchange_code(*, provider: str, code: str, purpose: str = MAIL) -> Grant:
+    app = _require(provider, purpose)
     body = _post_form(
         app.token_url,
         {
@@ -232,13 +297,17 @@ def exchange_code(*, provider: str, code: str) -> Grant:
     return Grant(email, refresh, access, int(body.get("expires_in") or 3600))
 
 
-def access_token(mailbox: Any) -> str:
-    """A current access token, refreshed when the cached one is gone."""
-    key = f"mail-oauth-access:{mailbox.pk}"
+def access_token(mailbox: Any, purpose: str = MAIL) -> str:
+    """A current access token, refreshed when the cached one is gone.
+
+    ``mailbox`` is anything with ``pk``, ``provider``, ``get_secret`` and
+    ``set_secret``: a mailbox, or a calendar connection with ``purpose="calendar"``.
+    """
+    key = f"{purpose}-oauth-access:{mailbox.pk}"
     cached = cache.get(key)
     if cached:
         return cached
-    app = _require(mailbox.provider)
+    app = _require(mailbox.provider, purpose)
     refresh = mailbox.get_secret()
     if not refresh:
         raise MailboxAuthError("This mailbox has no stored sign-in. Reconnect it.")
@@ -263,8 +332,8 @@ def access_token(mailbox: Any) -> str:
     return token
 
 
-def forget_token(mailbox: Any) -> None:
-    cache.delete(f"mail-oauth-access:{mailbox.pk}")
+def forget_token(mailbox: Any, purpose: str = MAIL) -> None:
+    cache.delete(f"{purpose}-oauth-access:{mailbox.pk}")
 
 
 def xoauth2_string(user: str, token: str) -> str:
@@ -277,6 +346,8 @@ def xoauth2_b64(user: str, token: str) -> str:
 
 
 __all__ = [
+    "CALENDAR",
+    "MAIL",
     "Grant",
     "State",
     "access_token",

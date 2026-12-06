@@ -73,6 +73,7 @@ from apps.leads import tasks as tasks_leads
 from apps.leads.discovery import service as discovery_service
 from apps.leads.models import DiscoveryRun, ImportJob, ScoringProfile
 from apps.leads.scoring_models import default_weights
+from apps.meetings import services as meetings_services
 from apps.meetings.models import (
     BookingLink,
     CalendarConnection,
@@ -481,6 +482,43 @@ class MailboxViewSet(TenantScopedViewSet):
         return Response(s.MailboxSerializer(mailbox).data)
 
 
+class PublicPlansView(APIView):
+    """The plans a visitor can choose between, for the pricing page (PRD section 68).
+
+    Open, and read from the same rows billing charges from, so the price on
+    the public page cannot drift from the price on the invoice. Returns only
+    what a buyer is shown: not the AI budget, which is an internal control,
+    and not the credit count, which buys nothing yet.
+    """
+
+    permission_classes = [AllowAny]
+    authentication_classes: list[Any] = []
+    throttle_classes = [AnonBurstThrottle]
+
+    @extend_schema(responses={200: {"type": "object"}})
+    def get(self, request: Request) -> Response:
+        from apps.billing.models import Plan
+
+        plans = Plan.objects.filter(is_public=True).order_by("sort_order", "monthly_price_minor")
+        return Response(
+            {
+                "plans": [
+                    {
+                        "tier": plan.tier,
+                        "name": plan.name,
+                        "description": plan.description,
+                        "monthly_price_minor": plan.monthly_price_minor,
+                        "currency": plan.currency,
+                        "max_seats": plan.max_seats,
+                        "max_workspaces": plan.max_workspaces,
+                        "max_prospects_per_month": plan.max_prospects_per_month,
+                    }
+                    for plan in plans
+                ]
+            }
+        )
+
+
 class MailboxOAuthStartView(APIView):
     """Begin connecting a Gmail or Microsoft 365 mailbox (PRD section 39).
 
@@ -494,18 +532,26 @@ class MailboxOAuthStartView(APIView):
 
     @extend_schema(responses={200: {"type": "object"}})
     def get(self, request: Request) -> Response:
-        return Response(mail_oauth.availability())
+        purpose = request.query_params.get("purpose", mail_oauth.MAIL)
+        if purpose not in mail_oauth.PURPOSES:
+            raise ValidationError({"purpose": ["Choose mail or calendar."]})
+        return Response(mail_oauth.availability(purpose))
 
     @extend_schema(request=OpenApiTypes.OBJECT, responses={200: {"type": "object"}})
     def post(self, request: Request) -> Response:
         provider = str(request.data.get("provider", ""))
-        if provider not in {"gmail", "microsoft"}:
-            raise ValidationError({"provider": ["Choose gmail or microsoft."]})
+        purpose = str(request.data.get("purpose", mail_oauth.MAIL))
+        allowed = (
+            {"google", "microsoft"} if purpose == mail_oauth.CALENDAR else {"gmail", "microsoft"}
+        )
+        if purpose not in mail_oauth.PURPOSES or provider not in allowed:
+            raise ValidationError({"provider": [f"Choose one of: {', '.join(sorted(allowed))}."]})
         try:
             url = mail_oauth.start(
                 provider=provider,
                 organization_id=str(request.organization.public_id),
                 user_id=str(request.user.public_id),
+                purpose=purpose,
             )
         except MailboxError as exc:
             raise ValidationError({"detail": [str(exc)]}) from exc
@@ -528,9 +574,11 @@ class MailboxOAuthCallbackView(APIView):
     def get(self, request: Request) -> Any:
         from django.http import HttpResponseRedirect
 
+        landing = "integrations"
+
         def back(outcome: str, message: str = "") -> Any:
             query = urlencode({"oauth": outcome, "message": message[:200]})
-            return HttpResponseRedirect(f"{settings.FRONTEND_URL}/integrations?{query}")
+            return HttpResponseRedirect(f"{settings.FRONTEND_URL}/{landing}?{query}")
 
         if request.query_params.get("error"):
             return back("error", "The provider did not grant access.")
@@ -540,10 +588,27 @@ class MailboxOAuthCallbackView(APIView):
         try:
             state = mail_oauth.read_state(request.query_params.get("state", ""))
             organization = Organization.objects.get(public_id=state.organization_id)
-            grant = mail_oauth.exchange_code(provider=state.provider, code=code)
-            mailbox = messaging_services.connect_oauth(
-                organization=organization, provider=state.provider, grant=grant
+            user = get_user_model().objects.filter(public_id=state.user_id).first()
+            grant = mail_oauth.exchange_code(
+                provider=state.provider, code=code, purpose=state.purpose
             )
+            if state.purpose == mail_oauth.CALENDAR:
+                landing = "meetings"
+                connection = meetings_services.connect_calendar_oauth(
+                    organization=organization, user=user, provider=state.provider, grant=grant
+                )
+                target, label, ok = (
+                    connection,
+                    connection.calendar_name,
+                    connection.status == "connected",
+                )
+                failure = connection.last_error or "The calendar could not be read."
+            else:
+                mailbox = messaging_services.connect_oauth(
+                    organization=organization, provider=state.provider, grant=grant
+                )
+                target, label, ok = mailbox, mailbox.email_address, mailbox.status == "connected"
+                failure = mailbox.last_error or "The mailbox could not be verified."
         except (MailboxError, Organization.DoesNotExist) as exc:
             return back(
                 "error", str(exc) if isinstance(exc, MailboxError) else "Unknown workspace."
@@ -552,18 +617,12 @@ class MailboxOAuthCallbackView(APIView):
         record_audit(
             organization=organization,
             action=AuditAction.INTEGRATION_CREATED,
-            actor=get_user_model().objects.filter(public_id=state.user_id).first(),
-            target=mailbox,
-            metadata={
-                "provider": mailbox.provider,
-                "address": mailbox.email_address,
-                "oauth": True,
-            },
+            actor=user,
+            target=target,
+            metadata={"provider": state.provider, "address": label, "oauth": True},
             request=request,
         )
-        if mailbox.status != "connected":
-            return back("error", mailbox.last_error or "The mailbox could not be verified.")
-        return back("connected", mailbox.email_address)
+        return back("connected", label) if ok else back("error", failure)
 
 
 class DomainCheckView(APIView):
@@ -3488,6 +3547,13 @@ class CalendarConnectionViewSet(TenantScopedViewSet):
                         f"{capability.label} cannot be connected yet. {capability.blocked_by}"
                     )
                 }
+            )
+
+        if provider in {"google", "microsoft"}:
+            # Reached only by signing in: a row created here would have no
+            # credential and could never read a calendar.
+            raise ValidationError(
+                {"provider": f"{capability.label} is connected by signing in, not by this form."}
             )
 
         connection = serializer.save(organization=self.request.organization, user=self.request.user)

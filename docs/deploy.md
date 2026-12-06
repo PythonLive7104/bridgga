@@ -162,3 +162,16 @@ Off until configured. Register one OAuth app at each provider, with the redirect
 - First walk-through: connect your own mailbox, send one message to yourself, reply, and
   confirm the reply appears in the inbox within five minutes.
 
+## Google and Microsoft calendar sign-in
+
+Off until configured, and a separate app from the mail one. Redirect URI is the same,
+`{PUBLIC_API_URL}/api/v1/messaging/oauth/callback`. Set `CALENDAR_OAUTH_GOOGLE_CLIENT_ID` /
+`_SECRET` and `CALENDAR_OAUTH_MICROSOFT_CLIENT_ID` / `_SECRET` (and
+`CALENDAR_OAUTH_MICROSOFT_TENANT` if not `common`).
+
+- Google scope: `https://www.googleapis.com/auth/calendar.freebusy` (sensitive, not restricted).
+- Microsoft scope: `Calendars.ReadBasic` and `offline_access`.
+- First walk-through: connect your calendar on `/meetings`, add an event, run the
+  `sync_calendars` task (or wait for the beat), and confirm that time disappears from
+  your booking page.
+

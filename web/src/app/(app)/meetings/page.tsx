@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import { CalendarConnect } from "@/components/meetings/calendar-connect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -406,6 +407,8 @@ export default function MeetingsPage() {
               )}
             </CardContent>
           </Card>
+
+          <CalendarConnect />
 
           {blockedProviders.length > 0 ? (
             <Card>

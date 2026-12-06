@@ -30,10 +30,12 @@ for a feature it does not need.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import datetime, timedelta
+import re
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
+import httpx
 import structlog
 
 from apps.meetings.models import CalendarProvider
@@ -129,7 +131,23 @@ CAPABILITIES: dict[str, Capability] = {
 
 
 def describe(provider: str) -> Capability:
-    return CAPABILITIES[provider]
+    """What a provider can do on *this* deployment.
+
+    Google and Microsoft become available the moment their OAuth app is
+    configured, so the answer is computed rather than frozen at import.
+    """
+    capability = CAPABILITIES[provider]
+    if provider in {CalendarProvider.GOOGLE, CalendarProvider.MICROSOFT}:
+        from apps.messaging import oauth
+
+        if oauth.availability(oauth.CALENDAR)[provider]:
+            return replace(
+                capability,
+                available=True,
+                blocked_by="",
+                how_to_connect="Sign in, and the product reads when you are busy. Nothing else.",
+            )
+    return capability
 
 
 def catalogue() -> list[dict[str, Any]]:
@@ -137,7 +155,8 @@ def catalogue() -> list[dict[str, Any]]:
     return [
         capability.as_dict()
         for capability in sorted(
-            CAPABILITIES.values(), key=lambda item: (not item.available, item.label)
+            (describe(key) for key in CAPABILITIES),
+            key=lambda item: (not item.available, item.label),
         )
     ]
 
@@ -188,6 +207,113 @@ class StubCalendar:
         return [item for item in self._busy if item.starts_at < end and start < item.ends_at]
 
 
+_TIME_FRACTION = re.compile(r"(\.\d{6})\d+")
+
+
+def _parse_time(value: str) -> datetime:
+    """An ISO time as an aware UTC datetime.
+
+    Microsoft sends seven fractional digits and, with the UTC preference, no
+    offset. Both are normalised here so nothing downstream has to know.
+    """
+    text = _TIME_FRACTION.sub(r"\1", value.strip())
+    parsed = datetime.fromisoformat(text)
+    return parsed.replace(tzinfo=UTC) if parsed.tzinfo is None else parsed.astimezone(UTC)
+
+
+def _json(method: str, url: str, token: str, **kwargs: Any) -> dict[str, Any]:
+    from apps.messaging.providers.base import MailboxAuthError, MailboxUnavailable
+
+    try:
+        response = httpx.request(
+            method,
+            url,
+            headers={"Authorization": f"Bearer {token}", **kwargs.pop("headers", {})},
+            timeout=15.0,
+            **kwargs,
+        )
+    except httpx.HTTPError as exc:
+        raise MailboxUnavailable(f"Could not reach the calendar provider: {exc}") from exc
+    if response.status_code in (401, 403):
+        raise MailboxAuthError("The calendar provider refused access. Reconnect this calendar.")
+    if response.status_code >= 400:
+        raise MailboxUnavailable(f"The calendar provider failed ({response.status_code}).")
+    return response.json()
+
+
+class GoogleCalendar:
+    """Busy periods from Google's free/busy endpoint, which returns no event details."""
+
+    name = "google"
+
+    def busy(self, *, connection: Any, start: datetime, end: datetime) -> list[Busy]:
+        from apps.messaging import oauth
+
+        token = oauth.access_token(connection, oauth.CALENDAR)
+        calendar_id = connection.external_id or "primary"
+        body = _json(
+            "POST",
+            "https://www.googleapis.com/calendar/v3/freeBusy",
+            token,
+            json={
+                "timeMin": start.astimezone(UTC).isoformat(),
+                "timeMax": end.astimezone(UTC).isoformat(),
+                "items": [{"id": calendar_id}],
+            },
+        )
+        calendar = (body.get("calendars") or {}).get(calendar_id) or {}
+        if calendar.get("errors"):
+            raise NotImplementedError("Google could not read this calendar's busy times.")
+        return [
+            Busy(_parse_time(item["start"]), _parse_time(item["end"]))
+            for item in calendar.get("busy", [])
+        ]
+
+
+class MicrosoftCalendar:
+    """Busy periods from Microsoft Graph, selecting only times and status."""
+
+    name = "microsoft"
+    MAX_PAGES = 10
+    #: Statuses that do not stop somebody taking a meeting.
+    FREE = frozenset({"free", "workingElsewhere"})
+
+    def busy(self, *, connection: Any, start: datetime, end: datetime) -> list[Busy]:
+        from apps.messaging import oauth
+
+        token = oauth.access_token(connection, oauth.CALENDAR)
+        url: str | None = "https://graph.microsoft.com/v1.0/me/calendarView"
+        params: dict[str, str] | None = {
+            "startDateTime": start.astimezone(UTC).isoformat(),
+            "endDateTime": end.astimezone(UTC).isoformat(),
+            "$select": "start,end,showAs,isCancelled",
+            "$top": "100",
+        }
+        found: list[Busy] = []
+        for _ in range(self.MAX_PAGES):
+            if url is None:
+                break
+            page = _json(
+                "GET", url, token, params=params, headers={"Prefer": 'outlook.timezone="UTC"'}
+            )
+            for item in page.get("value", []):
+                if item.get("isCancelled") or item.get("showAs") in self.FREE:
+                    continue
+                found.append(
+                    Busy(
+                        _parse_time(item["start"]["dateTime"]),
+                        _parse_time(item["end"]["dateTime"]),
+                    )
+                )
+            url, params = page.get("@odata.nextLink"), None
+        else:
+            # Ran out of pages with more to read. Claiming "free" on a partial
+            # read is the one mistake this module must not make.
+            if url is not None:
+                raise NotImplementedError("This calendar has too many events to read safely.")
+        return found
+
+
 def client_for(provider: str) -> CalendarClient:
     """The adapter for a provider, or one that refuses and explains.
 
@@ -197,6 +323,8 @@ def client_for(provider: str) -> CalendarClient:
     bookings arrive by webhook.
     """
     if provider in {CalendarProvider.GOOGLE, CalendarProvider.MICROSOFT}:
+        if describe(provider).available:
+            return GoogleCalendar() if provider == CalendarProvider.GOOGLE else MicrosoftCalendar()
         return UnavailableProvider(provider)
     if provider in {CalendarProvider.CALENDLY, CalendarProvider.CALCOM}:
         return UnavailableProvider(provider)
@@ -221,6 +349,7 @@ def sync_busy(
 
     from apps.common.tenancy import tenant_context
     from apps.meetings.models import BusyBlock, ConnectionStatus
+    from apps.messaging.providers.base import MailboxAuthError
 
     now = now or django_timezone.now()
     start, end = now, now + timedelta(days=days)
@@ -228,6 +357,12 @@ def sync_busy(
 
     try:
         blocks = client.busy(connection=connection, start=start, end=end)
+    except MailboxAuthError as exc:
+        # A revoked grant will not heal itself: say so on the connection.
+        connection.status = ConnectionStatus.ERROR
+        connection.last_error = str(exc)[:300]
+        connection.save(update_fields=["status", "last_error", "updated_at"])
+        raise
     except NotImplementedError as exc:
         connection.status = ConnectionStatus.ERROR
         connection.last_error = str(exc)[:300]
@@ -266,6 +401,8 @@ __all__ = [
     "Busy",
     "CalendarClient",
     "Capability",
+    "GoogleCalendar",
+    "MicrosoftCalendar",
     "StubCalendar",
     "UnavailableProvider",
     "catalogue",

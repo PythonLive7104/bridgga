@@ -11,10 +11,10 @@ import { ThemeToggle } from "@/components/theme-toggle";
  * hero below the fold.
  */
 const NAV = [
-  { href: "/product", label: "Product" },
-  { href: "/customers", label: "Customers" },
+  { href: "/#how-it-works", label: "How it works" },
   { href: "/pricing", label: "Pricing" },
-  { href: "/resources", label: "Resources" },
+  { href: "/tools/website-audit", label: "Free audit" },
+  { href: "/trust", label: "Trust" },
 ];
 
 export function SiteHeader() {

@@ -29,7 +29,7 @@ drives the whole API from signup to revenue. It runs on the stub AI provider.
 | 16 | Receive replies | Done in code | E2E 12 (webhook and inbound parsing). The reply-sync job was **never scheduled until 4.10 added the beat schedule**; it is now. Untested against a live inbox. |
 | 17 | Replies classified | Done on the stub | E2E 13; 44 labelled evaluation cases exist, but accuracy is only measurable with a real model. |
 | 18 | Qualify a prospect | Done | E2E 14; qualification is a stage property, never a stage name. |
-| 19 | Book a meeting | Done | E2E 15; public `/book/[slug]`. Google and Microsoft calendar sync are not connectable (same OAuth wall). |
+| 19 | Book a meeting | Done | E2E 15; public `/book/[slug]`. Google and Microsoft calendar sign-in is built (ADR 0032, busy times only) but has never run against either, and stays hidden until their OAuth apps are registered. |
 | 20 | Create an opportunity | Done | E2E 14; `/pipeline`, `/opportunities`. |
 | 21 | Mark a deal won | Done | E2E 16. |
 | 22 | Record revenue | Done | E2E 17; `/revenue`, `/customers`. |
