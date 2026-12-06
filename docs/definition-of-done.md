@@ -24,7 +24,7 @@ drives the whole API from signup to revenue. It runs on the stub AI provider.
 | 11 | View buying signals | Done | `/signals`, and the strongest signal on each prospect row. |
 | 12 | Generate AI research | Done on the stub | E2E 7-8; sources and confidence are shown, not just prose. |
 | 13 | Create personalized outreach | Done on the stub | E2E 9-10; every message is checked against the research it claims. |
-| 14 | Connect an email account | Done for SMTP/IMAP | `/integrations`, with verify and the SPF/DKIM/DMARC check. **Gmail and Microsoft accounts cannot be connected yet** (they need an OAuth app verified at a public domain). Never run against a real mailbox. |
+| 14 | Connect an email account | Done for SMTP/IMAP | `/integrations`, with verify and the SPF/DKIM/DMARC check. **Gmail and Microsoft sign-in is built (2026-12-06, ADR 0031) but has never run against Google or Microsoft**, and stays hidden until their OAuth apps are registered. Never run against a real mailbox. |
 | 15 | Launch a compliant campaign | Done | E2E 9-11; pre-launch panel blocks on missing postal address, suppression, region rules. |
 | 16 | Receive replies | Done in code | E2E 12 (webhook and inbound parsing). The reply-sync job was **never scheduled until 4.10 added the beat schedule**; it is now. Untested against a live inbox. |
 | 17 | Replies classified | Done on the stub | E2E 13; 44 labelled evaluation cases exist, but accuracy is only measurable with a real model. |

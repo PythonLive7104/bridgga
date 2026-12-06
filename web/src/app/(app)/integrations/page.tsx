@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import { OAuthConnect } from "@/components/integrations/oauth-connect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -74,7 +75,7 @@ const STATUS_TONE: Record<
   paused: "cold",
 };
 
-/** Providers that connect with a pasted key. The OAuth two are not here. */
+/** Providers that connect with a pasted key. The OAuth two have their own card. */
 const PROVIDERS = [
   { value: "resend", label: "Resend", hint: "Paste an API key beginning re_" },
   { value: "sendgrid", label: "SendGrid", hint: "Paste an API key beginning SG." },
@@ -541,19 +542,7 @@ export default function IntegrationsPage() {
             mailboxes.map((mailbox) => <MailboxCard key={mailbox.id} mailbox={mailbox} />)
           )}
 
-          {/* The two that cannot be connected, named rather than missing.
-              A gap in the provider list is a question; this is an answer. */}
-          <Card>
-            <CardContent className="p-4 text-xs text-fg-subtle">
-              <p className="mb-1 font-medium text-fg-muted">Gmail and Microsoft 365</p>
-              <p>
-                Not connectable yet. Both need an OAuth app registration, which needs a
-                verified application at a public domain — and nothing is deployed yet.
-                Until then they work as ordinary SMTP: use the &ldquo;Any SMTP
-                server&rdquo; option with an app password.
-              </p>
-            </CardContent>
-          </Card>
+          <OAuthConnect />
         </div>
 
         <Budget />

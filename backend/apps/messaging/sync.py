@@ -47,6 +47,7 @@ from django.utils import timezone
 
 from apps.messaging.inbound import Inbound
 from apps.messaging.models import OAUTH_PROVIDERS, MailboxProvider
+from apps.messaging.providers.base import MailboxError
 
 logger = structlog.get_logger(__name__)
 
@@ -194,6 +195,7 @@ def fetch_imap(
     if not host:
         raise SyncError("No IMAP host is configured for this mailbox.")
 
+    use_oauth = mailbox.provider in OAUTH_PROVIDERS
     secret = mailbox.get_secret()
     if not secret:
         raise SyncError("The mailbox has no stored credential.")
@@ -208,7 +210,16 @@ def fetch_imap(
 
     try:
         try:
-            connection.login(mailbox.username or mailbox.email_address, secret)
+            if use_oauth:
+                from apps.messaging import oauth
+
+                token = oauth.access_token(mailbox)
+                login = oauth.xoauth2_string(mailbox.email_address, token).encode()
+                connection.authenticate("XOAUTH2", lambda _: login)
+            else:
+                connection.login(mailbox.username or mailbox.email_address, secret)
+        except MailboxError as exc:
+            raise SyncError(str(exc)) from exc
         except imaplib.IMAP4.error as exc:
             raise SyncError(f"The server rejected the credentials: {exc}") from exc
 
@@ -243,11 +254,17 @@ def fetch_imap(
     return results
 
 
+def _oauth_configured(provider: str) -> bool:
+    from apps.messaging import oauth
+
+    return oauth.app_for(provider).configured
+
+
 def fetch(
     *, mailbox: Any, since: datetime | None = None, limit: int = MAX_PER_RUN
 ) -> list[Inbound]:
     """Read replies for this mailbox from whichever source it supports."""
-    if mailbox.provider in OAUTH_PROVIDERS:
+    if mailbox.provider in OAUTH_PROVIDERS and not _oauth_configured(mailbox.provider):
         label = MailboxProvider(mailbox.provider).label
         raise NotConfigured(
             f"Reading replies from {label} needs an OAuth app registration, which "

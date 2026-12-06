@@ -74,6 +74,42 @@ def verify_mailbox(*, mailbox: MailboxConnection, provider: Any = None) -> Mailb
     return mailbox
 
 
+def connect_oauth(*, organization: Any, provider: str, grant: Any) -> MailboxConnection:
+    """Create or re-authorise the mailbox a customer just signed in to.
+
+    Re-signing in to an address that is already connected replaces its
+    credential and keeps everything else (limits, history, warmup), which is
+    how a customer repairs a mailbox whose access was revoked.
+    """
+    from django.utils import timezone as tz
+
+    with tenant_context(organization=organization):
+        mailbox = MailboxConnection.objects.filter(
+            organization=organization, email_address=grant.email
+        ).first()
+        created = mailbox is None
+        if mailbox is None:
+            mailbox = MailboxConnection(
+                organization=organization,
+                email_address=grant.email,
+                # A new connection ramps up: a mailbox that suddenly sends
+                # hundreds a day is flagged whatever its age.
+                warmup_started_on=tz.localdate(),
+            )
+        mailbox.provider = provider
+        mailbox.status = MailboxStatus.PENDING
+        mailbox.set_secret(grant.refresh_token)
+        mailbox.save()
+
+    from apps.messaging import oauth
+
+    oauth.forget_token(mailbox)
+    verify_mailbox(mailbox=mailbox)
+    mailbox.refresh_from_db()
+    mailbox._created = created  # type: ignore[attr-defined]
+    return mailbox
+
+
 def refresh_domain_report(*, mailbox: MailboxConnection, **kwargs: Any) -> MailboxConnection:
     """Re-read what the sending domain publishes (PRD section 39)."""
     report = check_domain(mailbox.domain, provider=mailbox.provider, **kwargs)
@@ -85,4 +121,4 @@ def refresh_domain_report(*, mailbox: MailboxConnection, **kwargs: Any) -> Mailb
     return mailbox
 
 
-__all__ = ["apply_provider_defaults", "refresh_domain_report", "verify_mailbox"]
+__all__ = ["apply_provider_defaults", "connect_oauth", "refresh_domain_report", "verify_mailbox"]

@@ -147,3 +147,18 @@ Off by default. `PROSPECT_PROVIDER` takes the dotted path of a class implementin
 been reviewed (PRD section 61). `PROSPECT_PROVIDER=sample` with `PROSPECT_ALLOW_SAMPLE=1`
 returns invented companies; use it for demos only, never on a customer-facing host.
 Limits: `DISCOVERY_MAX_PER_RUN` (100) and `DISCOVERY_DAILY_LIMIT` per organization (500).
+
+## Gmail and Microsoft 365 sign-in
+
+Off until configured. Register one OAuth app at each provider, with the redirect URI
+`{PUBLIC_API_URL}/api/v1/messaging/oauth/callback`, then set
+`MAIL_OAUTH_GOOGLE_CLIENT_ID` / `_SECRET` and `MAIL_OAUTH_MICROSOFT_CLIENT_ID` / `_SECRET`
+(and `MAIL_OAUTH_MICROSOFT_TENANT` if not `common`).
+
+- Google scope: `https://mail.google.com/` (restricted: verification and a security
+  assessment are needed beyond 100 users; use "Testing" mode with named testers first).
+- Microsoft scopes: `SMTP.Send`, `IMAP.AccessAsUser.All`, `offline_access`. A tenant admin
+  may have to enable SMTP AUTH for the mailbox.
+- First walk-through: connect your own mailbox, send one message to yourself, reply, and
+  confirm the reply appears in the inbox within five minutes.
+

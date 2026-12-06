@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import urlencode
 
 import structlog
+from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
@@ -76,8 +79,10 @@ from apps.meetings.models import (
     MeetingStatus,
 )
 from apps.messaging import dns_checks
+from apps.messaging import oauth as mail_oauth
 from apps.messaging import services as messaging_services
 from apps.messaging.models import Conversation, MailboxConnection
+from apps.messaging.providers.base import MailboxError
 from apps.organizations import onboarding as onboarding_state
 from apps.organizations import services
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
@@ -473,6 +478,91 @@ class MailboxViewSet(TenantScopedViewSet):
         """Re-read the domain's SPF, DKIM and DMARC records."""
         mailbox = messaging_services.refresh_domain_report(mailbox=self.get_object())
         return Response(s.MailboxSerializer(mailbox).data)
+
+
+class MailboxOAuthStartView(APIView):
+    """Begin connecting a Gmail or Microsoft 365 mailbox (PRD section 39).
+
+    Returns the provider's sign-in URL for the SPA to send the browser to. The
+    state in it carries the organization and the person, signed and single
+    use, because the callback arrives from the provider with no session.
+    """
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.INTEGRATION_MANAGE
+
+    @extend_schema(responses={200: {"type": "object"}})
+    def get(self, request: Request) -> Response:
+        return Response(mail_oauth.availability())
+
+    @extend_schema(request={"type": "object"}, responses={200: {"type": "object"}})
+    def post(self, request: Request) -> Response:
+        provider = str(request.data.get("provider", ""))
+        if provider not in {"gmail", "microsoft"}:
+            raise ValidationError({"provider": ["Choose gmail or microsoft."]})
+        try:
+            url = mail_oauth.start(
+                provider=provider,
+                organization_id=str(request.organization.public_id),
+                user_id=str(request.user.public_id),
+            )
+        except MailboxError as exc:
+            raise ValidationError({"detail": [str(exc)]}) from exc
+        return Response({"url": url})
+
+
+class MailboxOAuthCallbackView(APIView):
+    """Where Google or Microsoft sends the browser back (PRD section 39).
+
+    Open, by necessity: it is reached by a redirect with no session. The
+    signed, single-use ``state`` is what authorises it, and it can only attach
+    a mailbox to the organization that started the flow. Always ends in a
+    redirect to the SPA, never a JSON body, because a person is looking at it.
+    """
+
+    authentication_classes: list = []
+    permission_classes: list = []
+
+    @extend_schema(exclude=True)
+    def get(self, request: Request) -> Any:
+        from django.http import HttpResponseRedirect
+
+        def back(outcome: str, message: str = "") -> Any:
+            query = urlencode({"oauth": outcome, "message": message[:200]})
+            return HttpResponseRedirect(f"{settings.FRONTEND_URL}/integrations?{query}")
+
+        if request.query_params.get("error"):
+            return back("error", "The provider did not grant access.")
+        code = request.query_params.get("code", "")
+        if not code:
+            return back("error", "The provider sent no authorisation code.")
+        try:
+            state = mail_oauth.read_state(request.query_params.get("state", ""))
+            organization = Organization.objects.get(public_id=state.organization_id)
+            grant = mail_oauth.exchange_code(provider=state.provider, code=code)
+            mailbox = messaging_services.connect_oauth(
+                organization=organization, provider=state.provider, grant=grant
+            )
+        except (MailboxError, Organization.DoesNotExist) as exc:
+            return back(
+                "error", str(exc) if isinstance(exc, MailboxError) else "Unknown workspace."
+            )
+
+        record_audit(
+            organization=organization,
+            action=AuditAction.INTEGRATION_CREATED,
+            actor=get_user_model().objects.filter(public_id=state.user_id).first(),
+            target=mailbox,
+            metadata={
+                "provider": mailbox.provider,
+                "address": mailbox.email_address,
+                "oauth": True,
+            },
+            request=request,
+        )
+        if mailbox.status != "connected":
+            return back("error", mailbox.last_error or "The mailbox could not be verified.")
+        return back("connected", mailbox.email_address)
 
 
 class DomainCheckView(APIView):

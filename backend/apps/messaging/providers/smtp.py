@@ -29,6 +29,7 @@ from typing import Any
 
 import structlog
 
+from apps.messaging.models import OAUTH_PROVIDERS
 from apps.messaging.providers.base import (
     EmailProvider,
     MailboxAuthError,
@@ -47,7 +48,14 @@ class SmtpProvider(EmailProvider):
     name = "smtp"
 
     def _connect(self, mailbox: Any) -> smtplib.SMTP:
-        host, port = mailbox.host, mailbox.port
+        oauth_app = None
+        if mailbox.provider in OAUTH_PROVIDERS:
+            from apps.messaging import oauth
+
+            oauth_app = oauth.app_for(mailbox.provider)
+            host, port = oauth_app.smtp
+        else:
+            host, port = mailbox.host, mailbox.port
         if not host:
             raise MailboxError("No SMTP host configured for this mailbox.")
 
@@ -60,10 +68,13 @@ class SmtpProvider(EmailProvider):
                 )
             else:
                 connection = smtplib.SMTP(host, port, timeout=SMTP_TIMEOUT)
-                if mailbox.use_tls:
+                if mailbox.use_tls or oauth_app is not None:
                     connection.starttls(context=ssl.create_default_context())
         except (OSError, smtplib.SMTPException) as exc:
             raise MailboxUnavailable(f"Could not reach {host}:{port} -- {exc}") from exc
+
+        if oauth_app is not None:
+            return self._login_oauth(connection, mailbox)
 
         secret = mailbox.get_secret()
         if mailbox.username and secret:
@@ -81,6 +92,29 @@ class SmtpProvider(EmailProvider):
                 raise MailboxUnavailable(f"The server refused the login attempt: {exc}") from exc
 
         return connection
+
+    @staticmethod
+    def _login_oauth(connection: smtplib.SMTP, mailbox: Any) -> smtplib.SMTP:
+        """Authenticate with XOAUTH2, retrying once on a stale cached token."""
+        from apps.messaging import oauth
+
+        for attempt in (1, 2):
+            token = oauth.access_token(mailbox)
+            code, _ = connection.docmd(
+                "AUTH", "XOAUTH2 " + oauth.xoauth2_b64(mailbox.email_address, token)
+            )
+            if code == 235:
+                return connection
+            if code == 334:
+                # The server sends a JSON error and wants an empty line back.
+                connection.docmd("")
+            oauth.forget_token(mailbox)
+            if attempt == 2:
+                connection.close()
+                raise MailboxAuthError(
+                    "The provider rejected this mailbox's sign-in. Reconnect it."
+                )
+        raise AssertionError("unreachable")  # pragma: no cover
 
     def verify(self, mailbox: Any) -> None:
         """Open a connection and authenticate, then hang up without sending.

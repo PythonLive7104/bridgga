@@ -44,18 +44,20 @@ def sync_replies(self, mailbox_id: int) -> dict[str, object]:
 def sync_all_replies(self) -> dict[str, object]:
     """Read every connected mailbox that can be read.
 
-    Skips the OAuth providers rather than failing on them: until the app
-    registration exists, Gmail and Microsoft have no readable source, and
-    logging the same refusal every five minutes would bury the real errors.
+    Skips an OAuth provider whose app is not configured on this deployment,
+    rather than failing on it: it has no readable source, and logging the same
+    refusal every five minutes would bury the real errors.
     """
-    from apps.messaging import sync
-    from apps.messaging.models import OAUTH_PROVIDERS, MailboxConnection, MailboxStatus
+    from apps.messaging import oauth, sync
+    from apps.messaging.models import MailboxConnection, MailboxStatus
+
+    unreadable = [p for p, ok in oauth.availability().items() if not ok]
 
     totals: dict[str, int] = {"mailboxes": 0, "stored": 0, "replies": 0, "errors": 0}
     with unscoped():
         for mailbox in (
             MailboxConnection.all_objects.filter(status=MailboxStatus.CONNECTED)
-            .exclude(provider__in=OAUTH_PROVIDERS)
+            .exclude(provider__in=unreadable)
             .select_related("organization")
         ):
             totals["mailboxes"] += 1

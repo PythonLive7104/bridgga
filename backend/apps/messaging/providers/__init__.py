@@ -61,6 +61,10 @@ def provider_for(mailbox: Any) -> EmailProvider:
     if mailbox.provider in SMTP_PROVIDERS:
         return SmtpProvider()
     if mailbox.provider in OAUTH_PROVIDERS:
+        from apps.messaging import oauth
+
+        if oauth.app_for(mailbox.provider).configured:
+            return SmtpProvider()
         return OAuthPending(mailbox.provider)
     raise MailboxError(f"No provider implementation for {mailbox.provider!r}.")
 

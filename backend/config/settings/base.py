@@ -389,15 +389,24 @@ CELERY_BEAT_SCHEDULE = {
     "plan-running-campaigns": {"task": "apps.campaigns.tasks.plan_all_running", "schedule": 300.0},
     # Inbound: replies, then their labels.
     "sync-replies": {"task": "apps.messaging.tasks.sync_all_replies", "schedule": 300.0},
-    "classify-replies": {"task": "apps.messaging.tasks.classify_pending_replies", "schedule": 300.0},
+    "classify-replies": {
+        "task": "apps.messaging.tasks.classify_pending_replies",
+        "schedule": 300.0,
+    },
     # Meetings.
-    "send-meeting-reminders": {"task": "apps.meetings.tasks.send_meeting_reminders", "schedule": 300.0},
+    "send-meeting-reminders": {
+        "task": "apps.meetings.tasks.send_meeting_reminders",
+        "schedule": 300.0,
+    },
     "close-past-meetings": {"task": "apps.meetings.tasks.close_past_meetings", "schedule": 900.0},
     "sync-calendars": {"task": "apps.meetings.tasks.sync_calendars", "schedule": 900.0},
     # Trust and safety, then the numbers.
     "abuse-sweep": {"task": "apps.compliance.tasks.sweep_all", "schedule": 3600.0},
     "daily-snapshot": {"task": "apps.analytics.tasks.snapshot_all", "schedule": 86400.0},
-    "prune-old-signals": {"task": "apps.companies.tasks.prune_expired_signals", "schedule": 86400.0},
+    "prune-old-signals": {
+        "task": "apps.companies.tasks.prune_expired_signals",
+        "schedule": 86400.0,
+    },
     # Renewals, retries and lapses. Hourly: a retry is allowed once a day and a
     # renewal is idempotent, so more often would only add load.
     "renew-subscriptions": {"task": "apps.billing.tasks.renew_due", "schedule": 3600.0},
@@ -611,3 +620,16 @@ PROSPECT_ALLOW_SAMPLE = env("PROSPECT_ALLOW_SAMPLE", "") == "1"
 # Companies a single run may add, and a day's total per organization.
 DISCOVERY_MAX_PER_RUN = int(env("DISCOVERY_MAX_PER_RUN", "100"))
 DISCOVERY_DAILY_LIMIT = int(env("DISCOVERY_DAILY_LIMIT", "500"))
+
+# --------------------------------------------------------------------------- #
+# Mailbox OAuth (PRD section 39): connecting Gmail and Microsoft 365
+# --------------------------------------------------------------------------- #
+
+# A different app from the sign-in client above. Mail scopes are "restricted"
+# at Google and need a security review; sharing a client would tie sign-in to
+# that review. Blank means the button is not offered.
+MAIL_OAUTH_GOOGLE_CLIENT_ID = os.environ.get("MAIL_OAUTH_GOOGLE_CLIENT_ID", "")
+MAIL_OAUTH_GOOGLE_CLIENT_SECRET = os.environ.get("MAIL_OAUTH_GOOGLE_CLIENT_SECRET", "")
+MAIL_OAUTH_MICROSOFT_CLIENT_ID = os.environ.get("MAIL_OAUTH_MICROSOFT_CLIENT_ID", "")
+MAIL_OAUTH_MICROSOFT_CLIENT_SECRET = os.environ.get("MAIL_OAUTH_MICROSOFT_CLIENT_SECRET", "")
+MAIL_OAUTH_MICROSOFT_TENANT = os.environ.get("MAIL_OAUTH_MICROSOFT_TENANT", "common")
