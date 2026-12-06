@@ -48,7 +48,7 @@ from apps.intelligence.models import (
     WebsiteAudit,
     WebsiteSnapshot,
 )
-from apps.leads.models import ImportJob, ScoringProfile
+from apps.leads.models import DiscoveryRun, ImportJob, ScoringProfile
 from apps.leads.scoring_models import DEFAULT_WEIGHTS, ScoreComponent, merge_weights
 from apps.meetings.models import (
     BookingLink,
@@ -505,6 +505,34 @@ class MarketSelectionSerializer(serializers.Serializer):
     """The markets the customer has actually decided to work."""
 
     codes = serializers.ListField(child=serializers.CharField(max_length=2), allow_empty=True)
+
+
+class DiscoveryRunSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+    icp = serializers.UUIDField(source="icp.public_id", read_only=True, allow_null=True)
+
+    class Meta:
+        model = DiscoveryRun
+        fields = [
+            "id",
+            "icp",
+            "provider",
+            "is_sample",
+            "status",
+            "requested",
+            "returned",
+            "added",
+            "already_known",
+            "rejected",
+            "error_message",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class DiscoveryRequestSerializer(serializers.Serializer):
+    icp = serializers.UUIDField(required=False)
+    limit = serializers.IntegerField(required=False, min_value=1, max_value=1000)
 
 
 class ImportJobSerializer(serializers.ModelSerializer):

@@ -66,7 +66,8 @@ from apps.intelligence.models import (
 from apps.leads import importing, scoring
 from apps.leads import services as lead_services
 from apps.leads import tasks as tasks_leads
-from apps.leads.models import ImportJob, ScoringProfile
+from apps.leads.discovery import service as discovery_service
+from apps.leads.models import DiscoveryRun, ImportJob, ScoringProfile
 from apps.leads.scoring_models import default_weights
 from apps.meetings.models import (
     BookingLink,
@@ -1351,6 +1352,64 @@ class ImportJobViewSet(TenantScopedViewSet):
     def fields(self, request: Request) -> Response:
         """The fields a column may be mapped to, for the mapping interface."""
         return Response(importing.CANONICAL_FIELDS)
+
+
+class DiscoveryViewSet(TenantReadOnlyViewSet):
+    """Finding companies the workspace does not have yet (PRD sections 29, 84).
+
+    ``GET`` lists past runs. ``GET status`` says whether a provider is
+    connected, so the screen can say "none" instead of offering a button that
+    can only fail. ``POST run`` searches, and is the only write.
+    """
+
+    serializer_class = s.DiscoveryRunSerializer
+    queryset = DiscoveryRun.objects.all()
+    required_capability = Capability.PROSPECT_VIEW
+
+    def get_base_queryset(self) -> Any:
+        return DiscoveryRun.all_objects.select_related("icp")
+
+    @extend_schema(responses={200: {"type": "object"}})
+    @action(detail=False, methods=["get"], url_path="status")
+    def provider_status(self, request: Request) -> Response:
+        return Response(discovery_service.status())
+
+    @extend_schema(request=s.DiscoveryRequestSerializer, responses={201: s.DiscoveryRunSerializer})
+    @action(detail=False, methods=["post"], url_path="run")
+    def run(self, request: Request) -> Response:
+        if not request.membership.has_capability(Capability.PROSPECT_MANAGE):
+            self.permission_denied(request, message="Your role cannot search for prospects.")
+        serializer = s.DiscoveryRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        icps = ICP.objects.filter(organization=request.organization)
+        chosen = serializer.validated_data.get("icp")
+        icp = (
+            icps.filter(public_id=chosen).first() if chosen else icps.filter(is_active=True).first()
+        )
+        if icp is None:
+            raise ValidationError({"icp": ["Create or choose an ICP first."]})
+
+        try:
+            record = discovery_service.run(
+                organization=request.organization,
+                icp=icp,
+                user=request.user,
+                limit=serializer.validated_data.get("limit"),
+            )
+        except discovery_service.DiscoveryUnavailable as exc:
+            raise ValidationError({"detail": [str(exc)]}) from exc
+
+        record_audit(
+            organization=request.organization,
+            action=AuditAction.LEADS_IMPORTED,
+            actor=request.user,
+            target=record,
+            target_label=f"discovery:{record.provider}",
+            metadata={"added": record.added, "returned": record.returned},
+            request=request,
+        )
+        return Response(s.DiscoveryRunSerializer(record).data, status=status.HTTP_201_CREATED)
 
 
 class ProspectViewSet(TenantReadOnlyViewSet):

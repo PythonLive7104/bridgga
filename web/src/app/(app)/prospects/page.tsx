@@ -3,6 +3,7 @@
 import { Bookmark, ChevronDown, Mail, MailX, Radar, Search, X } from "lucide-react";
 import * as React from "react";
 
+import { FindProspects } from "@/components/prospects/find-prospects";
 import { ResearchPanel } from "@/components/prospects/research-panel";
 import { ScorePanel } from "@/components/prospects/score-panel";
 import { WeightsEditor } from "@/components/prospects/weights-editor";
@@ -216,9 +217,12 @@ export default function ProspectsPage() {
           </p>
         </div>
         {canManage ? (
-          <Link href="/prospects/import">
-            <Button variant="secondary">Import a list</Button>
-          </Link>
+          <div className="flex flex-wrap items-start gap-2">
+            <FindProspects />
+            <Link href="/prospects/import">
+              <Button variant="secondary">Import a list</Button>
+            </Link>
+          </div>
         ) : null}
         {canManage && (query.q || activeFilters) ? (
           <Button

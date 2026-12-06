@@ -18,7 +18,7 @@ drives the whole API from signup to revenue. It runs on the stub AI provider.
 | 5 | Confirm or edit the profile | Done | `/company-profile` edits every field and confirms; `test_company_understanding.py`. Not part of the E2E. |
 | 6 | Generate an ICP | Done | E2E 5; `/icp`. |
 | 7 | Select a target country | Done | ICP countries (E2E 5) and `/markets` recommendations. |
-| 8 | Search for prospects | **Partial** | Search, filters and saved searches work (E2E 6, `/prospects`). **There is no built-in source of prospects:** nothing fetches companies from an external database. A new workspace is empty until it **imports a list**, which had no screen until this step (`/prospects/import`, new). Finding companies the customer does not already have is not built. |
+| 8 | Search for prospects | **Partial** | Search, filters and saved searches work (E2E 6, `/prospects`). **There is no built-in source of prospects:** nothing fetches companies from an external database. A new workspace is empty until it **imports a list**, which had no screen until this step (`/prospects/import`, new). The seam for one was added 2026-12-06 (`/leads/discovery`, ADR 0030): a provider interface, limits, and a labelled sample provider. **No real provider is connected**, so this stays partial until one is contracted and legally reviewed. |
 | 9 | View company intelligence | Done | `/prospects` detail and research panel. |
 | 10 | See why a prospect is recommended | Done | Score panel with weights (`/prospects`). |
 | 11 | View buying signals | Done | `/signals`, and the strongest signal on each prospect row. |

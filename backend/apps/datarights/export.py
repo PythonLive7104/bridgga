@@ -57,6 +57,7 @@ EXPORTED: frozenset[str] = frozenset(
         "leads.LeadSource",
         "leads.ScoringProfile",
         "leads.ImportJob",
+        "leads.DiscoveryRun",
         # Campaigns and conversations
         "campaigns.Campaign",
         "campaigns.Enrollment",

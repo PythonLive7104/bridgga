@@ -139,3 +139,11 @@ to look for specifically:
   `needs_review` are events we could not act on.
 - Prices are USD placeholders in `seed_plans` (PRD section 68: validate them with
   real customers). Change them before real customers see them.
+
+## Prospect discovery
+
+Off by default. `PROSPECT_PROVIDER` takes the dotted path of a class implementing
+`apps.leads.discovery.base.ProspectProvider`. Do not connect one until its licence has
+been reviewed (PRD section 61). `PROSPECT_PROVIDER=sample` with `PROSPECT_ALLOW_SAMPLE=1`
+returns invented companies; use it for demos only, never on a customer-facing host.
+Limits: `DISCOVERY_MAX_PER_RUN` (100) and `DISCOVERY_DAILY_LIMIT` per organization (500).

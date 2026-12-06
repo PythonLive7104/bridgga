@@ -596,3 +596,18 @@ AI_MODEL_TIERS = {
     }.items()
     if value
 }
+
+# --------------------------------------------------------------------------- #
+# Prospect discovery (PRD sections 29, 61, 84)
+# --------------------------------------------------------------------------- #
+
+# Dotted path to a ProspectProvider class, or "sample" for invented data, or
+# blank for none. Blank is the honest default: with no licensed source the
+# product says so rather than inventing companies.
+PROSPECT_PROVIDER = os.environ.get("PROSPECT_PROVIDER", "")
+# The sample provider fabricates companies. Off unless asked for, and never
+# something to leave on in production.
+PROSPECT_ALLOW_SAMPLE = env("PROSPECT_ALLOW_SAMPLE", "") == "1"
+# Companies a single run may add, and a day's total per organization.
+DISCOVERY_MAX_PER_RUN = int(env("DISCOVERY_MAX_PER_RUN", "100"))
+DISCOVERY_DAILY_LIMIT = int(env("DISCOVERY_DAILY_LIMIT", "500"))

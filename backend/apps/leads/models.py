@@ -187,6 +187,7 @@ class Lead(TenantOwnedModel):
 # row-by-row outcome and a file on disk is a different subject to a lead, and
 # the scoring weights because how a score is weighted is configuration rather
 # than a lead.
+from apps.leads.discovery_models import DiscoveryRun, DiscoveryStatus  # noqa: E402
 from apps.leads.import_models import ImportJob, ImportStatus  # noqa: E402
 from apps.leads.scoring_models import (  # noqa: E402
     DEFAULT_WEIGHTS,
@@ -196,6 +197,8 @@ from apps.leads.scoring_models import (  # noqa: E402
 
 __all__ = [
     "DEFAULT_WEIGHTS",
+    "DiscoveryRun",
+    "DiscoveryStatus",
     "ImportJob",
     "ImportStatus",
     "Lead",
