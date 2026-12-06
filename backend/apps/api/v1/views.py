@@ -15,6 +15,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -495,7 +496,7 @@ class MailboxOAuthStartView(APIView):
     def get(self, request: Request) -> Response:
         return Response(mail_oauth.availability())
 
-    @extend_schema(request={"type": "object"}, responses={200: {"type": "object"}})
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: {"type": "object"}})
     def post(self, request: Request) -> Response:
         provider = str(request.data.get("provider", ""))
         if provider not in {"gmail", "microsoft"}:
@@ -4200,7 +4201,7 @@ class NotificationPreferencesView(APIView):
     def get(self, request: Request) -> Response:
         return Response({"preferences": self._current(request)})
 
-    @extend_schema(request={"type": "object"}, responses={200: {"type": "object"}})
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: {"type": "object"}})
     def put(self, request: Request) -> Response:
         from apps.notifications.models import Kind, NotificationPreference
 
@@ -4347,7 +4348,7 @@ class OrganizationDeletionView(APIView):
     def get(self, request: Request) -> Response:
         return Response(self._current(request))
 
-    @extend_schema(request={"type": "object"}, responses={202: {"type": "object"}})
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={202: {"type": "object"}})
     def post(self, request: Request) -> Response:
         from apps.datarights import deletion
 
@@ -4374,7 +4375,7 @@ class AccountDeletionView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request={"type": "object"}, responses={200: {"type": "object"}})
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: {"type": "object"}})
     def post(self, request: Request) -> Response:
         from django.contrib.auth import logout
 
@@ -4518,7 +4519,7 @@ class BillingChangePlanView(APIView):
     permission_classes = [RequireOrganization, HasCapability]
     required_capability = Capability.BILLING_MANAGE
 
-    @extend_schema(request={"type": "object"}, responses={200: {"type": "object"}})
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: {"type": "object"}})
     def post(self, request: Request) -> Response:
         from apps.billing import payments
         from apps.billing.models import Plan
@@ -4588,7 +4589,7 @@ class BillingProfileView(APIView):
 
     FIELDS = {"legal_name": 200, "billing_email": 254, "tax_id": 64, "address": 300, "country": 2}
 
-    @extend_schema(request={"type": "object"}, responses={200: {"type": "object"}})
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: {"type": "object"}})
     def patch(self, request: Request) -> Response:
         from django.core.exceptions import ValidationError as DjangoValidationError
         from django.core.validators import validate_email
@@ -4693,7 +4694,7 @@ class AdvisorReportView(APIView):
         latest = AdvisorReport.objects.filter(organization=request.organization).first()
         return Response({"report": _advisor_json(latest, saved_copy=True) if latest else None})
 
-    @extend_schema(request={"type": "object"}, responses={200: {"type": "object"}})
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: {"type": "object"}})
     def post(self, request: Request) -> Response:
         from apps.advisor import agent
 
