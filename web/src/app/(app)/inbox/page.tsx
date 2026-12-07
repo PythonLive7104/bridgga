@@ -588,6 +588,13 @@ export default function InboxPage() {
   );
   const [category, setCategory] = React.useState<ReplyCategory | undefined>();
   const [selected, setSelected] = React.useState<string>();
+  // Arriving from the AI Sales Agent page with ?thread=<id> opens that thread.
+  // Read once on the client rather than through useSearchParams, which would
+  // force a Suspense boundary around the whole page.
+  React.useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("thread");
+    if (id) setSelected(id);
+  }, []);
   const { conversations, total, isLoading } = useConversations(filter, category);
 
   const active = selected ?? conversations[0]?.id;

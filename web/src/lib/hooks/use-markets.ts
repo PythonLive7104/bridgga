@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiFetch, type Paginated } from "@/lib/api/client";
 import type { MarketRecommendation } from "@/lib/api/types";
+import { ONBOARDING_QUERY_KEY } from "@/lib/hooks/use-onboarding";
 
 export const MARKETS_QUERY_KEY = ["markets"] as const;
 
@@ -25,11 +26,14 @@ export function useMarkets() {
     queryFn: () => apiFetch<Paginated<MarketRecommendation>>(BASE),
   });
 
-  const absorb = (rows: MarketRecommendation[]) =>
+  const absorb = (rows: MarketRecommendation[]) => {
     queryClient.setQueryData(MARKETS_QUERY_KEY, (current: unknown) => ({
       ...(current ?? {}),
       results: rows,
     }));
+    // The onboarding progress is derived from these records.
+    void queryClient.invalidateQueries({ queryKey: ONBOARDING_QUERY_KEY });
+  };
 
   const recommend = useMutation({
     mutationFn: (includeInternational: boolean) =>

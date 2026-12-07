@@ -62,6 +62,7 @@ def ready_organization(organization: Any) -> Any:
         profile.save()
         ICP.objects.create(
             organization=organization,
+            profile=profile,
             name="Haulage operators",
             industries=["logistics"],
             countries=["Nigeria"],

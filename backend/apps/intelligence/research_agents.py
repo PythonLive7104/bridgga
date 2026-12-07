@@ -87,10 +87,10 @@ def build_seller_context(*, organization: Any, icp: Any = None) -> str:
     every prospect researched by one organization, so it is the part prompt
     caching can actually reuse (see ``CompletionRequest``).
     """
-    from apps.intelligence.models import CompanyProfile
+    from apps.intelligence.models import active_profile
 
     with tenant_context(organization=organization):
-        profile = CompanyProfile.objects.filter(organization=organization).first()
+        profile = active_profile(organization)
 
     parts: list[str] = ["SELLER (the customer of this platform)"]
     if profile:
@@ -297,13 +297,17 @@ def research_company(
     worker, and a traceback in a log tells the person waiting for the brief
     nothing about why it is not there.
     """
-    from apps.intelligence.models import ICP
+    from apps.intelligence.models import ICP, active_profile
 
     organization = company.organization
 
     if icp is None:
         with tenant_context(organization=organization):
-            icp = ICP.objects.filter(organization=organization, is_active=True).first()
+            icp = ICP.objects.filter(
+                organization=organization,
+                profile=active_profile(organization),
+                is_active=True,
+            ).first()
 
     research = get_or_create_research(company=company, icp=icp)
 

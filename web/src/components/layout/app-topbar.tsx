@@ -2,6 +2,7 @@
 
 import { Search } from "lucide-react";
 
+import { WebsiteSwitcher } from "@/components/layout/website-switcher";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +34,8 @@ export function AppTopbar() {
           <span className="text-sm text-fg-muted">No organization selected</span>
         )}
       </div>
+
+      <WebsiteSwitcher />
 
       <div className="ml-auto flex items-center gap-1">
         <button

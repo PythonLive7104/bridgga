@@ -114,12 +114,16 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD curl -fsS http://localhost:8000/healthz || exit 1
 
 ENTRYPOINT ["entrypoint"]
+# The timeout has to outlast the slowest single model call (the market ranking
+# takes about 50 seconds on the strongest model), or a worker is killed
+# mid-answer and the customer sees an error for work that was paid for.
+#
 # Threads as well as workers: these requests are dominated by waiting on
 # Postgres, Redis and AI providers rather than on CPU.
 CMD ["gunicorn", "config.wsgi:application", \
      "--bind", "0.0.0.0:8000", \
      "--workers", "3", \
      "--threads", "4", \
-     "--timeout", "60", \
+     "--timeout", "120", \
      "--access-logfile", "-", \
      "--error-logfile", "-"]

@@ -18,7 +18,13 @@ from apps.ai.runner import run_prompt
 from apps.ai.schemas import ICPDraft
 from apps.common import ai_editing as editing
 from apps.common.tenancy import tenant_context
-from apps.intelligence.models import ICP, CompanyProfile, ICPStatus, ProfileStatus
+from apps.intelligence.models import (
+    ICP,
+    CompanyProfile,
+    ICPStatus,
+    ProfileStatus,
+    active_profile,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -72,9 +78,9 @@ def generate_icp(
     as the company agent: the customer needs to be told what went wrong.
     """
     with tenant_context(organization=organization):
-        profile = CompanyProfile.objects.filter(organization=organization).first()
+        profile = active_profile(organization)
         if icp is None:
-            icp = ICP.objects.create(organization=organization)
+            icp = ICP.objects.create(organization=organization, profile=profile)
 
     if profile is None or profile.status == ProfileStatus.DRAFT:
         return _fail(icp, "Analyse your company website before generating an ICP.")
@@ -173,9 +179,9 @@ def activate(*, icp: ICP) -> ICP:
     organization, so setting this one without clearing the other fails.
     """
     with tenant_context(organization=icp.organization):
-        ICP.objects.filter(organization=icp.organization, is_active=True).exclude(pk=icp.pk).update(
-            is_active=False, status=ICPStatus.READY
-        )
+        ICP.objects.filter(
+            organization=icp.organization, profile=icp.profile, is_active=True
+        ).exclude(pk=icp.pk).update(is_active=False, status=ICPStatus.READY)
 
         icp.is_active = True
         icp.status = ICPStatus.ACTIVE

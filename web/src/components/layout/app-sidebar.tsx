@@ -9,7 +9,6 @@ import {
   Globe2,
   Inbox,
   LayoutDashboard,
-  LineChart,
   Plug,
   Radar,
   Settings,
@@ -67,12 +66,6 @@ const NAV: NavGroup[] = [
         icon: Target,
         capability: "prospect.view",
       },
-      {
-        href: "/companies",
-        label: "Companies",
-        icon: Building2,
-        capability: "prospect.view",
-      },
       { href: "/signals", label: "Signals", icon: Radar, capability: "prospect.view" },
       { href: "/icp", label: "ICP", icon: Sparkles, capability: "prospect.view" },
       { href: "/markets", label: "Markets", icon: Globe2, capability: "prospect.view" },
@@ -88,7 +81,7 @@ const NAV: NavGroup[] = [
         capability: "campaign.view",
       },
       { href: "/inbox", label: "Inbox", icon: Inbox, capability: "conversation.view" },
-      { href: "/agent", label: "AI Sales Agent", icon: Bot, capability: "campaign.view" },
+      { href: "/agent", label: "AI Sales Agent", icon: Bot, capability: "conversation.view" },
     ],
   },
   {
@@ -123,12 +116,6 @@ const NAV: NavGroup[] = [
   {
     heading: "Analyze",
     items: [
-      {
-        href: "/analytics",
-        label: "Analytics",
-        icon: LineChart,
-        capability: "analytics.view",
-      },
       { href: "/revenue", label: "Revenue", icon: Wallet, capability: "analytics.view" },
       { href: "/advisor", label: "AI Advisor", icon: Bot, capability: "analytics.view" },
     ],

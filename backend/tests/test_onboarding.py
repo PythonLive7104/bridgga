@@ -27,6 +27,7 @@ from apps.intelligence.models import (
     CountryProfile,
     MarketRecommendation,
     ProfileStatus,
+    active_profile,
 )
 from apps.organizations.onboarding import (
     ANALYSIS,
@@ -60,7 +61,7 @@ def make_profile(organization: Any, **fields: Any) -> CompanyProfile:
     }
     with tenant_context(organization=organization):
         profile, _ = CompanyProfile.objects.update_or_create(
-            organization=organization, defaults=defaults | fields
+            organization=organization, defaults=defaults | fields | {"is_active": True}
         )
         return profile
 
@@ -68,7 +69,10 @@ def make_profile(organization: Any, **fields: Any) -> CompanyProfile:
 def make_icp(organization: Any, *, active: bool = True) -> ICP:
     with tenant_context(organization=organization):
         return ICP.objects.create(
-            organization=organization, name="West African haulage", is_active=active
+            organization=organization,
+            profile=active_profile(organization),
+            name="West African haulage",
+            is_active=active,
         )
 
 
@@ -79,6 +83,7 @@ def select_market(organization: Any, icp: Any = None) -> MarketRecommendation:
     with tenant_context(organization=organization):
         return MarketRecommendation.objects.create(
             organization=organization,
+            profile=active_profile(organization),
             country=country,
             icp=icp,
             fit="high",

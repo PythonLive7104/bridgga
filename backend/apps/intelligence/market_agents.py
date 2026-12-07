@@ -26,11 +26,11 @@ from apps.common.tenancy import tenant_context
 from apps.intelligence.icp_agents import describe_profile
 from apps.intelligence.models import (
     ICP,
-    CompanyProfile,
     CountryProfile,
     MarketFit,
     MarketRecommendation,
     ProfileStatus,
+    active_profile,
 )
 
 logger = structlog.get_logger(__name__)
@@ -90,11 +90,10 @@ def recommend_markets(
     draft record for a failure to live on.
     """
     with tenant_context(organization=organization):
-        profile = CompanyProfile.objects.filter(organization=organization).first()
+        profile = active_profile(organization)
         if icp is None:
-            icp = ICP.objects.filter(organization=organization, is_active=True).first()
-            if icp is None:
-                icp = ICP.objects.filter(organization=organization).first()
+            mine = ICP.objects.filter(organization=organization, profile=profile)
+            icp = mine.filter(is_active=True).first() or mine.first()
 
     if profile is None or profile.status == ProfileStatus.DRAFT:
         raise MarketError("Analyse your company website before recommending markets.")
@@ -126,6 +125,7 @@ def recommend_markets(
 
     return _store(
         organization=organization,
+        profile=profile,
         icp=icp,
         output=result.output,
         known=known,
@@ -137,6 +137,7 @@ def recommend_markets(
 def _store(
     *,
     organization: Any,
+    profile: Any,
     icp: ICP,
     output: MarketRecommendations,
     known: dict[str, CountryProfile],
@@ -154,7 +155,7 @@ def _store(
         # re-run rather than silently clearing what they picked.
         selected = set(
             MarketRecommendation.objects.filter(
-                organization=organization, is_selected=True
+                organization=organization, profile=profile, is_selected=True
             ).values_list("country__code", flat=True)
         )
 
@@ -174,6 +175,7 @@ def _store(
 
             MarketRecommendation.objects.update_or_create(
                 organization=organization,
+                profile=profile,
                 country=country,
                 defaults={
                     "icp": icp,
@@ -192,7 +194,7 @@ def _store(
             )
 
         stored = list(
-            MarketRecommendation.objects.filter(organization=organization)
+            MarketRecommendation.objects.filter(organization=organization, profile=profile)
             .select_related("country")
             .order_by("rank")
         )
@@ -231,8 +233,11 @@ def set_selected(*, organization: Any, codes: list[str]) -> list[MarketRecommend
     wanted = {code.strip().upper() for code in codes}
 
     with tenant_context(organization=organization):
+        profile = active_profile(organization)
         rows = list(
-            MarketRecommendation.objects.filter(organization=organization).select_related("country")
+            MarketRecommendation.objects.filter(
+                organization=organization, profile=profile
+            ).select_related("country")
         )
         for row in rows:
             should = row.country.code in wanted
@@ -241,7 +246,7 @@ def set_selected(*, organization: Any, codes: list[str]) -> list[MarketRecommend
                 row.save(update_fields=["is_selected", "updated_at"])
 
         return list(
-            MarketRecommendation.objects.filter(organization=organization)
+            MarketRecommendation.objects.filter(organization=organization, profile=profile)
             .select_related("country")
             .order_by("rank")
         )

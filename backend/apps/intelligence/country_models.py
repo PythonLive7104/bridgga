@@ -118,6 +118,14 @@ class MarketRecommendation(TenantOwnedModel):
         related_name="recommendations",
         verbose_name=_("country"),
     )
+    profile = models.ForeignKey(
+        "intelligence.CompanyProfile",
+        on_delete=models.CASCADE,
+        related_name="market_recommendations",
+        null=True,
+        blank=True,
+        verbose_name=_("website"),
+    )
     icp = models.ForeignKey(
         "intelligence.ICP",
         on_delete=models.CASCADE,
@@ -149,8 +157,8 @@ class MarketRecommendation(TenantOwnedModel):
         ordering = ["rank", "-score"]
         constraints = [
             models.UniqueConstraint(
-                fields=["organization", "country"],
-                name="one_recommendation_per_country_per_org",
+                fields=["organization", "profile", "country"],
+                name="one_recommendation_per_country_per_profile",
             )
         ]
         indexes = [

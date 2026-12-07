@@ -240,10 +240,15 @@ def test_the_database_itself_refuses_a_second_active_icp(organization: Any) -> N
     partial unique index does not."""
     from django.db import IntegrityError, transaction
 
+    from apps.intelligence.models import CompanyProfile
+
     with tenant_context(organization=organization):
-        ICP.objects.create(organization=organization, name="Fleets", is_active=True)
+        site = CompanyProfile.objects.create(organization=organization, website="https://a.com")
+        ICP.objects.create(organization=organization, profile=site, name="Fleets", is_active=True)
         with pytest.raises(IntegrityError), transaction.atomic():
-            ICP.objects.create(organization=organization, name="Distributors", is_active=True)
+            ICP.objects.create(
+                organization=organization, profile=site, name="Distributors", is_active=True
+            )
 
 
 def test_two_tenants_may_each_have_an_active_icp(

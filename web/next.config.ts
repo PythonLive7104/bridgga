@@ -11,6 +11,16 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
 
+  // Hides the round "N" badge `next dev` draws in the corner. It never appears
+  // in a production build; this only removes it while developing.
+  devIndicators: false,
+
+  // How long the Next server waits on the API before dropping the request
+  // ("socket hang up"). The default is 30 seconds, and the market ranking and
+  // ICP drafts are single model calls that take 30 to 50 seconds -- so the
+  // answer was saved on the server and never reached the browser.
+  experimental: { proxyTimeout: 120_000 },
+
   // Traces the modules actually reached and emits them next to a server into
   // .next/standalone, which is all the production container ships. Harmless
   // outside Docker: `next dev` and `next start` ignore it.

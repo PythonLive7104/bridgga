@@ -782,3 +782,55 @@ def test_a_viewer_cannot_spend_money_on_a_brief(
 
     assert readable.status_code == 200, "a viewer can read the thread"
     assert written.status_code == 403
+
+
+# --------------------------------------------------------------------------- #
+# The AI sales agent page (section 41)
+# --------------------------------------------------------------------------- #
+
+
+def test_the_agent_page_lists_threads_waiting_for_a_reply(
+    organization: Any, owner: Any, replied: Any, auth_client: Any
+) -> None:
+    client = auth_client(owner, organization)
+
+    body = client.get("/api/v1/agent/overview").json()
+
+    assert body["counts"]["needs_response"] == 1
+    assert body["queue"][0]["id"] == str(replied.public_id)
+    assert body["queue"][0]["has_draft"] is False, "nothing was drafted yet"
+
+
+def test_the_agent_page_reads_without_spending_money(
+    organization: Any, owner: Any, replied: Any, auth_client: Any, monkeypatch: Any
+) -> None:
+    """A page view that called a model would bill somebody for looking."""
+    monkeypatch.setattr("apps.ai.runner.get_provider", lambda: ExplodingProvider())
+    client = auth_client(owner, organization)
+
+    assert client.get("/api/v1/agent/overview").status_code == 200
+
+
+def test_autopilot_is_unavailable_until_every_requirement_exists(
+    organization: Any, owner: Any, auth_client: Any
+) -> None:
+    """Section 41's six conditions. If one is wrongly marked built, Autopilot
+    would be offered on the strength of a thing that is not there."""
+    body = auth_client(owner, organization).get("/api/v1/agent/overview").json()
+
+    requirements = body["autopilot_requirements"]
+    assert len(requirements) == 6
+    built = all(item["status"] == "built" for item in requirements)
+    assert body["autopilot_available"] is built
+    assert body["autopilot_available"] is False
+
+
+def test_another_organization_sees_none_of_the_queue(
+    organization: Any, other_organization: Any, replied: Any, auth_client: Any
+) -> None:
+    client = auth_client(other_organization.created_by, other_organization)
+
+    body = client.get("/api/v1/agent/overview").json()
+
+    assert body["queue"] == []
+    assert body["counts"]["needs_response"] == 0

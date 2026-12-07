@@ -13,6 +13,8 @@ the customer -- see its docstring for how an edit survives re-analysis.
 
 from __future__ import annotations
 
+from typing import Any
+
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -131,8 +133,11 @@ class CompanyProfile(AIEditableModel):
     AI-generated data must be editable." ``AIEditableModel`` is what makes an
     edit *stay* edited across re-analysis; see its docstring.
 
-    One per organization: this is the company the customer *is*, not a company
-    they are selling to. Prospects are a separate model.
+    Several per organization, one of them active: this is the company the
+    customer *is*, not a company they are selling to. An agency or a founder
+    with more than one product keeps one per website. The active one is what
+    the rest of the product reads -- ICP, markets, prospect research -- and
+    switching it switches all of them. Prospects are a separate model.
     """
 
     AI_FIELDS: tuple[str, ...] = (
@@ -189,14 +194,19 @@ class CompanyProfile(AIEditableModel):
     prompt_pin = models.CharField(_("prompt version"), max_length=100, blank=True)
     last_analyzed_at = models.DateTimeField(_("last analyzed at"), null=True, blank=True)
     confirmed_at = models.DateTimeField(_("confirmed at"), null=True, blank=True)
+    is_active = models.BooleanField(_("active website"), default=False)
 
     class Meta:
         verbose_name = _("company profile")
         verbose_name_plural = _("company profiles")
         ordering = ["-created_at", "-id"]
         constraints = [
+            # At most one active, enforced by the database: two concurrent
+            # switches would otherwise both pass a read check.
             models.UniqueConstraint(
-                fields=["organization"], name="one_company_profile_per_organization"
+                fields=["organization"],
+                condition=models.Q(is_active=True),
+                name="one_active_profile_per_organization",
             )
         ]
 
@@ -206,6 +216,16 @@ class CompanyProfile(AIEditableModel):
     @property
     def is_confirmed(self) -> bool:
         return self.status == ProfileStatus.CONFIRMED
+
+
+def active_profile(organization: Any) -> CompanyProfile | None:
+    """The website the workspace is currently working on, if it has one.
+
+    Falls back to the oldest profile rather than returning nothing, so a row
+    that predates ``is_active`` still reads as the workspace's company.
+    """
+    rows = CompanyProfile.all_objects.filter(organization=organization)
+    return rows.filter(is_active=True).first() or rows.order_by("created_at", "id").first()
 
 
 # Re-exported so ``from apps.intelligence.models import ICP`` works and Django's

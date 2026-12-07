@@ -97,6 +97,16 @@ class ICP(AIEditableModel):
     generation_error = models.CharField(_("generation error"), max_length=255, blank=True)
     prompt_pin = models.CharField(_("prompt version"), max_length=100, blank=True)
     is_active = models.BooleanField(_("active"), default=False)
+    # Which of the workspace's websites this ICP is for. Null only on a row
+    # written before a workspace could have several.
+    profile = models.ForeignKey(
+        "intelligence.CompanyProfile",
+        on_delete=models.CASCADE,
+        related_name="website_icps",
+        null=True,
+        blank=True,
+        verbose_name=_("website"),
+    )
 
     class Meta:
         verbose_name = _("ideal customer profile")
@@ -107,9 +117,9 @@ class ICP(AIEditableModel):
             # Enforced in the database rather than in a service, because two
             # concurrent activations would otherwise both pass a read check.
             models.UniqueConstraint(
-                fields=["organization"],
+                fields=["organization", "profile"],
                 condition=models.Q(is_active=True),
-                name="one_active_icp_per_organization",
+                name="one_active_icp_per_profile",
             )
         ]
         indexes = [

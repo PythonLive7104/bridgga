@@ -1,9 +1,11 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as React from "react";
 
 import { apiFetch } from "@/lib/api/client";
 import type { CompanyProfile, CompanyProfileField } from "@/lib/api/types";
+import { ONBOARDING_QUERY_KEY } from "@/lib/hooks/use-onboarding";
 
 export const COMPANY_PROFILE_QUERY_KEY = ["company-profile"] as const;
 
@@ -26,9 +28,26 @@ export function useCompanyProfile() {
     refetchInterval: (q) => (q.state.data?.status === "analyzing" ? 2500 : false),
   });
 
+  /**
+   * The onboarding wizard picks its step from a separate query that is
+   * derived from these same records. Anything that changes the profile has to
+   * refresh it too, or the wizard keeps showing a step that is already done.
+   */
+  const refreshOnboarding = () =>
+    queryClient.invalidateQueries({ queryKey: ONBOARDING_QUERY_KEY });
+
+  // Analysis finishes in a background job, long after the request that started
+  // it returned. The status changing is the only signal the page gets.
+  const status = query.data?.status;
+  React.useEffect(() => {
+    if (status) void refreshOnboarding();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+
   /** Replace the cache from a mutation response rather than refetching. */
   const absorb = (profile: CompanyProfile) => {
     queryClient.setQueryData(COMPANY_PROFILE_QUERY_KEY, profile);
+    void refreshOnboarding();
   };
 
   const analyze = useMutation({

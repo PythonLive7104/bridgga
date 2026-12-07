@@ -82,16 +82,20 @@ def onboarding_state(organization: Any) -> OnboardingState:
     """Read the records and say where this customer is."""
     from apps.common.tenancy import tenant_context
     from apps.intelligence.models import ICP as ICPModel
-    from apps.intelligence.models import CompanyProfile, MarketRecommendation, ProfileStatus
+    from apps.intelligence.models import (
+        MarketRecommendation,
+        ProfileStatus,
+        active_profile,
+    )
 
     with tenant_context(organization=organization):
-        profile = CompanyProfile.objects.filter(organization=organization).first()
-        icp = ICPModel.objects.filter(organization=organization, is_active=True).first()
-        any_icp = icp or ICPModel.objects.filter(organization=organization).first()
-        selected = MarketRecommendation.objects.filter(
-            organization=organization, is_selected=True
-        ).count()
-        recommended = MarketRecommendation.objects.filter(organization=organization).count()
+        profile = active_profile(organization)
+        icps = ICPModel.objects.filter(organization=organization, profile=profile)
+        icp = icps.filter(is_active=True).first()
+        any_icp = icp or icps.first()
+        rankings = MarketRecommendation.objects.filter(organization=organization, profile=profile)
+        selected = rankings.filter(is_selected=True).count()
+        recommended = rankings.count()
 
     website = (profile.website if profile else "") or organization.website
     status = profile.status if profile else ""

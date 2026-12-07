@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiFetch, type Paginated } from "@/lib/api/client";
 import type { ICP, ICPField } from "@/lib/api/types";
+import { ONBOARDING_QUERY_KEY } from "@/lib/hooks/use-onboarding";
 
 export const ICP_QUERY_KEY = ["icps"] as const;
 
@@ -24,7 +25,11 @@ export function useICPs() {
     queryFn: () => apiFetch<Paginated<ICP>>(BASE),
   });
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ICP_QUERY_KEY });
+  // Also the onboarding progress, which is derived from these records.
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ONBOARDING_QUERY_KEY });
+    return queryClient.invalidateQueries({ queryKey: ICP_QUERY_KEY });
+  };
 
   const generate = useMutation({
     mutationFn: () => apiFetch<ICP>(`${BASE}/generate`, { method: "POST" }),

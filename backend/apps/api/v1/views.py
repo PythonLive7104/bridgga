@@ -19,7 +19,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
@@ -57,15 +57,18 @@ from apps.intelligence import (
     market_agents,
     research_agents,
     tasks,
+    websites,
 )
 from apps.intelligence.models import (
     ICP,
+    CompanyProfile,
     CountryProfile,
     MarketRecommendation,
     ProfileStatus,
     ProspectResearch,
     WebsiteAudit,
     WebsiteSnapshot,
+    active_profile,
 )
 from apps.leads import importing, scoring
 from apps.leads import services as lead_services
@@ -480,6 +483,127 @@ class MailboxViewSet(TenantScopedViewSet):
         """Re-read the domain's SPF, DKIM and DMARC records."""
         mailbox = messaging_services.refresh_domain_report(mailbox=self.get_object())
         return Response(s.MailboxSerializer(mailbox).data)
+
+
+class AgentOverviewView(APIView):
+    """What the AI sales agent is doing and what it may do (PRD section 41).
+
+    One read-only page of facts. The modes are not a setting stored anywhere:
+    Manual and Copilot are what the inbox already does (a summary, a next step
+    and a draft a person reads, edits and sends themselves), and Autopilot is
+    reported as unavailable because section 41 gates it on six things and this
+    says which of them exist. A switch that turned Autopilot "on" without
+    them would be a promise the backend cannot keep.
+
+    Nothing here costs money and nothing here sends.
+    """
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.CONVERSATION_VIEW
+
+    @extend_schema(responses={200: {"type": "object"}})
+    def get(self, request: Request) -> Response:
+        from django.db.models import Count, Q
+
+        from apps.messaging.conversation_models import (
+            OPEN_STATES,
+            Conversation,
+            ConversationState,
+        )
+
+        organization = request.organization
+        rows = Conversation.objects.filter(organization=organization)
+        waiting = Q(state=ConversationState.NEEDS_RESPONSE)
+        counts = rows.aggregate(
+            open_threads=Count("id", filter=Q(state__in=OPEN_STATES)),
+            needs_response=Count("id", filter=waiting),
+            briefed=Count("id", filter=waiting & ~Q(ai_briefed_at=None)),
+            drafts_ready=Count("id", filter=waiting & ~Q(ai_draft_reply="")),
+            drafts_refused=Count("id", filter=waiting & ~Q(ai_draft_rejected="")),
+            classified=Count("id", filter=~Q(latest_category="")),
+        )
+
+        queue = (
+            rows.filter(waiting)
+            .select_related("person", "company")
+            .order_by("-last_inbound_at")[:15]
+        )
+
+        return Response(
+            {
+                "mode": "copilot",
+                "autopilot_available": False,
+                "counts": counts,
+                "queue": [
+                    {
+                        "id": str(c.public_id),
+                        "person_name": c.person.full_name,
+                        "company_name": c.company.name if c.company_id else "",
+                        "subject": c.subject,
+                        "latest_category": c.latest_category,
+                        "what_they_want": c.ai_what_they_want,
+                        "next_action": c.ai_next_action,
+                        "has_draft": bool(c.ai_draft_reply),
+                        "draft_refused": bool(c.ai_draft_rejected),
+                        "briefed": bool(c.ai_briefed_at),
+                        "last_inbound_at": c.last_inbound_at,
+                    }
+                    for c in queue
+                ],
+                "autopilot_requirements": AUTOPILOT_REQUIREMENTS,
+            }
+        )
+
+
+#: Section 41's six conditions for Autopilot, with what exists today. Written
+#: out by hand and kept honest by a test: flipping one to built has to be a
+#: deliberate edit, not a side effect of something nearby changing.
+AUTOPILOT_REQUIREMENTS: list[dict[str, str]] = [
+    {
+        "key": "knowledge_base",
+        "label": "Approved knowledge base",
+        "status": "not_built",
+        "detail": (
+            "The agent has no approved set of facts about your product to answer from. "
+            "Today it may only restate what is already in the thread or your company profile."
+        ),
+    },
+    {
+        "key": "communication_policy",
+        "label": "Communication policy",
+        "status": "not_built",
+        "detail": "There is nowhere yet to set tone, length or who the agent may write to.",
+    },
+    {
+        "key": "prohibited_topics",
+        "label": "Prohibited topics",
+        "status": "not_built",
+        "detail": (
+            "Drafts are already refused if they quote a price, offer a time, claim an "
+            "attachment or promise a discount. Those rules are fixed, not yours to edit."
+        ),
+    },
+    {
+        "key": "escalation_rules",
+        "label": "Escalation rules",
+        "status": "not_built",
+        "detail": "You cannot yet say which replies must always go to a person.",
+    },
+    {
+        "key": "rate_limits",
+        "label": "Rate limits on replies",
+        "status": "not_built",
+        "detail": (
+            "Cold-email sending has daily limits. Replies written by the agent have none yet."
+        ),
+    },
+    {
+        "key": "audit_log",
+        "label": "Audit log of agent actions",
+        "status": "not_built",
+        "detail": "Account changes are logged. What the agent reads and writes is not yet.",
+    },
+]
 
 
 class PublicPlansView(APIView):
@@ -1091,6 +1215,82 @@ class CompanyProfileView(APIView):
         return Response(s.CompanyProfileSerializer(profile).data)
 
 
+class WebsiteSerializerView(APIView):
+    """Shared shape for the website endpoints."""
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.COMPANY_PROFILE_VIEW
+    write_capability = Capability.COMPANY_PROFILE_MANAGE
+
+    @staticmethod
+    def row(profile: CompanyProfile) -> dict[str, Any]:
+        return {
+            "id": str(profile.public_id),
+            "website": profile.website,
+            "company_name": profile.company_name,
+            "status": profile.status,
+            "is_active": profile.is_active,
+        }
+
+
+class WebsiteListView(WebsiteSerializerView):
+    """The workspace's websites, and adding another (PRD section 26)."""
+
+    @extend_schema(responses={200: {"type": "object"}})
+    def get(self, request: Request) -> Response:
+        agents.get_or_create_profile(organization=request.organization)
+        rows = websites.list_websites(organization=request.organization)
+        return Response({"results": [self.row(p) for p in rows]})
+
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={201: {"type": "object"}})
+    def post(self, request: Request) -> Response:
+        """Add a website and switch to it."""
+        try:
+            profile = websites.add_website(
+                organization=request.organization, url=str(request.data.get("website", ""))
+            )
+        except websites.WebsiteError as error:
+            raise ValidationError({"website": [str(error)]}) from error
+        record_audit(
+            organization=request.organization,
+            action=AuditAction.COMPANY_PROFILE_UPDATED,
+            actor=request.user,
+            target=profile,
+            metadata={"added_website": profile.website},
+            request=request,
+        )
+        return Response(self.row(profile), status=status.HTTP_201_CREATED)
+
+
+class WebsiteDetailView(WebsiteSerializerView):
+    def _profile(self, request: Request, website_id: str) -> CompanyProfile:
+        profile = CompanyProfile.objects.filter(
+            organization=request.organization, public_id=website_id
+        ).first()
+        if profile is None:
+            raise NotFound("No such website.")
+        return profile
+
+    @extend_schema(
+        operation_id="intelligence_websites_activate",
+        request=None,
+        responses={200: {"type": "object"}},
+    )
+    def post(self, request: Request, website_id: str) -> Response:
+        """Switch to this website."""
+        profile = websites.activate(profile=self._profile(request, website_id))
+        return Response(self.row(profile))
+
+    @extend_schema(request=None, responses={204: None})
+    def delete(self, request: Request, website_id: str) -> Response:
+        profile = self._profile(request, website_id)
+        try:
+            websites.remove(profile=profile)
+        except websites.WebsiteError as error:
+            raise ValidationError({"detail": [str(error)]}) from error
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class CompanyProfileAnalyzeView(APIView):
     """Run the company-understanding agent against the organization's website."""
 
@@ -1210,6 +1410,17 @@ class ICPViewSet(TenantScopedViewSet):
     write_capability = Capability.ICP_MANAGE
     search_fields = ["name"]
     ordering_fields = ["name", "created_at"]
+
+    def get_queryset(self) -> Any:
+        """Only the active website's ICPs: each website sells to its own buyers."""
+        queryset = super().get_queryset()
+        return queryset.filter(profile=active_profile(self.request.organization))
+
+    def perform_create(self, serializer: Any) -> None:
+        serializer.save(
+            organization=self.request.organization,
+            profile=active_profile(self.request.organization),
+        )
 
     def perform_update(self, serializer: Any) -> None:
         """Route edits through the service so provenance is recorded.
@@ -1333,7 +1544,9 @@ class MarketRecommendationViewSet(TenantReadOnlyViewSet):
     ordering_fields = ["rank", "score"]
 
     def get_base_queryset(self) -> Any:
-        return MarketRecommendation.all_objects.select_related("country")
+        return MarketRecommendation.all_objects.filter(
+            profile=active_profile(self.request.organization)
+        ).select_related("country")
 
     @extend_schema(
         request=s.MarketRecommendRequestSerializer,
@@ -1425,7 +1638,9 @@ class ImportJobViewSet(TenantScopedViewSet):
         icp = None
         if serializer.validated_data.get("icp"):
             icp = ICP.objects.filter(
-                organization=request.organization, public_id=serializer.validated_data["icp"]
+                organization=request.organization,
+                profile=active_profile(request.organization),
+                public_id=serializer.validated_data["icp"],
             ).first()
 
         source = lead_services.get_or_create_source(
@@ -1532,7 +1747,9 @@ class DiscoveryViewSet(TenantReadOnlyViewSet):
         serializer = s.DiscoveryRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        icps = ICP.objects.filter(organization=request.organization)
+        icps = ICP.objects.filter(
+            organization=request.organization, profile=active_profile(request.organization)
+        )
         chosen = serializer.validated_data.get("icp")
         icp = (
             icps.filter(public_id=chosen).first() if chosen else icps.filter(is_active=True).first()
@@ -2368,8 +2585,10 @@ class CampaignPlannerView(APIView):
             icp = ICP.objects.filter(public_id=data["icp_id"]).first()
             if icp is None:
                 raise ValidationError({"icp_id": ["No such ICP."]})
-        elif ICP.objects.filter(is_active=True).exists():
-            icp = ICP.objects.filter(is_active=True).first()
+        else:
+            icp = ICP.objects.filter(
+                is_active=True, profile=active_profile(request.organization)
+            ).first()
 
         drafted = planner.plan(organization=request.organization, brief=data["brief"], icp=icp)
         return Response(drafted.as_dict())

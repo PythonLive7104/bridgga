@@ -582,3 +582,30 @@ def test_an_edit_is_audited_by_field_name_not_by_value(
         entry = AuditLog.objects.filter(action=AuditAction.COMPANY_PROFILE_UPDATED).first()
     assert entry is not None
     assert entry.metadata == {"fields": ["industry"]}
+
+
+def test_the_profile_carries_the_website_the_organization_was_created_with(
+    organization: Any,
+) -> None:
+    """Onboarding showed "No website on file" for a site typed at signup."""
+    organization.website = "https://trynobot.com"
+    organization.save(update_fields=["website"])
+
+    profile = agents.get_or_create_profile(organization=organization)
+
+    assert profile.website == "https://trynobot.com"
+
+
+def test_a_website_edited_on_the_profile_is_not_overwritten_by_the_organizations(
+    organization: Any,
+) -> None:
+    organization.website = "https://old.example"
+    organization.save(update_fields=["website"])
+    profile = agents.get_or_create_profile(organization=organization)
+    with tenant_context(organization=organization):
+        profile.website = "https://new.example"
+        profile.save(update_fields=["website"])
+
+    again = agents.get_or_create_profile(organization=organization)
+
+    assert again.website == "https://new.example"

@@ -155,6 +155,12 @@ urlpatterns = [
     ),
     # A singleton: an organization has exactly one understanding of itself, so
     # the action routes sit beside it rather than under a collection id.
+    path("intelligence/websites", views.WebsiteListView.as_view(), name="websites"),
+    path(
+        "intelligence/websites/<uuid:website_id>",
+        views.WebsiteDetailView.as_view(),
+        name="website-detail",
+    ),
     path(
         "intelligence/company-profile",
         views.CompanyProfileView.as_view(),
@@ -190,6 +196,8 @@ urlpatterns = [
     # Reached from an email client by somebody who is not signed in. The
     # signed token is the whole of the authorisation (PRD section 63).
     path("unsubscribe/<str:token>", views.UnsubscribeView.as_view(), name="unsubscribe"),
+    # What the AI sales agent is doing and what it may do (PRD section 41).
+    path("agent/overview", views.AgentOverviewView.as_view(), name="agent-overview"),
     # Open: the pricing page reads the same rows billing charges from.
     path("public/plans", views.PublicPlansView.as_view(), name="public-plans"),
     # Connecting Gmail and Microsoft 365. The callback is open: the signed,

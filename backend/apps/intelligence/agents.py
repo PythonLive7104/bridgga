@@ -36,6 +36,7 @@ from apps.intelligence.models import (
     ProfileStatus,
     SnapshotStatus,
     WebsiteSnapshot,
+    active_profile,
 )
 from apps.intelligence.services import capture_snapshot, normalise_website_url
 
@@ -117,7 +118,16 @@ def build_source_text(snapshots: list[WebsiteSnapshot]) -> str:
 
 def get_or_create_profile(*, organization: Any) -> CompanyProfile:
     with tenant_context(organization=organization):
-        profile, _ = CompanyProfile.objects.get_or_create(organization=organization)
+        profile = active_profile(organization)
+        if profile is None:
+            profile = CompanyProfile.objects.create(organization=organization, is_active=True)
+        # The website was given when the organization was created. Carry it
+        # across, or the onboarding screen says "No website on file" about a
+        # site the customer typed a minute ago, while analysis (which does
+        # fall back to the organization's) would have read it fine.
+        if not profile.website and organization.website:
+            profile.website = organization.website[:2048]
+            profile.save(update_fields=["website", "updated_at"])
         return profile
 
 
