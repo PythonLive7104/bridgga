@@ -130,6 +130,7 @@ export default function BillingPage() {
             <ul className="space-y-0.5 text-xs text-fg-muted">
               <li>{limit(plan.max_seats, "seats")}</li>
               <li>{limit(plan.max_workspaces, "workspaces")}</li>
+              <li>{limit(plan.max_websites, "websites")}</li>
               <li>{limit(plan.max_prospects_per_month, "prospects a month")}</li>
               <li>
                 AI budget{" "}

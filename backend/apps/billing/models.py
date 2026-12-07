@@ -56,6 +56,9 @@ class Plan(BaseModel):
     included_credits = models.IntegerField(_("included monthly credits"), default=0)
     max_seats = models.IntegerField(_("max seats"), null=True, blank=True)
     max_workspaces = models.IntegerField(_("max workspaces"), null=True, blank=True)
+    #: Websites (company profiles) one workspace may hold. Each has its own
+    #: ICPs and market ranking. Null is unlimited.
+    max_websites = models.IntegerField(_("max websites per workspace"), null=True, blank=True)
     max_prospects_per_month = models.IntegerField(
         _("max prospects per month"), null=True, blank=True
     )

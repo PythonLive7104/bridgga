@@ -21,6 +21,7 @@ interface Plan {
   currency: string;
   max_seats: number | null;
   max_workspaces: number | null;
+  max_websites: number | null;
   max_prospects_per_month: number | null;
 }
 
@@ -112,6 +113,7 @@ export default async function PricingPage() {
                   <li>{count(plan.max_prospects_per_month, "prospects a month")}</li>
                   <li>{count(plan.max_seats, "team members")}</li>
                   <li>{count(plan.max_workspaces, "workspaces")}</li>
+                  <li>{count(plan.max_websites, "websites per workspace")}</li>
                 </ul>
                 <Link
                   href="/auth/signup"

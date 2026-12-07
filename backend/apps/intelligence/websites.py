@@ -14,9 +14,9 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import urlsplit
 
-from django.conf import settings
 from django.db import transaction
 
+from apps.billing.spend import website_limit
 from apps.common.tenancy import tenant_context
 from apps.intelligence.models import CompanyProfile, active_profile
 from apps.intelligence.services import normalise_website_url
@@ -46,10 +46,11 @@ def add_website(*, organization: Any, url: str) -> CompanyProfile:
 
     with tenant_context(organization=organization):
         existing = list(CompanyProfile.objects.filter(organization=organization))
-        if len(existing) >= settings.MAX_WEBSITES_PER_WORKSPACE:
+        limit, plan_name = website_limit(organization=organization)
+        if limit is not None and len(existing) >= limit:
             raise WebsiteError(
-                f"A workspace can hold {settings.MAX_WEBSITES_PER_WORKSPACE} websites. "
-                "Remove one before adding another."
+                f"Your {plan_name} plan includes {limit} "
+                f"website{'' if limit == 1 else 's'}. Upgrade your plan to add more."
             )
         if any(_host(profile.website) == _host(cleaned) for profile in existing):
             raise WebsiteError("That website is already in this workspace.")

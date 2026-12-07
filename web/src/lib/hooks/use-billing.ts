@@ -13,6 +13,7 @@ export interface BillingPlan {
   included_credits: number;
   max_seats: number | null;
   max_workspaces: number | null;
+  max_websites: number | null;
   max_prospects_per_month: number | null;
   ai_monthly_cap_minor: number | null;
   action: "current" | "upgrade" | "downgrade" | "unavailable";

@@ -646,6 +646,7 @@ CALENDAR_OAUTH_MICROSOFT_CLIENT_SECRET = os.environ.get(
 )
 CALENDAR_OAUTH_MICROSOFT_TENANT = os.environ.get("CALENDAR_OAUTH_MICROSOFT_TENANT", "common")
 
-# How many websites (company profiles) one workspace may hold. A guard against
-# a runaway script, not a plan limit: plans do not meter this yet.
-MAX_WEBSITES_PER_WORKSPACE = int(env("MAX_WEBSITES_PER_WORKSPACE", "10"))
+# Websites a workspace may hold when no plan says. The plan's ``max_websites``
+# is what normally decides; this only answers for a database with no plans
+# seeded, so the limit is never silently unlimited.
+DEFAULT_MAX_WEBSITES = int(env("DEFAULT_MAX_WEBSITES", "2"))

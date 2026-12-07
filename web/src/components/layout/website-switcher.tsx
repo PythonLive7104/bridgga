@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronsUpDown, Globe2, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 
@@ -33,7 +34,7 @@ function label(site: Website): string {
 export function WebsiteSwitcher() {
   const router = useRouter();
   const { can } = useSession();
-  const { websites, active } = useWebsites();
+  const { websites, active, limit, planName, atLimit } = useWebsites();
   const add = useAddWebsite();
   const swap = useSwitchWebsite();
   const remove = useRemoveWebsite();
@@ -89,6 +90,9 @@ export function WebsiteSwitcher() {
         <div className="absolute left-0 top-full z-30 mt-1 w-72 rounded-lg border border-border bg-bg p-1 shadow-lg">
           <p className="px-2 py-1.5 text-xs font-medium uppercase tracking-wider text-fg-subtle">
             Websites in this workspace
+            <span className="float-right normal-case tracking-normal">
+              {websites.length} of {limit ?? "unlimited"}
+            </span>
           </p>
           <ul role="listbox">
             {websites.map((site) => (
@@ -142,7 +146,15 @@ export function WebsiteSwitcher() {
 
           {canManage ? (
             <div className="mt-1 border-t border-border p-1">
-              {adding ? (
+              {atLimit ? (
+                <p className="p-2 text-xs text-fg-muted">
+                  Your {planName} plan includes {limit} website{limit === 1 ? "" : "s"}.{" "}
+                  <Link href="/billing" className="text-accent underline">
+                    Upgrade to add more
+                  </Link>
+                  .
+                </p>
+              ) : adding ? (
                 <form onSubmit={submit} className="space-y-2 p-1">
                   <input
                     autoFocus

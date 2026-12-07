@@ -19,10 +19,20 @@ const BASE = "/api/v1/intelligence/websites";
 export function useWebsites() {
   const query = useQuery({
     queryKey: WEBSITES_QUERY_KEY,
-    queryFn: () => apiFetch<{ results: Website[] }>(BASE),
+    queryFn: () =>
+      apiFetch<{ results: Website[]; limit: number | null; plan: string }>(BASE),
   });
   const websites = query.data?.results ?? [];
-  return { ...query, websites, active: websites.find((w) => w.is_active) ?? null };
+  const limit = query.data?.limit ?? null;
+  return {
+    ...query,
+    websites,
+    active: websites.find((w) => w.is_active) ?? null,
+    /** What the plan allows; null is unlimited. */
+    limit,
+    planName: query.data?.plan ?? "",
+    atLimit: limit !== null && websites.length >= limit,
+  };
 }
 
 /**

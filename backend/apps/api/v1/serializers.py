@@ -215,6 +215,7 @@ class PlanSerializer(serializers.ModelSerializer):
             "included_credits",
             "max_seats",
             "max_workspaces",
+            "max_websites",
             "max_prospects_per_month",
         ]
         read_only_fields = fields

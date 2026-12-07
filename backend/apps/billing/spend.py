@@ -189,6 +189,29 @@ def cap_minor_for(*, organization: Any) -> int | None:
     return DEFAULT_CAP_MINOR
 
 
+def website_limit(*, organization: Any) -> tuple[int | None, str]:
+    """How many websites this workspace may hold, and the plan that says so.
+
+    ``None`` is unlimited. A workspace with no subscription is on the Free
+    plan's allowance, read from the catalogue so there is one number to change;
+    if even that is missing (a database nobody has run ``seed_plans`` on) the
+    setting stands in, so the answer is never "unlimited" by accident.
+    """
+    from django.conf import settings
+
+    from apps.billing.models import Plan, PlanTier, Subscription
+
+    with tenant_context(organization=organization):
+        subscription = Subscription.objects.select_related("plan").first()
+
+    plan = subscription.plan if subscription is not None else None
+    if plan is None:
+        plan = Plan.objects.filter(tier=PlanTier.FREE).first()
+    if plan is None:
+        return int(settings.DEFAULT_MAX_WEBSITES), "Free"
+    return plan.max_websites, plan.name
+
+
 def spent_minor(
     *, organization: Any, since: datetime | None = None, until: datetime | None = None
 ) -> int:

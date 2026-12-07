@@ -49,11 +49,63 @@ def test_nonsense_is_refused(organization: Any, first_site: Any) -> None:
         websites.add_website(organization=organization, url="not a website")
 
 
-def test_a_workspace_has_a_ceiling(organization: Any, first_site: Any, settings: Any) -> None:
-    settings.MAX_WEBSITES_PER_WORKSPACE = 1
+def _subscribe(organization: Any, tier: str) -> None:
+    from apps.billing.management.commands.seed_plans import PLANS
+    from apps.billing.models import Plan, Subscription
 
-    with pytest.raises(websites.WebsiteError, match="can hold 1"):
+    spec = next(p for p in PLANS if p["tier"] == tier)
+    plan, _ = Plan.objects.update_or_create(
+        tier=tier, defaults={k: v for k, v in spec.items() if k != "tier"}
+    )
+    with tenant_context(organization=organization):
+        Subscription.objects.update_or_create(organization=organization, defaults={"plan": plan})
+
+
+def test_the_free_plan_allows_two_websites(organization: Any, first_site: Any) -> None:
+    _subscribe(organization, "free")
+
+    websites.add_website(organization=organization, url="two.example")
+
+    with pytest.raises(websites.WebsiteError, match="Free plan includes 2 websites"):
+        websites.add_website(organization=organization, url="three.example")
+
+
+def test_a_bigger_plan_allows_more(organization: Any, first_site: Any) -> None:
+    _subscribe(organization, "starter")
+
+    websites.add_website(organization=organization, url="two.example")
+    websites.add_website(organization=organization, url="three.example")
+
+    with pytest.raises(websites.WebsiteError, match="Starter plan includes 3"):
+        websites.add_website(organization=organization, url="four.example")
+
+
+def test_an_unlimited_plan_has_no_ceiling(organization: Any, first_site: Any) -> None:
+    _subscribe(organization, "enterprise")
+
+    for n in range(12):
+        websites.add_website(organization=organization, url=f"site{n}.example")
+
+
+def test_with_no_plans_seeded_the_limit_is_not_unlimited(
+    organization: Any, first_site: Any, settings: Any
+) -> None:
+    """A database nobody ran seed_plans on must not read as "no limit"."""
+    settings.DEFAULT_MAX_WEBSITES = 1
+
+    with pytest.raises(websites.WebsiteError):
         websites.add_website(organization=organization, url="two.example")
+
+
+def test_the_list_reports_the_limit(
+    organization: Any, owner: Any, first_site: Any, auth_client: Any
+) -> None:
+    _subscribe(organization, "free")
+
+    body = auth_client(owner, organization).get(URL).data
+
+    assert body["limit"] == 2
+    assert body["plan"] == "Free"
 
 
 def test_each_website_has_its_own_icps(

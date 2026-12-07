@@ -30,6 +30,7 @@ from apps.api.v1 import serializers as s
 from apps.audit.models import AuditAction, AuditLog
 from apps.audit.services import record_audit
 from apps.billing.models import CreditEntry, Subscription
+from apps.billing.spend import website_limit
 from apps.campaigns import experiments, planner, prelaunch
 from apps.campaigns import services as campaign_services
 from apps.campaigns.models import Campaign, Enrollment, Message, Offer, Segment
@@ -635,6 +636,7 @@ class PublicPlansView(APIView):
                         "currency": plan.currency,
                         "max_seats": plan.max_seats,
                         "max_workspaces": plan.max_workspaces,
+                        "max_websites": plan.max_websites,
                         "max_prospects_per_month": plan.max_prospects_per_month,
                     }
                     for plan in plans
@@ -1240,7 +1242,8 @@ class WebsiteListView(WebsiteSerializerView):
     def get(self, request: Request) -> Response:
         agents.get_or_create_profile(organization=request.organization)
         rows = websites.list_websites(organization=request.organization)
-        return Response({"results": [self.row(p) for p in rows]})
+        limit, plan_name = website_limit(organization=request.organization)
+        return Response({"results": [self.row(p) for p in rows], "limit": limit, "plan": plan_name})
 
     @extend_schema(request=OpenApiTypes.OBJECT, responses={201: {"type": "object"}})
     def post(self, request: Request) -> Response:
@@ -4731,6 +4734,7 @@ class BillingOverviewView(APIView):
                 "included_credits": plan.included_credits,
                 "max_seats": plan.max_seats,
                 "max_workspaces": plan.max_workspaces,
+                "max_websites": plan.max_websites,
                 "max_prospects_per_month": plan.max_prospects_per_month,
                 "ai_monthly_cap_minor": plan.ai_monthly_cap_minor,
                 "action": "unavailable",
