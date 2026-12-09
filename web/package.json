@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "preview": "next build && next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "api:generate": "openapi-typescript ../backend/schema.yml -o src/lib/api/generated/schema.d.ts",

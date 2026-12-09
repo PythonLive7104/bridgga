@@ -25,6 +25,7 @@ from apps.intelligence.models import (
     ProfileStatus,
     active_profile,
 )
+from apps.intelligence.seller import freelancer_lines
 
 logger = structlog.get_logger(__name__)
 
@@ -44,6 +45,7 @@ def describe_profile(profile: CompanyProfile) -> str:
         if value:
             lines.append(f"{label}: {value}")
 
+    lines.extend(freelancer_lines(profile))
     add("Company", profile.company_name)
     add("Summary", profile.one_line_summary)
     add("Industry", profile.industry)

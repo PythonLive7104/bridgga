@@ -8,6 +8,7 @@ import {
   EditableText,
   EvidenceRow,
 } from "@/components/intelligence/editable-field";
+import { SellerDetails } from "@/components/intelligence/seller-details";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -172,6 +173,8 @@ export default function CompanyProfilePage() {
           ) : null}
         </CardContent>
       </Card>
+
+      <SellerDetails canManage={canManage} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-6">

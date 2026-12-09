@@ -156,6 +156,16 @@ class CompanyProfile(AIEditableModel):
         "competitors",
     )
 
+    #: Written by the customer, never by an analysis. Saved directly, not through
+    #: ``apply_edits``, which tracks provenance for the fields a model writes.
+    SELLER_FIELDS: tuple[str, ...] = (
+        "seller_kind",
+        "freelancer_services",
+        "freelancer_rate_note",
+        "freelancer_availability",
+        "freelancer_proof",
+    )
+
     website = models.URLField(_("website"), max_length=2048, blank=True)
 
     company_name = models.CharField(_("company name"), max_length=255, blank=True)
@@ -195,6 +205,21 @@ class CompanyProfile(AIEditableModel):
     last_analyzed_at = models.DateTimeField(_("last analyzed at"), null=True, blank=True)
     confirmed_at = models.DateTimeField(_("confirmed at"), null=True, blank=True)
     is_active = models.BooleanField(_("active website"), default=False)
+
+    # Who is selling. These are written by the customer and are deliberately not
+    # in AI_FIELDS: no analysis may fill or overwrite them. See
+    # ``apps.intelligence.seller`` for why proof in particular is never generated.
+    seller_kind = models.CharField(
+        _("selling as"),
+        max_length=16,
+        choices=[("business", _("A business")), ("freelancer", _("A freelancer"))],
+        default="business",
+    )
+    freelancer_services = models.JSONField(_("services offered"), default=list, blank=True)
+    freelancer_rate_note = models.CharField(_("rates"), max_length=200, blank=True)
+    freelancer_availability = models.CharField(_("availability"), max_length=120, blank=True)
+    #: ``[{"result": "...", "link": "https://..."}]``, as the freelancer wrote it.
+    freelancer_proof = models.JSONField(_("past results"), default=list, blank=True)
 
     class Meta:
         verbose_name = _("company profile")

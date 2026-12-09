@@ -1195,7 +1195,15 @@ class CompanyProfileView(APIView):
 
         data = dict(serializer.validated_data)
         website = data.pop("website", None)
+        about_seller = {k: data.pop(k) for k in CompanyProfile.SELLER_FIELDS if k in data}
         changed = agents.apply_edits(profile=profile, data=data)
+
+        seller_changed = [k for k, v in about_seller.items() if getattr(profile, k) != v]
+        if seller_changed:
+            for key, value in about_seller.items():
+                setattr(profile, key, value)
+            profile.save(update_fields=[*about_seller, "updated_at"])
+            changed = [*changed, *seller_changed]
 
         if website is not None and website != profile.website:
             profile.website = website

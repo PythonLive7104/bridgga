@@ -99,6 +99,12 @@ export interface CompanyProfile {
   geographies: string[];
   buyer_personas: string[];
   competitors: string[];
+  /** Written by the customer, never by an analysis. */
+  seller_kind: "business" | "freelancer";
+  freelancer_services: string[];
+  freelancer_rate_note: string;
+  freelancer_availability: string;
+  freelancer_proof: { result: string; link: string }[];
   evidence: EvidenceItem[];
   unknowns: string[];
   confidence: string;

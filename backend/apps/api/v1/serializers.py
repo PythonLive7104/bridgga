@@ -39,6 +39,7 @@ from apps.compliance.models import (
     SuppressionScope,
 )
 from apps.contacts.models import Person
+from apps.intelligence import seller
 from apps.intelligence.models import (
     ICP,
     CompanyProfile,
@@ -314,6 +315,11 @@ class CompanyProfileSerializer(serializers.ModelSerializer):
             "geographies",
             "buyer_personas",
             "competitors",
+            "seller_kind",
+            "freelancer_services",
+            "freelancer_rate_note",
+            "freelancer_availability",
+            "freelancer_proof",
             "evidence",
             "unknowns",
             "confidence",
@@ -335,8 +341,44 @@ class CompanyProfileSerializer(serializers.ModelSerializer):
         read_only_fields = [
             field
             for field in fields
-            if field not in CompanyProfile.AI_FIELDS and field != "website"
+            if field not in CompanyProfile.AI_FIELDS
+            and field != "website"
+            and field not in CompanyProfile.SELLER_FIELDS
         ]
+
+    def validate_freelancer_services(self, value: Any) -> list[str]:
+        if not isinstance(value, list) or len(value) > seller.MAX_SERVICES:
+            raise serializers.ValidationError(
+                f"List up to {seller.MAX_SERVICES} services, one per line."
+            )
+        cleaned = [str(item).strip() for item in value if str(item).strip()]
+        if any(len(item) > 100 for item in cleaned):
+            raise serializers.ValidationError("Keep each service under 100 characters.")
+        return cleaned
+
+    def validate_freelancer_proof(self, value: Any) -> list[dict[str, str]]:
+        """Past results, as the freelancer wrote them.
+
+        A link has to be a real web address: a proof point that points nowhere
+        is how a cold email loses its one chance to be believed.
+        """
+        if not isinstance(value, list) or len(value) > seller.MAX_PROOF:
+            raise serializers.ValidationError(f"Add up to {seller.MAX_PROOF} past results.")
+        cleaned: list[dict[str, str]] = []
+        link_check = serializers.URLField(max_length=2048)
+        for entry in value:
+            if not isinstance(entry, dict):
+                raise serializers.ValidationError("Each result needs text and an optional link.")
+            result = str(entry.get("result", "")).strip()
+            link = str(entry.get("link", "")).strip()
+            if not result:
+                continue
+            if len(result) > 300:
+                raise serializers.ValidationError("Keep each result under 300 characters.")
+            if link:
+                link = link_check.run_validation(link)
+            cleaned.append({"result": result, "link": link})
+        return cleaned
 
     @extend_schema_field(
         {

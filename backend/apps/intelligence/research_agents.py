@@ -92,8 +92,11 @@ def build_seller_context(*, organization: Any, icp: Any = None) -> str:
     with tenant_context(organization=organization):
         profile = active_profile(organization)
 
+    from apps.intelligence.seller import freelancer_lines
+
     parts: list[str] = ["SELLER (the customer of this platform)"]
     if profile:
+        parts += freelancer_lines(profile)
         parts += [
             f"Company: {profile.company_name or organization.name}",
             f"What they sell: {profile.one_line_summary}" if profile.one_line_summary else "",

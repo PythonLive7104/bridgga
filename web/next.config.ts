@@ -8,6 +8,10 @@ const API_URL =
   process.env.API_PROXY_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 const nextConfig: NextConfig = {
+  // Lets a build be made beside a running `next dev` without overwriting its
+  // cache: NEXT_DIST_DIR=.next-check npm run build.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+
   reactStrictMode: true,
   poweredByHeader: false,
 

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import * as React from "react";
 
+import { SellerKindToggle } from "@/components/intelligence/seller-details";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -73,6 +74,16 @@ export function AnalysisStep({ onSkip }: { onSkip: () => void }) {
       title="Read my website"
       description="Bridgga reads your homepage and a few key pages, then describes the business behind them. Everything it concludes is editable on the next screen."
     >
+      <div className="space-y-2">
+        <p className="text-sm font-medium text-fg">I am selling as</p>
+        <SellerKindToggle />
+        {profile?.seller_kind === "freelancer" ? (
+          <p className="text-xs text-fg-muted">
+            Add your services, rates and past results on the Your company page after this step.
+          </p>
+        ) : null}
+      </div>
+
       <Card>
         <CardContent className="space-y-3 p-5">
           <p className="flex items-center gap-2 text-sm text-fg">

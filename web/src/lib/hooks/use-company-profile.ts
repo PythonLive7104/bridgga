@@ -11,6 +11,14 @@ export const COMPANY_PROFILE_QUERY_KEY = ["company-profile"] as const;
 
 const BASE = "/api/v1/intelligence/company-profile";
 
+/** The fields the customer writes about themselves; no analysis touches them. */
+export type SellerField =
+  | "seller_kind"
+  | "freelancer_services"
+  | "freelancer_rate_note"
+  | "freelancer_availability"
+  | "freelancer_proof";
+
 /**
  * The organization's company profile, with the mutations that edit it.
  *
@@ -64,7 +72,7 @@ export function useCompanyProfile() {
   });
 
   const save = useMutation({
-    mutationFn: (changes: Partial<Record<CompanyProfileField | "website", unknown>>) =>
+    mutationFn: (changes: Partial<Record<CompanyProfileField | "website" | SellerField, unknown>>) =>
       apiFetch<CompanyProfile>(BASE, { method: "PATCH", body: changes }),
     onSuccess: absorb,
   });
