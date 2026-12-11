@@ -756,6 +756,63 @@ class NextAction(StrEnum):
     NEEDS_A_HUMAN = "needs_a_human"
 
 
+class PitchFit(StrEnum):
+    STRONG = "strong"
+    PARTIAL = "partial"
+    WEAK = "weak"
+
+
+class PitchDraft(StrictModel):
+    """A freelancer's reply to a job post or a call for help (freelancer setup).
+
+    Written *for* the freelancer to read, change and send themselves -- nothing
+    sends it. The dangerous part is what a cold pitch tends to contain: results
+    the sender never delivered, years of experience nobody counted, a client
+    they never had. So the draft is split from the evidence it claims to rest
+    on. ``proof_used`` must be word-for-word results the freelancer wrote, and
+    ``from_the_post`` must be words that are really in the post; both are
+    checked in code, and a draft that fails either is thrown away.
+
+    ``fit`` is the honest part. A freelancer is better served by "this is not
+    for you" than by a polished pitch for work they should not take.
+    """
+
+    fit: PitchFit = Field(
+        description="How well the freelancer's services match what the post asks for."
+    )
+    fit_reason: str = Field(
+        max_length=300,
+        description="One or two sentences on why, in terms of the post and the services listed.",
+    )
+    subject: str = Field(default="", max_length=120)
+    message: str = Field(
+        default="",
+        max_length=1_200,
+        description="The pitch. Empty when fit is weak.",
+    )
+    from_the_post: list[str] = Field(
+        default_factory=list,
+        max_length=5,
+        description=(
+            "Short phrases copied exactly from the post that the pitch responds to. "
+            "Copy them; do not paraphrase."
+        ),
+    )
+    proof_used: list[str] = Field(
+        default_factory=list,
+        max_length=4,
+        description=(
+            "Past results cited in the message, copied exactly as the freelancer "
+            "wrote them. Empty if none was cited."
+        ),
+    )
+    questions: list[str] = Field(
+        default_factory=list,
+        max_length=4,
+        description="What the freelancer should find out before sending: budget, scope, timing.",
+    )
+
+
 class ConversationBrief(StrictModel):
     """What a thread says and what to do about it (PRD section 43).
 

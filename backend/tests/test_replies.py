@@ -638,7 +638,12 @@ def test_a_reply_older_than_the_window_is_not_threaded_by_guesswork(
                     subject="New topic",
                     in_reply_to="",
                     references="",
-                    received_at=timezone.now() + inbound_services.MATCH_WINDOW + timedelta(days=2),
+                    # Measured from when the message actually went out. The fixture
+                    # sends at the next working hour, which on a Friday is days away,
+                    # so measuring from "now" made this pass or fail by weekday.
+                    received_at=sent_message.sent_at
+                    + inbound_services.MATCH_WINDOW
+                    + timedelta(days=2),
                 )
             ],
         )

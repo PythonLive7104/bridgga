@@ -6,6 +6,7 @@ regardless of which module the caller reaches for first.
 
 from apps.ai.evals import (
     dataset,  # noqa: F401  (import for registration side effect)
+    pitch_cases,  # noqa: F401  (same, for the freelancer pitch)
     reply_cases,  # noqa: F401  (same, for section 42's labeled set)
     research_cases,  # noqa: F401  (same, for section 34 and 35)
 )

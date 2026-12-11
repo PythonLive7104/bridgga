@@ -6,6 +6,7 @@ import {
   Building2,
   CalendarCheck,
   CreditCard,
+  FileText,
   Globe2,
   Inbox,
   LayoutDashboard,
@@ -24,6 +25,11 @@ import { WordmarkLink } from "@/components/brand";
 import { usePathname } from "next/navigation";
 import * as React from "react";
 
+import { useQuery } from "@tanstack/react-query";
+
+import { apiFetch } from "@/lib/api/client";
+import type { CompanyProfile } from "@/lib/api/types";
+import { COMPANY_PROFILE_QUERY_KEY } from "@/lib/hooks/use-company-profile";
 import { useSession } from "@/lib/hooks/use-session";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +45,8 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   capability?: string;
+  /** Shown only to a workspace whose active website is sold as a freelancer. */
+  freelancerOnly?: boolean;
 }
 
 interface NavGroup {
@@ -81,7 +89,19 @@ const NAV: NavGroup[] = [
         capability: "campaign.view",
       },
       { href: "/inbox", label: "Inbox", icon: Inbox, capability: "conversation.view" },
-      { href: "/agent", label: "AI Sales Agent", icon: Bot, capability: "conversation.view" },
+      {
+        href: "/agent",
+        label: "AI Sales Agent",
+        icon: Bot,
+        capability: "conversation.view",
+      },
+      {
+        href: "/pitch",
+        label: "Pitch a job",
+        icon: FileText,
+        capability: "campaign.manage",
+        freelancerOnly: true,
+      },
     ],
   },
   {
@@ -143,6 +163,13 @@ const NAV: NavGroup[] = [
 export function AppSidebar() {
   const pathname = usePathname();
   const { can, isLoading } = useSession();
+  // Read, not the hook with its onboarding side effects: this runs on every page.
+  const { data: profile } = useQuery({
+    queryKey: COMPANY_PROFILE_QUERY_KEY,
+    queryFn: () => apiFetch<CompanyProfile>("/api/v1/intelligence/company-profile"),
+    staleTime: 60_000,
+  });
+  const freelancer = profile?.seller_kind === "freelancer";
 
   return (
     <nav
@@ -154,9 +181,15 @@ export function AppSidebar() {
       {NAV.map((group, groupIndex) => {
         // While the session loads, show everything rather than flashing a
         // collapsed menu that then expands.
+        // The one exception is an item only freelancers have: showing it to
+        // everybody for a moment would be showing it to people it is not for.
         const items = isLoading
-          ? group.items
-          : group.items.filter((item) => !item.capability || can(item.capability));
+          ? group.items.filter((item) => !item.freelancerOnly || freelancer)
+          : group.items.filter(
+              (item) =>
+                (!item.capability || can(item.capability)) &&
+                (!item.freelancerOnly || freelancer),
+            );
         if (items.length === 0) return null;
 
         return (

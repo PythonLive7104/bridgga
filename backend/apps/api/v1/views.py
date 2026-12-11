@@ -32,6 +32,7 @@ from apps.audit.services import record_audit
 from apps.billing.models import CreditEntry, Subscription
 from apps.billing.spend import website_limit
 from apps.campaigns import experiments, planner, prelaunch
+from apps.campaigns import pitch as pitch_service
 from apps.campaigns import services as campaign_services
 from apps.campaigns.models import Campaign, Enrollment, Message, Offer, Segment
 from apps.common.pagination import PageNumberPagination
@@ -605,6 +606,27 @@ AUTOPILOT_REQUIREMENTS: list[dict[str, str]] = [
         "detail": "Account changes are logged. What the agent reads and writes is not yet.",
     },
 ]
+
+
+class FreelancerPitchView(APIView):
+    """Draft a reply to a job post, from the freelancer's own details.
+
+    A POST that spends money, so it needs the right to run campaigns. Nothing
+    is stored and nothing is sent: the draft is returned to be read, changed
+    and sent by the freelancer themselves.
+    """
+
+    permission_classes = [RequireOrganization, HasCapability]
+    required_capability = Capability.CAMPAIGN_MANAGE
+
+    @extend_schema(request=OpenApiTypes.OBJECT, responses={200: {"type": "object"}})
+    def post(self, request: Request) -> Response:
+        result = pitch_service.draft_pitch(
+            organization=request.organization, post=str(request.data.get("post", ""))
+        )
+        if result.pitch is None:
+            raise ValidationError({"post": result.problems or ["No pitch could be written."]})
+        return Response({"pitch": result.pitch.model_dump(mode="json"), "refused": result.refused})
 
 
 class PublicPlansView(APIView):

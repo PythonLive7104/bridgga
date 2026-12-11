@@ -196,6 +196,8 @@ urlpatterns = [
     # Reached from an email client by somebody who is not signed in. The
     # signed token is the whole of the authorisation (PRD section 63).
     path("unsubscribe/<str:token>", views.UnsubscribeView.as_view(), name="unsubscribe"),
+    # Reply to a job post as a freelancer (spends money; nothing is sent).
+    path("freelancer/pitch", views.FreelancerPitchView.as_view(), name="freelancer-pitch"),
     # What the AI sales agent is doing and what it may do (PRD section 41).
     path("agent/overview", views.AgentOverviewView.as_view(), name="agent-overview"),
     # Open: the pricing page reads the same rows billing charges from.
