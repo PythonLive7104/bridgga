@@ -1,5 +1,10 @@
+import type { Metadata } from "next";
+
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppTopbar } from "@/components/layout/app-topbar";
+
+/** The product is behind a sign-in: nothing here belongs in a search index. */
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

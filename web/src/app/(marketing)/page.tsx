@@ -1,6 +1,9 @@
+import { withSocial } from "@/lib/seo";
 import type { Metadata } from "next";
 
-import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { JsonLd, faqSchema } from "@/components/marketing/json-ld";
+import { FAQ } from "@/lib/faq";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 import { Hero } from "@/components/marketing/hero";
 import { PipelineWalkthrough } from "@/components/marketing/pipeline-walkthrough";
@@ -17,10 +20,10 @@ import {
   ThreeQuestionsSection,
 } from "@/components/marketing/sections";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Turn your website into a customer acquisition engine",
   description:
-    "Bridgga finds the companies most likely to need your product, identifies the right decision makers, starts relevant conversations, and connects every conversation to revenue.",
+    "Give Bridgga your website. It finds the companies most likely to need what you sell, drafts the outreach for you to approve, and tracks replies through to revenue.",
   alternates: { canonical: "/" },
   openGraph: {
     title: "Bridgga — turn your website into a customer acquisition engine",
@@ -29,7 +32,7 @@ export const metadata: Metadata = {
     url: "/",
     type: "website",
   },
-};
+});
 
 /**
  * Homepage.
@@ -41,19 +44,40 @@ export const metadata: Metadata = {
 const STRUCTURED_DATA = {
   "@context": "https://schema.org",
   "@graph": [
-    { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
-    { "@type": "WebSite", name: SITE_NAME, url: SITE_URL },
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: `${SITE_URL}/bridgga-logo-horizontal.png`,
+      description: SITE_DESCRIPTION,
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      publisher: { "@id": `${SITE_URL}/#organization` },
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: SITE_NAME,
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      description: SITE_DESCRIPTION,
+      url: SITE_URL,
+      // The free plan is real; paid prices live on /pricing and are not
+      // repeated here, so there is one place to keep them true.
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD", name: "Free plan" },
+    },
+    faqSchema(FAQ),
   ],
 };
 
 export default function HomePage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        // Static, built from constants above: nothing user-supplied reaches it.
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA) }}
-      />
+      <JsonLd data={STRUCTURED_DATA} />
       <Hero />
       <ProblemSection />
       <ThreeQuestionsSection />

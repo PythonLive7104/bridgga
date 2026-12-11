@@ -7,7 +7,8 @@ import { apiFetch } from "@/lib/api/client";
 export interface ImportJob {
   id: string;
   original_filename: string;
-  status: "pending" | "ready" | "running" | "completed" | "partial" | "failed" | "cancelled";
+  status:
+    "pending" | "ready" | "running" | "completed" | "partial" | "failed" | "cancelled";
   column_mapping: Record<string, string>;
   detected_headers: string[];
   sample_rows: Record<string, string>[];

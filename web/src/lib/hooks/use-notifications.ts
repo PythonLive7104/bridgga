@@ -45,7 +45,9 @@ export function useMarkRead() {
   return useMutation<unknown, Error, string | "all">({
     mutationFn: (id) =>
       apiFetch(
-        id === "all" ? "/api/v1/notifications/read-all" : `/api/v1/notifications/${id}/read`,
+        id === "all"
+          ? "/api/v1/notifications/read-all"
+          : `/api/v1/notifications/${id}/read`,
         { method: "POST" },
       ),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: KEY }),
@@ -56,7 +58,9 @@ export function useNotificationPreferences() {
   const result = useQuery({
     queryKey: PREFS_KEY,
     queryFn: () =>
-      apiFetch<{ preferences: NotificationPreference[] }>("/api/v1/notifications/preferences"),
+      apiFetch<{ preferences: NotificationPreference[] }>(
+        "/api/v1/notifications/preferences",
+      ),
   });
   return { ...result, preferences: result.data?.preferences ?? [] };
 }
@@ -68,7 +72,11 @@ export function useSavePreferences() {
       apiFetch("/api/v1/notifications/preferences", {
         method: "PUT",
         body: {
-          preferences: preferences.map(({ kind, in_app, email }) => ({ kind, in_app, email })),
+          preferences: preferences.map(({ kind, in_app, email }) => ({
+            kind,
+            in_app,
+            email,
+          })),
         },
       }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: PREFS_KEY }),

@@ -1,13 +1,14 @@
+import { withSocial } from "@/lib/seo";
 import type { Metadata } from "next";
 
 import { Clause, LegalPage } from "@/components/marketing/legal-page";
 import { LEGAL_ENTITY, SITE_NAME } from "@/lib/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Terms of service",
   description: "The agreement between you and Bridgga for using the product.",
   alternates: { canonical: "/terms" },
-};
+});
 
 export default function TermsPage() {
   const who = LEGAL_ENTITY || SITE_NAME;
@@ -28,8 +29,8 @@ export default function TermsPage() {
       <Clause title="2. Your account">
         <p>
           You must give accurate details, keep your login secure, and are responsible for
-          what happens under your account and for the people you invite. You must be able to
-          form a binding contract for your business.
+          what happens under your account and for the people you invite. You must be able
+          to form a binding contract for your business.
         </p>
       </Clause>
 
@@ -46,8 +47,8 @@ export default function TermsPage() {
 
       <Clause title="4. Your data">
         <p>
-          You keep ownership of the data you put in. You give us the right to process it to
-          provide the service, as described in our{" "}
+          You keep ownership of the data you put in. You give us the right to process it
+          to provide the service, as described in our{" "}
           <a className="text-accent hover:underline" href="/privacy">
             privacy policy
           </a>
@@ -58,51 +59,52 @@ export default function TermsPage() {
       <Clause title="5. AI output">
         <p>
           Research, scores, recommendations and drafts are generated with AI and can be
-          wrong. The product shows the evidence and confidence behind them and marks what it
-          could not assess, but you must review anything before you rely on it or send it.
+          wrong. The product shows the evidence and confidence behind them and marks what
+          it could not assess, but you must review anything before you rely on it or send
+          it.
         </p>
       </Clause>
 
       <Clause title="6. Plans, payment and renewal">
         <p>
-          Paid plans are billed in advance at the price shown when you subscribe. Plans renew
-          each period until cancelled. If a renewal payment fails you have a grace period
-          before the workspace is limited. Upgrades are prorated. Prices may change for future
-          periods with notice.
+          Paid plans are billed in advance at the price shown when you subscribe. Plans
+          renew each period until cancelled. If a renewal payment fails you have a grace
+          period before the workspace is limited. Upgrades are prorated. Prices may change
+          for future periods with notice.
         </p>
       </Clause>
 
       <Clause title="7. No guarantee of results">
         <p>
-          We do not promise replies, meetings, customers or revenue. Results depend on your
-          product, market, offer and execution.
+          We do not promise replies, meetings, customers or revenue. Results depend on
+          your product, market, offer and execution.
         </p>
       </Clause>
 
       <Clause title="8. Suspension and ending">
         <p>
-          You can cancel or delete your workspace at any time. We may suspend or end access
-          if you break these terms, put the service or other people at risk, or do not pay.
-          Where it is reasonable to do so we will warn you first and give you the chance to
-          export your data.
+          You can cancel or delete your workspace at any time. We may suspend or end
+          access if you break these terms, put the service or other people at risk, or do
+          not pay. Where it is reasonable to do so we will warn you first and give you the
+          chance to export your data.
         </p>
       </Clause>
 
       <Clause title="9. Availability and liability">
         <p>
-          We work to keep the service running but provide it “as is”. To the extent the law
-          allows, we are not liable for indirect or lost-profit losses, and our total
-          liability for a claim is limited to what you paid us in the twelve months before it.
-          Nothing here limits liability that cannot lawfully be limited.
+          We work to keep the service running but provide it “as is”. To the extent the
+          law allows, we are not liable for indirect or lost-profit losses, and our total
+          liability for a claim is limited to what you paid us in the twelve months before
+          it. Nothing here limits liability that cannot lawfully be limited.
         </p>
       </Clause>
 
       <Clause title="10. Changes, law and contact">
         <p>
-          We may update these terms and will tell you about material changes. Continuing to use
-          the service after a change means you accept it. These terms are governed by the laws
-          of the country in which the company named below is registered, and its courts have
-          jurisdiction, unless mandatory law says otherwise.
+          We may update these terms and will tell you about material changes. Continuing
+          to use the service after a change means you accept it. These terms are governed
+          by the laws of the country in which the company named below is registered, and
+          its courts have jurisdiction, unless mandatory law says otherwise.
         </p>
       </Clause>
     </LegalPage>

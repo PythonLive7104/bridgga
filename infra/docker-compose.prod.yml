@@ -198,6 +198,13 @@ services:
       target: prod
       args:
         NEXT_PUBLIC_API_URL: https://${DOMAIN:?}
+        # Baked in at build: the sitemap, canonical links and legal pages
+        # are generated then (see Dockerfile.web).
+        NEXT_PUBLIC_SITE_URL: https://${DOMAIN}
+        NEXT_PUBLIC_LEGAL_ENTITY: ${NEXT_PUBLIC_LEGAL_ENTITY:-}
+        NEXT_PUBLIC_LEGAL_ADDRESS: ${NEXT_PUBLIC_LEGAL_ADDRESS:-}
+        NEXT_PUBLIC_CONTACT_EMAIL: ${NEXT_PUBLIC_CONTACT_EMAIL:-}
+        NEXT_PUBLIC_HOSTING_PROVIDER: ${NEXT_PUBLIC_HOSTING_PROVIDER:-}
     image: bridgga-web:prod
     environment:
       API_PROXY_URL: http://backend:8000

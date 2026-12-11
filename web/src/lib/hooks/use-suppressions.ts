@@ -28,12 +28,20 @@ export function useSuppressions(search: string) {
         searchParams: { search: search || undefined, page_size: 100 },
       }),
   });
-  return { ...result, entries: result.data?.results ?? [], hasMore: Boolean(result.data?.next) };
+  return {
+    ...result,
+    entries: result.data?.results ?? [],
+    hasMore: Boolean(result.data?.next),
+  };
 }
 
 export function useAddSuppression() {
   const queryClient = useQueryClient();
-  return useMutation<Suppression, Error, { address: string; notes?: string; reason?: string }>({
+  return useMutation<
+    Suppression,
+    Error,
+    { address: string; notes?: string; reason?: string }
+  >({
     mutationFn: (body) =>
       apiFetch<Suppression>("/api/v1/compliance/suppressions", { method: "POST", body }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: KEY }),
@@ -43,7 +51,8 @@ export function useAddSuppression() {
 export function useRemoveSuppression() {
   const queryClient = useQueryClient();
   return useMutation<unknown, Error, string>({
-    mutationFn: (id) => apiFetch(`/api/v1/compliance/suppressions/${id}`, { method: "DELETE" }),
+    mutationFn: (id) =>
+      apiFetch(`/api/v1/compliance/suppressions/${id}`, { method: "DELETE" }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: KEY }),
   });
 }

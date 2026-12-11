@@ -46,7 +46,12 @@ export interface BillingOverview {
     pending_plan: string | null;
     grace_ends_at: string | null;
   } | null;
-  card: { brand: string; last4: string; exp_month: number | null; exp_year: number | null } | null;
+  card: {
+    brand: string;
+    last4: string;
+    exp_month: number | null;
+    exp_year: number | null;
+  } | null;
   profile: {
     legal_name: string;
     billing_email: string;
@@ -88,7 +93,9 @@ export function useCancelSubscription() {
   const queryClient = useQueryClient();
   return useMutation<unknown, Error, "cancel" | "resume">({
     mutationFn: (what) =>
-      apiFetch("/api/v1/billing/cancel", { method: what === "cancel" ? "POST" : "DELETE" }),
+      apiFetch("/api/v1/billing/cancel", {
+        method: what === "cancel" ? "POST" : "DELETE",
+      }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: KEY }),
   });
 }

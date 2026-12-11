@@ -41,6 +41,16 @@ S3_SECRET_KEY=$S3_SECRET_KEY
 # Resend API key (signup verification, password reset, invites). The sending
 # domain must be verified in Resend, and DEFAULT_FROM_EMAIL must be on it.
 RESEND_API_KEY=
+
+# Shown on the public legal pages and in the site's search listings. Fill these
+# in BEFORE the first build: they are baked into the pages when the web image is
+# built, so changing them later means rebuilding (up -d --build). A blank value
+# leaves that line off the page rather than printing a placeholder.
+NEXT_PUBLIC_LEGAL_ENTITY=
+NEXT_PUBLIC_LEGAL_ADDRESS=
+NEXT_PUBLIC_CONTACT_EMAIL=
+NEXT_PUBLIC_HOSTING_PROVIDER=
+
 # Only if you use SMTP instead of Resend (leave RESEND_API_KEY empty then).
 EMAIL_HOST=
 EMAIL_PORT=587

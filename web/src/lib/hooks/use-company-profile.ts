@@ -72,8 +72,9 @@ export function useCompanyProfile() {
   });
 
   const save = useMutation({
-    mutationFn: (changes: Partial<Record<CompanyProfileField | "website" | SellerField, unknown>>) =>
-      apiFetch<CompanyProfile>(BASE, { method: "PATCH", body: changes }),
+    mutationFn: (
+      changes: Partial<Record<CompanyProfileField | "website" | SellerField, unknown>>,
+    ) => apiFetch<CompanyProfile>(BASE, { method: "PATCH", body: changes }),
     onSuccess: absorb,
   });
 

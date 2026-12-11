@@ -1,3 +1,5 @@
+import { FAQ } from "@/lib/faq";
+import { CONTACT_EMAIL } from "@/lib/site";
 import Link from "next/link";
 
 import {
@@ -408,38 +410,6 @@ export function IntegrationsSection() {
 /* FAQ -- question headings with direct answers (PRD section 20)               */
 /* -------------------------------------------------------------------------- */
 
-const FAQ = [
-  {
-    question: "What do I need before I start?",
-    answer:
-      "A website and something you sell to other businesses. We read the site, draft your ideal customer profile, and you correct it. No list to upload and no CRM to migrate first.",
-  },
-  {
-    question: "Is this just a lead database?",
-    answer:
-      "No. A database answers 'who has an email address'. The harder question is which companies deserve your attention this week and why. That is what we score, explain and track through to revenue.",
-  },
-  {
-    question: "How do you handle outreach compliance?",
-    answer:
-      "Unsubscribes suppress a person across your whole organization immediately and block re-enrolment. Email runs through your own verified domain with SPF, DKIM and DMARC guidance, and WhatsApp runs only on the official Business Platform.",
-  },
-  {
-    question: "Does the AI ever send messages on its own?",
-    answer:
-      "Only if you turn that on, and only inside limits you set: an approved knowledge base, prohibited topics, escalation rules and rate limits, with every action in an audit log. The default is that AI drafts and you approve.",
-  },
-  {
-    question: "Where does your data come from?",
-    answer:
-      "Licensed providers, public business information gathered lawfully, your own imports, and our own research. Every record keeps its source, the URL it came from and when it was collected, so you can check any claim we make.",
-  },
-  {
-    question: "Why build this for African markets first?",
-    answer:
-      "Because fragmented company data, WhatsApp-first buyers, multiple currencies and cross-border complexity are design requirements here, not edge cases. Building for that produces a system that also works anywhere else.",
-  },
-];
 
 export function FaqSection() {
   return (
@@ -497,12 +467,24 @@ export function FinalCtaSection() {
             >
               Find my customers
             </Link>
-            <Link
-              href="/contact"
-              className="inline-flex h-12 w-full items-center justify-center rounded-[var(--radius-control)] border border-border bg-surface px-7 text-base font-medium text-fg transition-colors hover:border-border-strong sm:w-auto"
-            >
-              Talk to us
-            </Link>
+            {/* There is no contact page. A button to one was a 404 in every
+                crawl, so this is a mailto when an address is configured and
+                absent otherwise. */}
+            {CONTACT_EMAIL ? (
+              <a
+                href={`mailto:${CONTACT_EMAIL}`}
+                className="inline-flex h-12 w-full items-center justify-center rounded-[var(--radius-control)] border border-border bg-surface px-7 text-base font-medium text-fg transition-colors hover:border-border-strong sm:w-auto"
+              >
+                Talk to us
+              </a>
+            ) : (
+              <Link
+                href="/pricing"
+                className="inline-flex h-12 w-full items-center justify-center rounded-[var(--radius-control)] border border-border bg-surface px-7 text-base font-medium text-fg transition-colors hover:border-border-strong sm:w-auto"
+              >
+                See pricing
+              </Link>
+            )}
           </div>
         </Reveal>
       </div>

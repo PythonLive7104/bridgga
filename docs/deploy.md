@@ -21,7 +21,7 @@ Sentry account (optional), an AWS account (storage runs on the server).
 # on the server
 git clone <your repo> bridgga && cd bridgga
 sh infra/scripts/setup-prod.sh bridgga.example.com you@example.com
-nano infra/.env.prod          # fill in RESEND_API_KEY
+nano infra/.env.prod          # fill in RESEND_API_KEY and the NEXT_PUBLIC_* lines
 docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod up -d --build
 ```
 
@@ -50,11 +50,47 @@ docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.prod \
 
 The admin lives at `https://your-domain/<ADMIN_URL_PREFIX>/` (see `.env.prod`).
 
+## Set the public values before you build
+
+The `NEXT_PUBLIC_*` lines in `.env.prod` (`NEXT_PUBLIC_SITE_URL`, the legal
+entity and address, `NEXT_PUBLIC_CONTACT_EMAIL`, the hosting provider) are
+baked into the web image **when it is built**, not read at start. The sitemap,
+`robots.txt`, canonical links and share images are all made at build time.
+If you change one, rebuild with `up -d --build`. If you leave
+`NEXT_PUBLIC_SITE_URL` unset, every canonical and sitemap link points at the
+wrong place and Google will index the wrong address.
+
+## Getting found on Google
+
+Nothing can force Google to index a site. You can make it easy and ask:
+
+1. In Google Search Console, add your domain as a **Domain** property and
+   verify it with the DNS record it gives you.
+2. Under Sitemaps, submit `https://your-domain/sitemap.xml`.
+3. Under URL Inspection, paste each public page and press **Request
+   indexing**. There are eight: home, pricing, freelancers, website audit,
+   trust, privacy, terms, acceptable use.
+4. Expect days to weeks, not hours. A new domain with no links to it is slow.
+
+Pages behind sign-in (dashboard, inbox, agent, pitch and so on) are marked
+`noindex` and disallowed in `robots.txt` on purpose. They are private and
+should never be in a search index. Google ignores IndexNow; Bing and others
+use it.
+
+For AI assistants, `https://your-domain/llms.txt` summarises what the product
+does, and `robots.txt` names the common AI crawlers explicitly.
+
 ## Turning real AI on
 
 Edit `.env.prod`: `AI_PROVIDER=openai` and `OPENAI_API_KEY=...` (or
 `anthropic`), then `up -d` again. Every workspace is capped at $5/month by
 default (ADR 0025), so a runaway cannot bill you silently.
+
+If your OpenAI key cannot use the default standard model, set
+`AI_MODEL_STANDARD` to one it can (for example `gpt-5.4-mini`); otherwise
+every AI call fails with a 404. Websites per workspace follow the plan
+(`seed_plans`); `DEFAULT_MAX_WEBSITES` (default 2) applies to a workspace with
+no plan.
 
 ## Updating
 

@@ -53,6 +53,18 @@ COPY web/ ./
 # will reach the API from -- not at an internal compose hostname.
 ARG NEXT_PUBLIC_API_URL=http://localhost:8000
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+
+# The public address and the company details are read while the pages are
+# *built*: the sitemap, robots.txt, canonical links, the share image and the
+# legal pages are all produced at build time. Setting them only when the
+# container runs leaves every one of them saying http://localhost:3000, which
+# a search engine would then index. Pass them as build args.
+ARG NEXT_PUBLIC_SITE_URL=http://localhost:3000
+ARG NEXT_PUBLIC_LEGAL_ENTITY=
+ARG NEXT_PUBLIC_LEGAL_ADDRESS=
+ARG NEXT_PUBLIC_CONTACT_EMAIL=
+ARG NEXT_PUBLIC_HOSTING_PROVIDER=
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL     NEXT_PUBLIC_LEGAL_ENTITY=$NEXT_PUBLIC_LEGAL_ENTITY     NEXT_PUBLIC_LEGAL_ADDRESS=$NEXT_PUBLIC_LEGAL_ADDRESS     NEXT_PUBLIC_CONTACT_EMAIL=$NEXT_PUBLIC_CONTACT_EMAIL     NEXT_PUBLIC_HOSTING_PROVIDER=$NEXT_PUBLIC_HOSTING_PROVIDER
 ENV NODE_ENV=production
 
 RUN npm run build

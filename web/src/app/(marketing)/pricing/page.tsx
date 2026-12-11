@@ -1,14 +1,17 @@
+import { withSocial } from "@/lib/seo";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { JsonLd, breadcrumbSchema, faqSchema } from "@/components/marketing/json-ld";
 import { Section, SectionHeading } from "@/components/marketing/section";
+import { SITE_NAME, SITE_URL } from "@/lib/site";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: "Pricing",
   description:
     "Start free. Paid plans for startups, growing teams and agencies. Prices in US dollars, billed monthly.",
   alternates: { canonical: "/pricing" },
-};
+});
 
 /** Fetched at most every five minutes, so a price change shows without a deploy. */
 export const revalidate = 300;
@@ -26,9 +29,14 @@ interface Plan {
 }
 
 async function loadPlans(): Promise<Plan[] | null> {
-  const base = process.env.API_PROXY_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+  const base =
+    process.env.API_PROXY_URL ??
+    process.env.NEXT_PUBLIC_API_URL ??
+    "http://localhost:8000";
   try {
-    const response = await fetch(`${base}/api/v1/public/plans`, { next: { revalidate: 300 } });
+    const response = await fetch(`${base}/api/v1/public/plans`, {
+      next: { revalidate: 300 },
+    });
     if (!response.ok) return null;
     return ((await response.json()) as { plans: Plan[] }).plans;
   } catch {
@@ -76,8 +84,42 @@ export default async function PricingPage() {
 
   return (
     <>
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@graph": [
+            breadcrumbSchema([
+              { name: "Home", url: SITE_URL },
+              { name: "Pricing", url: `${SITE_URL}/pricing` },
+            ]),
+            faqSchema(FAQ.map((item) => ({ question: item.q, answer: item.a }))),
+            // Offers are the plans the billing system really charges, read from
+            // the same endpoint as the cards below, so a price change cannot
+            // leave the markup saying something the page does not.
+            ...(plans
+              ? [
+                  {
+                    "@type": "SoftwareApplication",
+                    name: SITE_NAME,
+                    applicationCategory: "BusinessApplication",
+                    operatingSystem: "Web",
+                    offers: plans.map((plan) => ({
+                      "@type": "Offer",
+                      name: plan.name,
+                      description: plan.description,
+                      price: (plan.monthly_price_minor / 100).toFixed(2),
+                      priceCurrency: plan.currency,
+                      url: `${SITE_URL}/pricing`,
+                    })),
+                  },
+                ]
+              : []),
+          ],
+        }}
+      />
       <Section>
         <SectionHeading
+          level={1}
           eyebrow="Pricing"
           title="Start free. Pay when it earns its place."
           description="Prices are in US dollars, billed monthly. Every plan includes evidence-backed prospect scoring and revenue tracking."

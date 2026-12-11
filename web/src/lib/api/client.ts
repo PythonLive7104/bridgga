@@ -77,7 +77,8 @@ export async function apiFetch<T>(
   // A file upload is sent as it is: the browser writes the multipart boundary
   // into the Content-Type itself, and setting one here would break it.
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
-  if (body !== undefined && !isForm) requestHeaders.set("Content-Type", "application/json");
+  if (body !== undefined && !isForm)
+    requestHeaders.set("Content-Type", "application/json");
   if (organizationId) requestHeaders.set(ORGANIZATION_HEADER, organizationId);
 
   const method = (init.method ?? "GET").toUpperCase();
@@ -92,7 +93,8 @@ export async function apiFetch<T>(
     headers: requestHeaders,
     // Sessions are cookie-based, so credentials must ride along.
     credentials: "include",
-    body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
+    body:
+      body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
   });
 
   if (response.status === 204) return undefined as T;

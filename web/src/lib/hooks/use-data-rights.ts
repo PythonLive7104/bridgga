@@ -34,7 +34,9 @@ export function useExports() {
       ),
     // While one is being built, look again soon; otherwise leave it alone.
     refetchInterval: (query) =>
-      query.state.data?.results.some((r) => r.status === "queued" || r.status === "running")
+      query.state.data?.results.some(
+        (r) => r.status === "queued" || r.status === "running",
+      )
         ? 3_000
         : false,
   });
@@ -75,7 +77,8 @@ export function useScheduleDeletion() {
 export function useCancelDeletion() {
   const queryClient = useQueryClient();
   return useMutation<DeletionState, Error, void>({
-    mutationFn: () => apiFetch<DeletionState>("/api/v1/data/deletion", { method: "DELETE" }),
+    mutationFn: () =>
+      apiFetch<DeletionState>("/api/v1/data/deletion", { method: "DELETE" }),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: DELETION }),
   });
 }

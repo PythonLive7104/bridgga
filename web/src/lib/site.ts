@@ -20,6 +20,7 @@ export const HOSTING_PROVIDER = process.env.NEXT_PUBLIC_HOSTING_PROVIDER ?? "";
 export const PUBLIC_PAGES = [
   { path: "/", label: "Home", priority: 1 },
   { path: "/pricing", label: "Pricing", priority: 0.9 },
+  { path: "/freelancers", label: "For freelancers", priority: 0.8 },
   { path: "/tools/website-audit", label: "Website sales audit", priority: 0.8 },
   { path: "/trust", label: "Trust centre", priority: 0.6 },
   { path: "/privacy", label: "Privacy policy", priority: 0.4 },
@@ -29,8 +30,52 @@ export const PUBLIC_PAGES = [
 
 /** Pages of the signed-in product and one-off links, never to be indexed. */
 export const PRIVATE_PATHS = [
-  "/advisor", "/billing", "/campaigns", "/company-profile", "/customers", "/dashboard",
-  "/icp", "/inbox", "/integrations", "/markets", "/meetings", "/onboarding",
-  "/opportunities", "/pipeline", "/prospects", "/revenue", "/settings", "/signals",
-  "/auth/", "/api/", "/book/", "/unsubscribe/",
+  "/advisor",
+  "/agent",
+  "/pitch",
+  "/billing",
+  "/campaigns",
+  "/company-profile",
+  "/customers",
+  "/dashboard",
+  "/icp",
+  "/inbox",
+  "/integrations",
+  "/markets",
+  "/meetings",
+  "/onboarding",
+  "/opportunities",
+  "/pipeline",
+  "/prospects",
+  "/revenue",
+  "/settings",
+  "/signals",
+  "/auth/",
+  "/api/",
+  "/book/",
+  "/unsubscribe/",
+] as const;
+
+/** What the product is, in one sentence an answer engine can quote. */
+export const SITE_DESCRIPTION =
+  "Bridgga is an AI customer-acquisition tool: give it your website and it drafts who you " +
+  "should sell to and where, scores prospects with the evidence behind each score, drafts " +
+  "outreach for you to approve, and tracks replies through to revenue.";
+
+/**
+ * Crawlers that fetch pages for search and AI answers. Named so they are
+ * allowed on purpose: a site that wants to be quoted should say so, and one
+ * that does not can delete a line here.
+ */
+export const AI_CRAWLERS = [
+  "GPTBot",
+  "OAI-SearchBot",
+  "ChatGPT-User",
+  "ClaudeBot",
+  "Claude-SearchBot",
+  "Claude-User",
+  "PerplexityBot",
+  "Perplexity-User",
+  "Google-Extended",
+  "Applebot-Extended",
 ] as const;

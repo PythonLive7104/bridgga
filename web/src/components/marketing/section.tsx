@@ -38,7 +38,10 @@ export function SectionHeading({
   description,
   align = "center",
   className,
+  level = 2,
 }: {
+  /** 1 for the heading that names the page; 2 for every section after it. */
+  level?: 1 | 2;
   eyebrow?: string;
   title: React.ReactNode;
   description?: React.ReactNode;
@@ -58,7 +61,11 @@ export function SectionHeading({
           <Badge tone="accent">{eyebrow}</Badge>
         </div>
       ) : null}
-      <h2 className="text-headline text-fg">{title}</h2>
+      {level === 1 ? (
+        <h1 className="text-headline text-fg">{title}</h1>
+      ) : (
+        <h2 className="text-headline text-fg">{title}</h2>
+      )}
       {description ? <p className="text-fg-muted">{description}</p> : null}
     </div>
   );

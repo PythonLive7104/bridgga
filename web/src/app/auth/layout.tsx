@@ -1,4 +1,5 @@
 import { ArrowLeft } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { AuthPanel } from "@/components/auth/showcase";
@@ -18,6 +19,9 @@ import { WordmarkLink } from "@/components/brand";
  * because PRD section 88 permits verified metrics only and there is nothing
  * yet to verify.
  */
+
+/** Sign-in, sign-up and email-verification pages are for people, not for search. */
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 export default function AuthLayout({
   children,

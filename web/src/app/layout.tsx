@@ -22,11 +22,14 @@ export const metadata: Metadata = {
   },
   description:
     "Find the companies most likely to need what you sell, reach the right decision makers, and connect every conversation to revenue.",
+  applicationName: "Bridgga",
   openGraph: {
     type: "website",
     siteName: "Bridgga",
     locale: "en",
   },
+  // The image itself comes from app/opengraph-image.tsx and twitter-image.tsx.
+  twitter: { card: "summary_large_image" },
   robots: { index: true, follow: true },
 };
 

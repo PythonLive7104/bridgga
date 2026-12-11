@@ -1,3 +1,4 @@
+import { withSocial } from "@/lib/seo";
 import type { Metadata } from "next";
 
 import { WebsiteAuditTool } from "@/components/marketing/website-audit-tool";
@@ -18,10 +19,9 @@ import { WebsiteAuditTool } from "@/components/marketing/website-audit-tool";
 const TITLE = "Free website sales audit";
 const DESCRIPTION =
   "Paste a URL and see what your homepage tells a buyer: value proposition, " +
-  "ICP clarity, calls to action, trust, pricing clarity, SEO and AEO readiness — " +
-  "with the specific fix for everything it finds.";
+  "calls to action, trust, pricing, SEO and AEO readiness, with a fix for each finding.";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = withSocial({
   title: TITLE,
   description: DESCRIPTION,
   alternates: { canonical: "/tools/website-audit" },
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     url: "/tools/website-audit",
     type: "website",
   },
-};
+});
 
 const STRUCTURED_DATA = {
   "@context": "https://schema.org",

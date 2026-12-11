@@ -15,6 +15,7 @@ const COLUMNS: { heading: string; links: { href: string; label: string }[] }[] =
     links: [
       { href: "/#how-it-works", label: "How it works" },
       { href: "/pricing", label: "Pricing" },
+      { href: "/freelancers", label: "For freelancers" },
       { href: "/tools/website-audit", label: "Free website sales audit" },
     ],
   },
