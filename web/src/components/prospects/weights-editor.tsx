@@ -1,6 +1,7 @@
 "use client";
 
 import { RotateCcw, SlidersHorizontal } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,8 @@ import { useScoringProfile } from "@/lib/hooks/use-prospects";
  */
 
 export function WeightsEditor({ canManage }: { canManage: boolean }) {
+  const t = useTranslations("weights");
+  const tc = useTranslations("scoreComponent");
   const { profile, update, reset } = useScoringProfile();
   const [open, setOpen] = React.useState(false);
   const [draft, setDraft] = React.useState<Record<string, number> | null>(null);
@@ -44,18 +47,17 @@ export function WeightsEditor({ canManage }: { canManage: boolean }) {
         className="flex w-full items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-fg-subtle hover:text-fg"
       >
         <SlidersHorizontal aria-hidden className="size-3" />
-        Score weighting
+        {t("title")}
         {profile.is_customised ? (
-          <span className="ml-auto text-[10px] normal-case text-accent">customised</span>
+          <span className="ml-auto text-[10px] normal-case text-accent">
+            {t("customised")}
+          </span>
         ) : null}
       </button>
 
       {open ? (
         <div className="mt-3 space-y-3">
-          <p className="text-xs text-fg-subtle">
-            What each factor is worth. Totals need not come to 100 — each one counts for
-            its share of {total}.
-          </p>
+          <p className="text-xs text-fg-subtle">{t("intro", { total })}</p>
 
           <ul className="space-y-2.5">
             {profile.components.map((component) => {
@@ -66,7 +68,11 @@ export function WeightsEditor({ canManage }: { canManage: boolean }) {
                     htmlFor={`weight-${component.component}`}
                     className="flex items-baseline justify-between gap-2 text-xs text-fg-muted"
                   >
-                    <span>{component.label}</span>
+                    <span>
+                      {tc.has(component.component)
+                        ? tc(component.component)
+                        : component.label}
+                    </span>
                     <span className="tabular text-fg-subtle">
                       {total ? Math.round((value / total) * 100) : 0}%
                     </span>
@@ -102,7 +108,7 @@ export function WeightsEditor({ canManage }: { canManage: boolean }) {
                   if (draft) update.mutate(draft, { onSuccess: () => setDraft(null) });
                 }}
               >
-                Save and rescore
+                {t("save")}
               </Button>
               <Button
                 size="sm"
@@ -114,22 +120,16 @@ export function WeightsEditor({ canManage }: { canManage: boolean }) {
                 }}
               >
                 <RotateCcw aria-hidden className="size-3.5" />
-                Defaults
+                {t("defaults")}
               </Button>
             </div>
           ) : (
-            <p className="text-xs text-fg-subtle">
-              Only someone who can manage prospects may change these.
-            </p>
+            <p className="text-xs text-fg-subtle">{t("onlyManagers")}</p>
           )}
 
           {/* Said plainly, because the effect is larger than the control
               suggests: saving recomputes every stored score. */}
-          {dirty ? (
-            <p className="text-xs text-fg-subtle">
-              Saving rescores every prospect in this workspace.
-            </p>
-          ) : null}
+          {dirty ? <p className="text-xs text-fg-subtle">{t("rescores")}</p> : null}
         </div>
       ) : null}
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, ExternalLink, Quote, Sparkles } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +30,7 @@ import { useProspectResearch } from "@/lib/hooks/use-prospects";
  */
 
 function EvidenceLine({ entry }: { entry: SignalEvidence }) {
+  const t = useTranslations("scorePanel");
   return (
     <li className="text-xs text-fg-muted">
       {entry.quote ? (
@@ -46,7 +48,7 @@ function EvidenceLine({ entry }: { entry: SignalEvidence }) {
           rel="noopener noreferrer nofollow"
           className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"
         >
-          {entry.source_type.replace(/_/g, " ") || "source"}
+          {entry.source_type.replace(/_/g, " ") || t("source")}
           <ExternalLink aria-hidden className="size-3" />
         </a>
       ) : null}
@@ -66,13 +68,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 function Brief({ research }: { research: ProspectResearch }) {
+  const t = useTranslations("research");
+  const locale = useLocale();
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-4">
         {research.has_reason ? (
           <div>
             <h4 className="text-xs font-medium uppercase tracking-wide text-fg-subtle">
-              Why contact them
+              {t("why")}
             </h4>
             <p className="mt-1 text-sm font-medium text-fg">{research.reason_sentence}</p>
             <ul className="mt-2 space-y-1.5 border-l-2 border-accent/40 pl-3">
@@ -82,7 +86,7 @@ function Brief({ research }: { research: ProspectResearch }) {
             </ul>
             {research.reason_confidence ? (
               <p className="mt-1 text-xs text-fg-subtle">
-                {research.reason_confidence} confidence
+                {t("confidence", { level: research.reason_confidence })}
               </p>
             ) : null}
           </div>
@@ -92,14 +96,16 @@ function Brief({ research }: { research: ProspectResearch }) {
             {/* Said out loud. The agent produced a reason and it was
                 discarded; that is worth knowing, because it means asking
                 again is unlikely to help until there is more evidence. */}
-            No reason to contact was kept: {research.reason_rejected}
+            {t("rejected", { reason: research.reason_rejected })}
           </p>
         ) : null}
 
-        {research.summary ? <Section title="Summary">{research.summary}</Section> : null}
+        {research.summary ? (
+          <Section title={t("summary")}>{research.summary}</Section>
+        ) : null}
 
         {research.why_they_may_buy.length ? (
-          <Section title="Why they may buy">
+          <Section title={t("whyBuy")}>
             <ul className="list-disc space-y-0.5 pl-4">
               {research.why_they_may_buy.map((item, index) => (
                 <li key={index}>{item}</li>
@@ -109,7 +115,7 @@ function Brief({ research }: { research: ProspectResearch }) {
         ) : null}
 
         {research.likely_pain.length ? (
-          <Section title="Likely pain">
+          <Section title={t("pain")}>
             <ul className="list-disc space-y-0.5 pl-4">
               {research.likely_pain.map((item, index) => (
                 <li key={index}>{item}</li>
@@ -121,15 +127,15 @@ function Brief({ research }: { research: ProspectResearch }) {
 
       <div className="space-y-4">
         {research.suggested_approach ? (
-          <Section title="Suggested approach">{research.suggested_approach}</Section>
+          <Section title={t("approach")}>{research.suggested_approach}</Section>
         ) : null}
 
         {research.possible_use_case ? (
-          <Section title="Possible use case">{research.possible_use_case}</Section>
+          <Section title={t("useCase")}>{research.possible_use_case}</Section>
         ) : null}
 
         {research.personalization_points.length ? (
-          <Section title="Personalization">
+          <Section title={t("personalization")}>
             <ul className="space-y-2">
               {research.personalization_points.map((point, index) => (
                 <li key={index}>
@@ -149,13 +155,13 @@ function Brief({ research }: { research: ProspectResearch }) {
         ) : null}
 
         {research.decision_maker_titles.length ? (
-          <Section title="Who to reach">
+          <Section title={t("reach")}>
             {research.decision_maker_titles.join(", ")}
           </Section>
         ) : null}
 
         {research.unknowns.length ? (
-          <Section title="Not known">
+          <Section title={t("unknown")}>
             <ul className="list-disc space-y-0.5 pl-4 text-xs">
               {research.unknowns.map((item, index) => (
                 <li key={index}>{item}</li>
@@ -165,13 +171,14 @@ function Brief({ research }: { research: ProspectResearch }) {
         ) : null}
 
         <p className="text-xs text-fg-subtle">
-          {research.source_signal_count} signal
-          {research.source_signal_count === 1 ? "" : "s"} in view
+          {t("signalsInView", { count: research.source_signal_count })}
           {research.researched_at
-            ? ` · researched ${new Date(research.researched_at).toLocaleDateString()}`
+            ? t("researched", {
+                date: new Date(research.researched_at).toLocaleDateString(locale),
+              })
             : null}
           {research.edited_fields.length
-            ? ` · ${research.edited_fields.length} field(s) edited by hand`
+            ? t("editedFields", { count: research.edited_fields.length })
             : null}
         </p>
       </div>
@@ -186,19 +193,17 @@ export function ResearchPanel({
   prospectId: string;
   canManage: boolean;
 }) {
+  const t = useTranslations("research");
   const { research, isLoading, request } = useProspectResearch(prospectId);
 
   if (isLoading) {
-    return <p className="text-sm text-fg-subtle">Loading the brief…</p>;
+    return <p className="text-sm text-fg-subtle">{t("loading")}</p>;
   }
 
   if (!research) {
     return (
       <div className="flex flex-wrap items-center gap-3">
-        <p className="text-sm text-fg-subtle">
-          No brief yet. Research reads the signals, the record and the site, and writes
-          the reason to contact with the evidence behind it.
-        </p>
+        <p className="text-sm text-fg-subtle">{t("none")}</p>
         {canManage ? (
           <Button
             size="sm"
@@ -207,7 +212,7 @@ export function ResearchPanel({
             onClick={() => request.mutate()}
           >
             <Sparkles aria-hidden className="size-3.5" />
-            {request.isSuccess ? "Queued" : "Research this prospect"}
+            {request.isSuccess ? t("queued") : t("start")}
           </Button>
         ) : null}
       </div>
@@ -217,7 +222,7 @@ export function ResearchPanel({
   if (research.status === "failed") {
     return (
       <p className="text-sm text-fg-subtle">
-        The research did not complete: {research.research_error}
+        {t("failed", { error: research.research_error })}
       </p>
     );
   }
@@ -234,10 +239,10 @@ export function ResearchPanel({
             onClick={() => request.mutate()}
           >
             <Sparkles aria-hidden className="size-3.5" />
-            Research again
+            {t("again")}
           </Button>
           {research.edited_fields.length ? (
-            <Badge tone="neutral">Your edits are kept across re-runs</Badge>
+            <Badge tone="neutral">{t("kept")}</Badge>
           ) : null}
         </div>
       ) : null}

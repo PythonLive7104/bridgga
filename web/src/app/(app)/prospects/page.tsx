@@ -1,6 +1,7 @@
 "use client";
 
 import { Bookmark, ChevronDown, Mail, MailX, Radar, Search, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { FindProspects } from "@/components/prospects/find-prospects";
@@ -41,17 +42,21 @@ import { cn, scoreBand } from "@/lib/utils";
 
 const DEBOUNCE_MS = 250;
 
-function timeAgo(value: string | null): string {
+type Translate = ReturnType<typeof useTranslations>;
+
+function timeAgo(value: string | null, t: Translate): string {
   if (!value) return "";
   const days = Math.floor((Date.now() - new Date(value).getTime()) / 86_400_000);
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
-  if (days < 30) return `${days} days ago`;
+  if (days <= 0) return t("today");
+  if (days === 1) return t("yesterday");
+  if (days < 30) return t("daysAgo", { count: days });
   const months = Math.floor(days / 30);
-  return months === 1 ? "last month" : `${months} months ago`;
+  return months === 1 ? t("lastMonth") : t("monthsAgo", { count: months });
 }
 
 function SignalCell({ prospect }: { prospect: Prospect }) {
+  const t = useTranslations("prospects");
+  const ts = useTranslations("signalType");
   const [first, ...rest] = prospect.signals;
   if (!first) return <span className="text-sm text-fg-subtle">&mdash;</span>;
 
@@ -67,20 +72,24 @@ function SignalCell({ prospect }: { prospect: Prospect }) {
         <span className="truncate text-sm text-fg">{first.title}</span>
       </div>
       <p className="mt-0.5 text-xs text-fg-subtle">
-        {first.signal_type.replace(/_/g, " ")}
-        {observed ? ` · ${timeAgo(observed)}` : null}
-        {first.evidence_count ? ` · ${first.evidence_count} source` : null}
-        {first.evidence_count > 1 ? "s" : ""}
-        {rest.length ? ` · +${rest.length} more` : null}
+        {ts.has(first.signal_type)
+          ? ts(first.signal_type)
+          : first.signal_type.replace(/_/g, " ")}
+        {observed ? ` · ${timeAgo(observed, t)}` : null}
+        {first.evidence_count
+          ? ` · ${t("sources", { count: first.evidence_count })}`
+          : null}
+        {rest.length ? ` · ${t("more", { count: rest.length })}` : null}
       </p>
     </div>
   );
 }
 
 function ContactCell({ prospect }: { prospect: Prospect }) {
+  const t = useTranslations("prospects");
   const contact = prospect.contact;
   if (!contact) {
-    return <span className="text-sm text-fg-subtle">No contact yet</span>;
+    return <span className="text-sm text-fg-subtle">{t("noContact")}</span>;
   }
 
   return (
@@ -99,6 +108,7 @@ function ContactCell({ prospect }: { prospect: Prospect }) {
 }
 
 function ScoreCell({ prospect }: { prospect: Prospect }) {
+  const t = useTranslations("prospects");
   const lead = prospect.lead;
   if (!lead) return <span className="text-sm text-fg-subtle">&mdash;</span>;
 
@@ -115,7 +125,9 @@ function ScoreCell({ prospect }: { prospect: Prospect }) {
         // Shown on the row, not just in the panel: 82 at 40% confidence and
         // 82 at 90% are different claims, and sorting by score alone hides
         // which one you are looking at.
-        <p className="mt-0.5 text-xs text-fg-subtle">{lead.confidence}% confidence</p>
+        <p className="mt-0.5 text-xs text-fg-subtle">
+          {t("confidence", { value: lead.confidence })}
+        </p>
       ) : null}
     </div>
   );
@@ -168,6 +180,8 @@ function FilterChips({
 }
 
 export default function ProspectsPage() {
+  const t = useTranslations("prospects");
+  const tl = useTranslations();
   const { can } = useSession();
   const [text, setText] = React.useState("");
   const [query, setQuery] = React.useState<ProspectQuery>({});
@@ -211,16 +225,14 @@ export default function ProspectsPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-fg">Prospects</h1>
-          <p className="mt-1 text-sm text-fg-muted">
-            Companies worth a conversation, with the evidence that says why.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+          <p className="mt-1 text-sm text-fg-muted">{t("subtitle")}</p>
         </div>
         {canManage ? (
           <div className="flex flex-wrap items-start gap-2">
             <FindProspects />
             <Link href="/prospects/import">
-              <Button variant="secondary">Import a list</Button>
+              <Button variant="secondary">{t("import")}</Button>
             </Link>
           </div>
         ) : null}
@@ -228,13 +240,13 @@ export default function ProspectsPage() {
           <Button
             variant="secondary"
             onClick={() => {
-              const name = window.prompt("Name this search");
+              const name = window.prompt(t("namePrompt"));
               if (name) save.mutate({ name, filters: query, is_shared: true });
             }}
             loading={save.isPending}
           >
             <Bookmark aria-hidden className="size-4" />
-            Save this search
+            {t("saveSearch")}
           </Button>
         ) : null}
       </header>
@@ -242,11 +254,11 @@ export default function ProspectsPage() {
       <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
         <aside className="space-y-5">
           <Input
-            label="Search"
+            label={t("search")}
             value={text}
             onChange={(event) => setText(event.target.value)}
-            placeholder="Name, industry, city"
-            aria-label="Search prospects"
+            placeholder={t("searchPlaceholder")}
+            aria-label={t("searchAria")}
           />
 
           <label className="flex items-center gap-2 text-sm text-fg-muted">
@@ -261,23 +273,23 @@ export default function ProspectsPage() {
               }
               className="size-4 rounded border-border accent-[var(--accent)]"
             />
-            Reachable today
+            {t("reachable")}
           </label>
 
           <FilterChips
-            label="Country"
+            label={t("country")}
             options={facets.data?.countries ?? []}
             selected={query.country ?? []}
             onToggle={toggle("country")}
           />
           <FilterChips
-            label="Industry"
+            label={t("industry")}
             options={facets.data?.industries ?? []}
             selected={query.industry ?? []}
             onToggle={toggle("industry")}
           />
           <FilterChips
-            label="Size"
+            label={t("size")}
             options={facets.data?.employee_ranges ?? []}
             selected={query.employee_range ?? []}
             onToggle={toggle("employee_range")}
@@ -293,7 +305,7 @@ export default function ProspectsPage() {
               }}
             >
               <X aria-hidden className="size-3.5" />
-              Clear filters
+              {t("clear")}
             </Button>
           ) : null}
 
@@ -302,7 +314,7 @@ export default function ProspectsPage() {
           {searches.length ? (
             <div className="space-y-1.5 border-t border-border pt-4">
               <p className="text-xs font-medium uppercase tracking-wide text-fg-subtle">
-                Saved searches
+                {t("saved")}
               </p>
               <ul className="space-y-1">
                 {searches.map((saved) => (
@@ -323,22 +335,22 @@ export default function ProspectsPage() {
 
         <div className="min-w-0 space-y-3">
           <p className="text-sm text-fg-subtle" aria-live="polite">
-            {isLoading ? "Searching…" : `${total} prospect${total === 1 ? "" : "s"}`}
-            {isFetching && !isLoading ? " · updating" : null}
+            {isLoading ? t("searching") : t("count", { count: total })}
+            {isFetching && !isLoading ? t("updating") : null}
           </p>
 
           {!isLoading && total === 0 ? (
             <EmptyState
-              title="No prospects match"
-              description="Nothing here yet. Import a list, or widen the filters — a search that returns nothing usually has one filter too many."
+              title={t("emptyTitle")}
+              description={t("emptyBody")}
               action={
                 <div className="flex gap-2">
                   <Button variant="secondary" onClick={() => setQuery({})}>
-                    Clear filters
+                    {t("clear")}
                   </Button>
                   {canManage ? (
                     <Link href="/prospects/import">
-                      <Button>Import a list</Button>
+                      <Button>{t("import")}</Button>
                     </Link>
                   ) : null}
                 </div>
@@ -349,28 +361,26 @@ export default function ProspectsPage() {
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[56rem] text-left">
-                    <caption className="sr-only">
-                      Prospects matching the current filters
-                    </caption>
+                    <caption className="sr-only">{t("tableCaption")}</caption>
                     <thead>
                       <tr className="border-b border-border text-xs uppercase tracking-wide text-fg-subtle">
                         <th scope="col" className="px-4 py-3 font-medium">
-                          Company
+                          {t("company")}
                         </th>
                         <th scope="col" className="px-4 py-3 font-medium">
-                          Score
+                          {t("score")}
                         </th>
                         <th scope="col" className="px-4 py-3 font-medium">
-                          Contact
+                          {t("contact")}
                         </th>
                         <th scope="col" className="px-4 py-3 font-medium">
-                          Location
+                          {t("location")}
                         </th>
                         <th scope="col" className="px-4 py-3 font-medium">
-                          Signal
+                          {t("signal")}
                         </th>
                         <th scope="col" className="px-4 py-3 font-medium">
-                          Status
+                          {t("status")}
                         </th>
                       </tr>
                     </thead>
@@ -415,7 +425,7 @@ export default function ProspectsPage() {
                                   )}
                                 />
                                 <span className="sr-only">
-                                  Explain the score for {prospect.name}
+                                  {t("explain", { name: prospect.name })}
                                 </span>
                               </button>
                             </td>
@@ -432,14 +442,18 @@ export default function ProspectsPage() {
                             </td>
                             <td className="px-4 py-3">
                               <span className="text-sm text-fg-muted">
-                                {prospect.lead?.status ?? "Not a lead yet"}
+                                {prospect.lead
+                                  ? tl.has(`leadStatus.${prospect.lead.status}`)
+                                    ? tl(`leadStatus.${prospect.lead.status}`)
+                                    : prospect.lead.status
+                                  : t("notLead")}
                               </span>
                               {prospect.is_stale ? (
                                 <p
                                   className="text-xs text-signal-warm"
-                                  title="Nothing has re-confirmed this record recently"
+                                  title={t("staleTitle")}
                                 >
-                                  Stale
+                                  {t("stale")}
                                 </p>
                               ) : null}
                             </td>
@@ -471,7 +485,7 @@ export default function ProspectsPage() {
               <Search aria-hidden className="size-3" />
               {/* Stated rather than hidden: ranked results need Postgres, and a
                   developer comparing local and deployed results should know. */}
-              Ranked search needs Postgres; this result used substring matching.
+              {t("substring")}
             </p>
           ) : null}
         </div>

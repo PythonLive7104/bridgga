@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, ExternalLink, Quote } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +29,17 @@ import { cn, scoreBand } from "@/lib/utils";
  * them.
  */
 
+/** The server sends the band as an English sentence; this maps it to a key. */
+const RECOMMENDATION: Record<string, "high" | "medium" | "low"> = {
+  "High opportunity": "high",
+  "Medium opportunity": "medium",
+  "Low opportunity": "low",
+};
+
 function ComponentRow({ component }: { component: ScoreComponentResult }) {
+  const t = useTranslations("scorePanel");
+  const tc = useTranslations("scoreComponent");
+  const label = tc.has(component.component) ? tc(component.component) : component.label;
   const share = component.available ? component.effective_weight : 0;
   const earned = component.points ?? 0;
 
@@ -41,16 +52,12 @@ function ComponentRow({ component }: { component: ScoreComponentResult }) {
             component.available ? "text-fg" : "text-fg-subtle italic",
           )}
         >
-          {component.label}
+          {label}
         </span>
         <span className="tabular shrink-0 text-xs text-fg-subtle">
-          {component.available ? (
-            <>
-              {earned.toFixed(0)} of {share.toFixed(0)}
-            </>
-          ) : (
-            "not assessed"
-          )}
+          {component.available
+            ? t("ofPoints", { earned: earned.toFixed(0), share: share.toFixed(0) })
+            : t("notAssessed")}
         </span>
       </div>
 
@@ -58,7 +65,11 @@ function ComponentRow({ component }: { component: ScoreComponentResult }) {
         <div
           className="h-1 overflow-hidden rounded-full bg-bg-subtle"
           role="img"
-          aria-label={`${component.label}: ${earned.toFixed(0)} of ${share.toFixed(0)} points`}
+          aria-label={t("pointsAria", {
+            label,
+            earned: earned.toFixed(0),
+            share: share.toFixed(0),
+          })}
         >
           <div
             className="h-full rounded-full bg-accent"
@@ -74,9 +85,10 @@ function ComponentRow({ component }: { component: ScoreComponentResult }) {
       {component.available &&
       Math.abs(component.effective_weight - component.weight) >= 1 ? (
         <p className="text-xs text-fg-subtle">
-          Weighted {component.weight}%, counted for{" "}
-          {component.effective_weight.toFixed(0)}% because other components could not be
-          assessed.
+          {t("weighted", {
+            weight: component.weight,
+            effective: component.effective_weight.toFixed(0),
+          })}
         </p>
       ) : null}
     </li>
@@ -84,6 +96,7 @@ function ComponentRow({ component }: { component: ScoreComponentResult }) {
 }
 
 function EvidenceItem({ entry }: { entry: ScoreExplanation["evidence"][number] }) {
+  const t = useTranslations("scorePanel");
   return (
     <li className="text-xs text-fg-muted">
       <p className="flex items-start gap-1.5">
@@ -106,7 +119,7 @@ function EvidenceItem({ entry }: { entry: ScoreExplanation["evidence"][number] }
           rel="noopener noreferrer nofollow"
           className="inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"
         >
-          {entry.source_type.replace(/_/g, " ") || "source"}
+          {entry.source_type.replace(/_/g, " ") || t("source")}
           <ExternalLink aria-hidden className="size-3" />
         </a>
       ) : null}
@@ -115,34 +128,34 @@ function EvidenceItem({ entry }: { entry: ScoreExplanation["evidence"][number] }
 }
 
 export function ScorePanel({ prospectId }: { prospectId: string }) {
+  const t = useTranslations("scorePanel");
   const { data, isLoading, error } = useProspectScore(prospectId);
 
   if (isLoading) {
-    return <p className="p-4 text-sm text-fg-subtle">Working out the score…</p>;
+    return <p className="p-4 text-sm text-fg-subtle">{t("working")}</p>;
   }
   if (error || !data) {
-    return (
-      <p className="p-4 text-sm text-fg-subtle">
-        The score could not be explained right now.
-      </p>
-    );
+    return <p className="p-4 text-sm text-fg-subtle">{t("failed")}</p>;
   }
 
   const assumptions = data.assumptions;
+  const recommendationKey = RECOMMENDATION[data.recommendation];
 
   return (
     <div className="grid gap-5 p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={scoreBand(data.score)} className="tabular">
-            {data.recommendation}
+            {recommendationKey ? t(recommendationKey) : data.recommendation}
           </Badge>
           <span className="tabular text-sm text-fg">{data.score}/100</span>
           {/* Confidence sits next to the score, never behind it: it is what
               turns "82" into a claim a reader can size up. */}
           <span className="text-xs text-fg-subtle">
-            {data.confidence}% confidence — {Math.round(data.coverage * 100)}% of the
-            weighting could be assessed
+            {t("confidenceLine", {
+              confidence: data.confidence,
+              coverage: Math.round(data.coverage * 100),
+            })}
           </span>
         </div>
 
@@ -151,15 +164,14 @@ export function ScorePanel({ prospectId }: { prospectId: string }) {
         {assumptions.company_record_is_stale ? (
           <p className="flex items-start gap-1.5 text-xs text-signal-warm">
             <AlertTriangle aria-hidden className="mt-0.5 size-3 shrink-0" />
-            Nothing has re-confirmed this company&rsquo;s details recently, so the
-            confidence is discounted.
+            {t("stale")}
           </p>
         ) : null}
 
         {data.evidence.length ? (
           <div>
             <h4 className="text-xs font-medium uppercase tracking-wide text-fg-subtle">
-              Evidence
+              {t("evidence")}
             </h4>
             <ul className="mt-1.5 space-y-2 border-l-2 border-border pl-3">
               {data.evidence.slice(0, 6).map((entry, index) => (
@@ -171,24 +183,24 @@ export function ScorePanel({ prospectId }: { prospectId: string }) {
 
         <div className="border-t border-border pt-3">
           <h4 className="text-xs font-medium uppercase tracking-wide text-fg-subtle">
-            Assumptions
+            {t("assumptions")}
           </h4>
           <ul className="mt-1.5 space-y-0.5 text-xs text-fg-muted">
             <li>
-              ICP:{" "}
+              {t("icp")}{" "}
               {assumptions.icp ? (
                 <a href="/icp" className="text-accent underline-offset-2 hover:underline">
                   {assumptions.icp.name}
                 </a>
               ) : (
-                "none active — ICP fit could not be judged"
+                t("noIcp")
               )}
             </li>
             <li>
-              Selected markets:{" "}
+              {t("markets")}{" "}
               {assumptions.selected_markets.length
                 ? assumptions.selected_markets.join(", ")
-                : "none chosen yet"}
+                : t("noMarkets")}
             </li>
           </ul>
         </div>
@@ -196,7 +208,7 @@ export function ScorePanel({ prospectId }: { prospectId: string }) {
 
       <div>
         <h4 className="text-xs font-medium uppercase tracking-wide text-fg-subtle">
-          How it adds up
+          {t("howItAdds")}
         </h4>
         <ul className="mt-1 divide-y divide-border/60">
           {data.components.map((component) => (
