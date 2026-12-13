@@ -280,6 +280,30 @@ def test_a_deal_needs_a_currency(organization: Any, won: Opportunity) -> None:
         )
 
 
+def test_a_deal_refuses_a_currency_the_platform_does_not_list(
+    organization: Any, won: Opportunity
+) -> None:
+    with pytest.raises(revenue_services.RevenueError, match="not supported"):
+        revenue_services.sign(
+            organization=organization,
+            company=won.company,
+            opportunity=won,
+            amount_minor=1,
+            currency="NAIRA",
+        )
+
+
+def test_a_lower_case_currency_is_stored_in_capitals(organization: Any, won: Opportunity) -> None:
+    signed = revenue_services.sign(
+        organization=organization,
+        company=won.company,
+        opportunity=won,
+        amount_minor=400_000,
+        currency="ngn",
+    )
+    assert signed.deal.currency == "NGN"
+
+
 def test_signing_the_same_opportunity_twice_returns_the_first_deal(
     organization: Any, won: Opportunity
 ) -> None:

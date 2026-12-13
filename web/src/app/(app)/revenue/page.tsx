@@ -6,6 +6,7 @@ import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { RecordDeal } from "@/components/revenue/record-deal";
 import { StatTile } from "@/components/ui/stat-tile";
 import type { CampaignRevenue, Money } from "@/lib/api/types";
 import { useDealsAwaiting, useRevenueReport } from "@/lib/hooks/use-revenue";
@@ -127,17 +128,32 @@ export default function RevenuePage() {
 
       {owed.length > 0 ? (
         <Card className="mb-5 border-signal-warm/40">
-          <CardContent className="flex items-start gap-2 p-4 text-sm">
-            <AlertCircle
-              className="mt-0.5 size-4 shrink-0 text-signal-warm"
-              aria-hidden
-            />
-            <span className="text-fg">
-              {owed.length} won{" "}
-              {owed.length === 1 ? "opportunity has" : "opportunities have"} no deal
-              recorded. Until somebody enters the agreed amount, that revenue is missing
-              from everything on this page.
-            </span>
+          <CardContent className="p-4 text-sm">
+            <p className="flex items-start gap-2 text-fg">
+              <AlertCircle
+                className="mt-0.5 size-4 shrink-0 text-signal-warm"
+                aria-hidden
+              />
+              <span>
+                {owed.length} won{" "}
+                {owed.length === 1 ? "opportunity has" : "opportunities have"} no deal
+                recorded. Until somebody enters the agreed amount, that revenue is missing
+                from everything on this page.
+              </span>
+            </p>
+            <ul className="mt-3 divide-y divide-border">
+              {owed.map((opportunity) => (
+                <li key={opportunity.id} className="py-3">
+                  <p className="mb-2 font-medium text-fg">
+                    {opportunity.company_name}
+                    <span className="ml-2 font-normal text-fg-subtle">
+                      {opportunity.title}
+                    </span>
+                  </p>
+                  <RecordDeal opportunity={opportunity} />
+                </li>
+              ))}
+            </ul>
           </CardContent>
         </Card>
       ) : null}
