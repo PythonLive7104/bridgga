@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, CheckCircle2, RefreshCw, Sparkles } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";
 
@@ -25,24 +26,25 @@ import { useSession } from "@/lib/hooks/use-session";
  * campaigns read, so which one it is has to be obvious rather than inferred.
  */
 
-const COMPANY_FIELDS: { field: ICPField; label: string; list?: boolean }[] = [
-  { field: "industries", label: "Industries", list: true },
-  { field: "countries", label: "Countries", list: true },
-  { field: "employee_range", label: "Employee range" },
-  { field: "business_size", label: "Estimated size" },
-  { field: "business_models", label: "Business models", list: true },
-  { field: "technologies", label: "Technology", list: true },
-  { field: "growth_stage", label: "Growth stage" },
+const COMPANY_FIELDS: { field: ICPField; list?: boolean }[] = [
+  { field: "industries", list: true },
+  { field: "countries", list: true },
+  { field: "employee_range" },
+  { field: "business_size" },
+  { field: "business_models", list: true },
+  { field: "technologies", list: true },
+  { field: "growth_stage" },
 ];
 
-const BUYER_FIELDS: { field: ICPField; label: string }[] = [
-  { field: "job_titles", label: "Job titles" },
-  { field: "departments", label: "Departments" },
-  { field: "seniority", label: "Seniority" },
-  { field: "responsibilities", label: "Responsibilities" },
+const BUYER_FIELDS: { field: ICPField }[] = [
+  { field: "job_titles" },
+  { field: "departments" },
+  { field: "seniority" },
+  { field: "responsibilities" },
 ];
 
 export default function ICPPage() {
+  const t = useTranslations("icpPage");
   const { can } = useSession();
   const { icps, isLoading, generate, regenerate, save, reset, activate } = useICPs();
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
@@ -65,21 +67,19 @@ export default function ICPPage() {
   if (!icps.length) {
     return (
       <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">
-          Ideal customer profile
-        </h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
         <EmptyState
-          title="No ICP yet"
-          description="We build this from your company profile: the kind of organisation most likely to need what you sell, who inside it decides, and what to watch for. Confirm your company first, then generate."
+          title={t("emptyTitle")}
+          description={t("emptyBody")}
           action={
             canManage ? (
               <div className="flex flex-wrap justify-center gap-2">
                 <Button onClick={() => generate.mutate()} loading={generate.isPending}>
                   <Sparkles aria-hidden className="size-4" />
-                  Generate from my company
+                  {t("generate")}
                 </Button>
                 <Link href="/company-profile">
-                  <Button variant="secondary">Review my company first</Button>
+                  <Button variant="secondary">{t("reviewFirst")}</Button>
                 </Link>
               </div>
             ) : null
@@ -109,13 +109,8 @@ export default function ICPPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-fg">
-            Ideal customer profile
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm text-fg-muted">
-            Who to sell to, who decides, and what to watch for. Everything is editable,
-            and your edits survive the next generation.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-fg-muted">{t("intro")}</p>
         </div>
         {canManage ? (
           <div className="flex gap-2">
@@ -125,18 +120,18 @@ export default function ICPPage() {
               loading={regenerate.isPending}
             >
               <RefreshCw aria-hidden className="size-4" />
-              Re-generate
+              {t("regenerate")}
             </Button>
             <Button onClick={() => generate.mutate()} loading={generate.isPending}>
               <Sparkles aria-hidden className="size-4" />
-              New ICP
+              {t("newIcp")}
             </Button>
           </div>
         ) : null}
       </header>
 
       {icps.length > 1 ? (
-        <nav aria-label="Ideal customer profiles" className="flex flex-wrap gap-2">
+        <nav aria-label={t("navLabel")} className="flex flex-wrap gap-2">
           {icps.map((icp) => (
             <button
               key={icp.id}
@@ -149,8 +144,8 @@ export default function ICPPage() {
                   : "rounded-full border border-border px-3 py-1.5 text-sm text-fg-muted hover:border-border-strong"
               }
             >
-              {icp.name || "Untitled"}
-              {icp.is_active ? " · active" : ""}
+              {icp.name || t("untitled")}
+              {icp.is_active ? t("activeSuffix") : ""}
             </button>
           ))}
         </nav>
@@ -169,12 +164,12 @@ export default function ICPPage() {
       <Card>
         <CardContent className="flex flex-wrap items-center justify-between gap-4 py-4">
           <div className="min-w-64 flex-1">
-            <EditableText label="Name" value={selected.name} {...field("name")} />
+            <EditableText label={t("name")} value={selected.name} {...field("name")} />
           </div>
           {selected.is_active ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-positive/15 px-3 py-1 text-sm text-positive">
               <CheckCircle2 aria-hidden className="size-4" />
-              Active
+              {t("active")}
             </span>
           ) : canManage ? (
             <Button
@@ -182,7 +177,7 @@ export default function ICPPage() {
               onClick={() => activate.mutate(selected.id)}
               loading={activate.isPending}
             >
-              Make this the active ICP
+              {t("makeActive")}
             </Button>
           ) : null}
         </CardContent>
@@ -191,21 +186,21 @@ export default function ICPPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>The company</CardTitle>
+            <CardTitle>{t("company")}</CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
-            {COMPANY_FIELDS.map(({ field: name, label, list }) =>
+            {COMPANY_FIELDS.map(({ field: name, list }) =>
               list ? (
                 <EditableList
                   key={name}
-                  label={label}
+                  label={t(`fields.${name}`)}
                   value={selected[name] as string[]}
                   {...field(name)}
                 />
               ) : (
                 <EditableText
                   key={name}
-                  label={label}
+                  label={t(`fields.${name}`)}
                   value={selected[name] as string}
                   {...field(name)}
                 />
@@ -216,13 +211,13 @@ export default function ICPPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>The buyer</CardTitle>
+            <CardTitle>{t("buyer")}</CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
-            {BUYER_FIELDS.map(({ field: name, label }) => (
+            {BUYER_FIELDS.map(({ field: name }) => (
               <EditableList
                 key={name}
-                label={label}
+                label={t(`fields.${name}`)}
                 value={selected[name] as string[]}
                 {...field(name)}
               />
@@ -233,7 +228,7 @@ export default function ICPPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>What to watch for</CardTitle>
+          <CardTitle>{t("watch")}</CardTitle>
         </CardHeader>
         <CardContent>
           <PainSignalEditor
@@ -251,14 +246,14 @@ export default function ICPPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Why this profile</CardTitle>
+          <CardTitle>{t("why")}</CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
           <EditableText
-            label="Reasoning"
+            label={t("reasoning")}
             value={selected.rationale}
             multiline
-            emptyHint="No reasoning recorded yet."
+            emptyHint={t("noReasoning")}
             {...field("rationale")}
           />
         </CardContent>

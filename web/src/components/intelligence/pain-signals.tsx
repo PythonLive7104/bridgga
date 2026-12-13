@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, Radar, Trash2, Undo2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -27,25 +28,6 @@ import {
  * to watch for hiring, but not *what* hiring, and every growing company hires.
  */
 
-const TYPE_LABELS: Record<SignalType, string> = {
-  funding: "Raised funding",
-  hiring: "Hiring",
-  expansion: "Expanding",
-  acquisition: "Acquisition",
-  new_office: "Opened an office",
-  leadership_change: "Leadership change",
-  new_pages: "New website pages",
-  product_launch: "Launched a product",
-  pricing_change: "Changed pricing",
-  technology_change: "Changed technology",
-  website_change: "Website changed",
-  advertising: "Started advertising",
-  content_growth: "Publishing more",
-  social_activity: "Social activity",
-  procurement: "Procurement activity",
-  other: "Something else",
-};
-
 const EMPTY: PainSignal = { type: "hiring", description: "", why_it_matters: "" };
 
 export function PainSignalEditor({
@@ -63,6 +45,9 @@ export function PainSignalEditor({
   onSave: (next: PainSignal[]) => void;
   onRevert?: () => void;
 }) {
+  const t = useTranslations("painSignals");
+  const tf = useTranslations("field");
+  const ts = useTranslations("signalType");
   const [draft, setDraft] = React.useState<PainSignal[]>(value);
   const [isEditing, setEditing] = React.useState(false);
 
@@ -88,19 +73,19 @@ export function PainSignalEditor({
         <div className="flex items-center gap-2">
           {meta?.edited ? (
             <span className="rounded-full bg-bg-subtle px-2 py-0.5 text-[11px] font-medium text-fg-muted">
-              Edited
+              {tf("edited")}
             </span>
           ) : null}
           <div className="ml-auto flex gap-1">
             {meta?.edited && onRevert && !readOnly ? (
               <Button variant="ghost" size="sm" onClick={onRevert}>
                 <Undo2 aria-hidden className="size-3.5" />
-                Revert to AI
+                {tf("revert")}
               </Button>
             ) : null}
             {!readOnly ? (
               <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>
-                Edit signals
+                {t("edit")}
               </Button>
             ) : null}
           </div>
@@ -116,7 +101,7 @@ export function PainSignalEditor({
                 <div className="flex items-center gap-2">
                   <Radar aria-hidden className="size-3.5 text-accent" />
                   <span className="text-xs font-medium uppercase tracking-wide text-fg-muted">
-                    {TYPE_LABELS[signal.type] ?? signal.type}
+                    {ts.has(signal.type) ? ts(signal.type) : signal.type}
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-fg">{signal.description}</p>
@@ -127,10 +112,7 @@ export function PainSignalEditor({
             ))}
           </ul>
         ) : (
-          <p className="text-sm italic text-fg-subtle">
-            No signals yet. These are what we watch for to tell you a company is worth
-            contacting now rather than someday.
-          </p>
+          <p className="text-sm italic text-fg-subtle">{t("empty")}</p>
         )}
       </div>
     );
@@ -149,7 +131,7 @@ export function PainSignalEditor({
                 htmlFor={`signal-type-${index}`}
                 className="text-sm font-medium text-fg"
               >
-                Signal
+                {t("signal")}
               </label>
               <select
                 id={`signal-type-${index}`}
@@ -161,7 +143,7 @@ export function PainSignalEditor({
               >
                 {SIGNAL_TYPES.map((type) => (
                   <option key={type} value={type}>
-                    {TYPE_LABELS[type]}
+                    {ts(type)}
                   </option>
                 ))}
               </select>
@@ -171,22 +153,22 @@ export function PainSignalEditor({
               size="sm"
               className="mb-0.5 ml-auto"
               onClick={() => setDraft((current) => current.filter((_, i) => i !== index))}
-              aria-label={`Remove signal ${index + 1}`}
+              aria-label={t("removeLabel", { n: index + 1 })}
             >
               <Trash2 aria-hidden className="size-3.5" />
-              Remove
+              {t("remove")}
             </Button>
           </div>
 
           <Input
-            label="What to look for"
+            label={t("look")}
             value={signal.description}
             onChange={(event) => update(index, { description: event.target.value })}
-            placeholder="Hiring fleet or logistics managers"
+            placeholder={t("lookPlaceholder")}
           />
           <Input
-            label="Why it matters"
-            hint="Optional. Why this event means they may need what you sell."
+            label={t("whyMatters")}
+            hint={t("whyHint")}
             value={signal.why_it_matters ?? ""}
             onChange={(event) => update(index, { why_it_matters: event.target.value })}
           />
@@ -200,10 +182,10 @@ export function PainSignalEditor({
           onClick={() => setDraft((current) => [...current, { ...EMPTY }])}
         >
           <Plus aria-hidden className="size-3.5" />
-          Add a signal
+          {t("add")}
         </Button>
         <Button size="sm" onClick={commit} disabled={isSaving}>
-          Save signals
+          {t("save")}
         </Button>
         <Button
           size="sm"
@@ -213,7 +195,7 @@ export function PainSignalEditor({
             setEditing(false);
           }}
         >
-          Cancel
+          {tf("cancel")}
         </Button>
       </div>
     </div>

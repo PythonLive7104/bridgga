@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, Check, Globe2, Sparkles } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -31,18 +32,14 @@ const FIT_STYLES: Record<MarketFit, string> = {
   low: "bg-bg-subtle text-fg-subtle",
 };
 
-/** The section 28 factors, in the order that section lists them. */
-const FACTOR_LABELS: Record<string, string> = {
-  product_fit: "Product fit",
-  company_density: "Company density",
-  industry_density: "Industry density",
-  estimated_demand: "Estimated demand",
-  competition: "Competition",
-  communication: "Communication",
-  regulatory: "Regulatory",
-  language: "Language",
-  purchasing_power: "Purchasing power",
-};
+/** Country names follow the reader's language, from the country code. */
+function countryName(code: string, locale: string, fallback: string): string {
+  try {
+    return new Intl.DisplayNames([locale], { type: "region" }).of(code) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 function MarketCard({
   market,
@@ -55,6 +52,9 @@ function MarketCard({
   onToggle: () => void;
   busy: boolean;
 }) {
+  const t = useTranslations("marketsPage");
+  const tx = useTranslations();
+  const locale = useLocale();
   const factors = Object.entries(market.factors).filter(([, verdict]) => verdict);
 
   return (
@@ -63,14 +63,16 @@ function MarketCard({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-semibold text-fg">{market.country.name}</h3>
+              <h3 className="text-base font-semibold text-fg">
+                {countryName(market.country.code, locale, market.country.name)}
+              </h3>
               <span
                 className={cn(
                   "rounded-full px-2 py-0.5 text-xs font-medium",
                   FIT_STYLES[market.fit],
                 )}
               >
-                {market.fit_label}
+                {tx.has(`fit.${market.fit}`) ? tx(`fit.${market.fit}`) : market.fit_label}
               </span>
             </div>
             <p className="mt-0.5 text-xs text-fg-subtle">
@@ -95,10 +97,10 @@ function MarketCard({
               {market.is_selected ? (
                 <>
                   <Check aria-hidden className="size-3.5" />
-                  Selected
+                  {t("selected")}
                 </>
               ) : (
-                "Select this market"
+                t("select")
               )}
             </Button>
           ) : null}
@@ -112,7 +114,8 @@ function MarketCard({
             {factors.map(([key, verdict]) => (
               <div key={key} className="flex gap-2">
                 <dt className="shrink-0 text-fg-subtle">
-                  {FACTOR_LABELS[key] ?? key.replace(/_/g, " ")}:
+                  {tx.has(`factor.${key}`) ? tx(`factor.${key}`) : key.replace(/_/g, " ")}
+                  :
                 </dt>
                 <dd className="text-fg-muted">{verdict}</dd>
               </div>
@@ -124,9 +127,9 @@ function MarketCard({
           {market.recommended_channels.map((channel) => (
             <span
               key={channel}
-              className="rounded-md border border-border px-2 py-0.5 text-xs capitalize text-fg-muted"
+              className="rounded-md border border-border px-2 py-0.5 text-xs text-fg-muted"
             >
-              {channel}
+              {tx.has(`channel.${channel}`) ? tx(`channel.${channel}`) : channel}
             </span>
           ))}
           {market.country.data_protection_law ? (
@@ -155,6 +158,8 @@ function MarketCard({
 }
 
 export default function MarketsPage() {
+  const t = useTranslations("marketsPage");
+  const locale = useLocale();
   const { can } = useSession();
   const { markets, selected, isLoading, recommend, select } = useMarkets();
   const [international, setInternational] = React.useState(false);
@@ -181,11 +186,8 @@ export default function MarketsPage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-fg">Markets</h1>
-          <p className="mt-1 max-w-2xl text-sm text-fg-muted">
-            Where to sell, ranked for your business, with the reasoning behind each one.
-            Choosing a market is what targets your prospect searches.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-fg-muted">{t("intro")}</p>
         </div>
         {canManage ? (
           <Button
@@ -193,7 +195,7 @@ export default function MarketsPage() {
             loading={recommend.isPending}
           >
             <Sparkles aria-hidden className="size-4" />
-            {markets.length ? "Re-rank markets" : "Recommend markets"}
+            {markets.length ? t("rerank") : t("recommend")}
           </Button>
         ) : null}
       </header>
@@ -217,14 +219,14 @@ export default function MarketsPage() {
           />
           {/* PRD section 6.2: the reverse flow, selling out of Africa as well
               as into it. */}
-          Include markets outside Africa
+          {t("international")}
         </label>
       ) : null}
 
       {markets.length === 0 ? (
         <EmptyState
-          title="No markets ranked yet"
-          description="We rank countries against your company and your ICP, using what we know about each one: currency, languages, reachable channels and the data protection law that applies. Confirm your company and create an ICP first."
+          title={t("emptyTitle")}
+          description={t("emptyBody")}
           action={
             canManage ? (
               <Button
@@ -232,7 +234,7 @@ export default function MarketsPage() {
                 loading={recommend.isPending}
               >
                 <Globe2 aria-hidden className="size-4" />
-                Recommend markets
+                {t("recommend")}
               </Button>
             ) : null
           }
@@ -242,12 +244,17 @@ export default function MarketsPage() {
           {selected.length ? (
             <Card>
               <CardHeader>
-                <CardTitle>Working these markets</CardTitle>
+                <CardTitle>{t("working")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-fg-muted">
-                  {selected.map((market) => market.country.name).join(", ")}. Prospect
-                  searches and campaigns will target these.
+                  {t("workingBody", {
+                    names: selected
+                      .map((market) =>
+                        countryName(market.country.code, locale, market.country.name),
+                      )
+                      .join(", "),
+                  })}
                 </p>
               </CardContent>
             </Card>
