@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -11,17 +12,9 @@ import {
   useSuppressions,
 } from "@/lib/hooks/use-suppressions";
 
-const REASONS: Record<string, string> = {
-  unsubscribed: "Unsubscribed",
-  complained: "Marked as spam",
-  bounced: "Address bounced",
-  manual: "Added by hand",
-  imported: "Imported",
-  legal_request: "Legal or erasure request",
-  reply_opt_out: "Asked to stop in a reply",
-};
-
 export default function SuppressionPage() {
+  const t = useTranslations("suppression");
+  const locale = useLocale();
   const [search, setSearch] = useState("");
   const { entries, isLoading, isError, hasMore } = useSuppressions(search);
   const add = useAddSuppression();
@@ -31,22 +24,19 @@ export default function SuppressionPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <header>
-        <h1 className="text-xl font-semibold text-fg">Opt-outs</h1>
-        <p className="text-sm text-fg-muted">
-          Addresses and domains we will never write to for this workspace. People who unsubscribe,
-          complain, or ask to stop in a reply are added automatically.
-        </p>
+        <h1 className="text-xl font-semibold text-fg">{t("title")}</h1>
+        <p className="text-sm text-fg-muted">{t("intro")}</p>
       </header>
 
       <Card className="space-y-2 p-4">
-        <h2 className="font-medium text-fg">Add one by hand</h2>
+        <h2 className="font-medium text-fg">{t("addTitle")}</h2>
         <div className="flex flex-wrap gap-2">
           <Input
             value={address}
             onChange={(e) => setAddress(e.target.value)}
-            placeholder="name@company.com, or company.com for the whole domain"
+            placeholder={t("placeholder")}
             className="min-w-64 flex-1"
-            aria-label="Address or domain"
+            aria-label={t("addressAria")}
           />
           <Button
             disabled={!address.trim() || add.isPending}
@@ -54,39 +44,43 @@ export default function SuppressionPage() {
               add.mutate({ address: address.trim() }, { onSuccess: () => setAddress("") })
             }
           >
-            Add
+            {t("add")}
           </Button>
         </div>
-        {add.isError ? <p className="text-sm text-negative">{add.error.message}</p> : null}
+        {add.isError ? (
+          <p className="text-sm text-negative">{add.error.message}</p>
+        ) : null}
       </Card>
 
       <Input
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search the list"
-        aria-label="Search the opt-out list"
+        placeholder={t("searchPlaceholder")}
+        aria-label={t("searchAria")}
       />
 
       <Card className="p-0">
         {isLoading ? (
-          <p className="p-4 text-sm text-fg-muted">Loading…</p>
+          <p className="p-4 text-sm text-fg-muted">{t("loading")}</p>
         ) : isError ? (
-          <p className="p-4 text-sm text-negative">Could not load the list.</p>
+          <p className="p-4 text-sm text-negative">{t("loadFailed")}</p>
         ) : entries.length === 0 ? (
-          <p className="p-4 text-sm text-fg-muted">
-            {search ? "Nothing matches." : "Nobody has opted out yet."}
-          </p>
+          <p className="p-4 text-sm text-fg-muted">{search ? t("noMatch") : t("none")}</p>
         ) : (
           <ul className="divide-y divide-border text-sm">
             {entries.map((e) => (
-              <li key={e.id} className="flex items-center justify-between gap-3 px-4 py-2">
+              <li
+                key={e.id}
+                className="flex items-center justify-between gap-3 px-4 py-2"
+              >
                 <span className="min-w-0">
                   <span className="block truncate text-fg">
-                    {e.is_redacted ? "Erased on request" : e.value}
+                    {e.is_redacted ? t("erased") : e.value}
                   </span>
                   <span className="block text-xs text-fg-muted">
-                    {REASONS[e.reason] ?? e.reason} · {new Date(e.suppressed_at).toLocaleDateString()}
-                    {e.added_by ? ` · by ${e.added_by}` : ""}
+                    {t.has(`reason.${e.reason}`) ? t(`reason.${e.reason}`) : e.reason} ·{" "}
+                    {new Date(e.suppressed_at).toLocaleDateString(locale)}
+                    {e.added_by ? t("by", { who: e.added_by }) : ""}
                   </span>
                 </span>
                 {e.is_removable ? (
@@ -95,14 +89,11 @@ export default function SuppressionPage() {
                     onClick={() => remove.mutate(e.id)}
                     className="text-xs text-negative hover:underline"
                   >
-                    Remove
+                    {t("remove")}
                   </button>
                 ) : (
-                  <span
-                    className="text-xs text-fg-muted"
-                    title="This records a person's own decision, so it cannot be removed."
-                  >
-                    Permanent
+                  <span className="text-xs text-fg-muted" title={t("permanentTitle")}>
+                    {t("permanent")}
                   </span>
                 )}
               </li>
@@ -110,10 +101,10 @@ export default function SuppressionPage() {
           </ul>
         )}
       </Card>
-      {hasMore ? (
-        <p className="text-xs text-fg-muted">Showing the first 100. Search to narrow it down.</p>
+      {hasMore ? <p className="text-xs text-fg-muted">{t("showingFirst")}</p> : null}
+      {remove.isError ? (
+        <p className="text-sm text-negative">{remove.error.message}</p>
       ) : null}
-      {remove.isError ? <p className="text-sm text-negative">{remove.error.message}</p> : null}
     </div>
   );
 }

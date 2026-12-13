@@ -1224,5 +1224,118 @@
     "noGreeting": "Sans formule d'appel ni signature. Ajoutez les vôtres.",
     "proof": "Résultats cités, tels que vous les avez écrits : {results}",
     "findOut": "À vérifier avant d'envoyer"
+  },
+  "settings": {
+    "title": "Paramètres",
+    "notifications": {
+      "title": "Notifications",
+      "body": "Choisissez ce dont vous êtes informé, dans l'application et par e-mail."
+    },
+    "optouts": {
+      "title": "Désinscriptions",
+      "body": "Les personnes à qui nous n'écrirons jamais. Ajoutez des adresses ou des domaines, et voyez qui a demandé à arrêter."
+    },
+    "data": {
+      "title": "Vos données",
+      "body": "Exportez une copie de tout, supprimez l'espace de travail ou fermez votre compte."
+    },
+    "integrations": {
+      "title": "Intégrations",
+      "body": "Boîtes d'envoi, vérification du domaine d'envoi et budget IA."
+    }
+  },
+  "notificationSettings": {
+    "kind": {
+      "hot_lead": "Un prospect chaud",
+      "reply": "Une réponse",
+      "meeting": "Un rendez-vous a été réservé",
+      "opportunity": "Une affaire a été gagnée",
+      "campaign_paused": "Une campagne a été mise en pause",
+      "integration_error": "Une intégration demande votre attention",
+      "billing": "Un problème de facturation"
+    },
+    "title": "Notifications",
+    "intro": "Choisissez ce dont vous êtes informé, et où. Ce sont vos propres réglages ; vos collègues choisissent les leurs.",
+    "loading": "Chargement…",
+    "loadFailed": "Impossible de charger vos réglages.",
+    "tellMe": "Prévenez-moi quand",
+    "inApp": "Dans l'application",
+    "byEmail": "Par e-mail",
+    "inAppAria": "{label} : dans l'application",
+    "emailAria": "{label} : par e-mail",
+    "saving": "Enregistrement…",
+    "save": "Enregistrer",
+    "saved": "Enregistré.",
+    "notOffered": "Pas encore proposés : fin de campagne et crédits faibles. Ni l'un ni l'autre ne peut se déclencher aujourd'hui : une campagne n'a pas de ligne d'arrivée globale, et les crédits ne sont pas consommés tant que la facturation n'existe pas."
+  },
+  "suppression": {
+    "reason": {
+      "unsubscribed": "Désinscrit",
+      "complained": "Signalé comme spam",
+      "bounced": "Adresse rejetée",
+      "manual": "Ajouté à la main",
+      "imported": "Importé",
+      "legal_request": "Demande légale ou d'effacement",
+      "reply_opt_out": "A demandé d'arrêter dans une réponse"
+    },
+    "title": "Désinscriptions",
+    "intro": "Les adresses et domaines à qui nous n'écrirons jamais pour cet espace de travail. Les personnes qui se désinscrivent, se plaignent ou demandent d'arrêter dans une réponse sont ajoutées automatiquement.",
+    "addTitle": "Ajouter à la main",
+    "placeholder": "nom@entreprise.com, ou entreprise.com pour tout le domaine",
+    "addressAria": "Adresse ou domaine",
+    "add": "Ajouter",
+    "searchPlaceholder": "Rechercher dans la liste",
+    "searchAria": "Rechercher dans la liste des désinscriptions",
+    "loading": "Chargement…",
+    "loadFailed": "Impossible de charger la liste.",
+    "noMatch": "Aucun résultat.",
+    "none": "Personne ne s'est encore désinscrit.",
+    "erased": "Effacé à sa demande",
+    "by": " · par {who}",
+    "remove": "Retirer",
+    "permanent": "Définitif",
+    "permanentTitle": "Cela enregistre la décision d'une personne, elle ne peut donc pas être retirée.",
+    "showingFirst": "Affichage des 100 premiers. Utilisez la recherche pour affiner."
+  },
+  "yourData": {
+    "exportStatus": {
+      "queued": "en file d'attente",
+      "running": "en cours",
+      "ready": "prêt",
+      "failed": "échec",
+      "expired": "expiré"
+    },
+    "title": "Vos données",
+    "intro": "Prenez une copie de tout, ou faites tout supprimer.",
+    "exportTitle": "Export",
+    "exportBody": "Un ZIP de vos prospects, campagnes, conversations, affaires, clients et revenus, au format JSON. Les mots de passe et les clés ne sont jamais inclus. Chaque copie est conservée 7 jours.",
+    "preparing": "Préparation…",
+    "request": "Demander un export",
+    "noExports": "Aucun export pour l'instant.",
+    "failedRetry": " · un problème est survenu, réessayez",
+    "download": "Télécharger",
+    "notIncluded": "Ce qui n'est pas dans l'export, et pourquoi",
+    "deleteTitle": "Supprimer cet espace de travail",
+    "scheduledFor": "La suppression est prévue le {date}. Tout ce qui se trouve dans {name} sera supprimé définitivement.",
+    "soon": "bientôt",
+    "cancelDeletion": "Annuler la suppression",
+    "onlyOwnerCancel": "Seul le propriétaire peut l'annuler.",
+    "graceBody": "Tout est supprimé après un délai de grâce de 14 jours, et vous pouvez annuler à tout moment avant. Les mots de passe de boîtes d'envoi stockés sont effacés dès la fin de ce délai. Nous conservons un reçu (le nom, les dates et les décomptes, aucun contenu). Exportez d'abord si vous voulez une copie.",
+    "typeName": "Saisissez <b>{name}</b> pour confirmer",
+    "scheduleDeletion": "Programmer la suppression",
+    "onlyOwnerDelete": "Seul le propriétaire de l'espace de travail peut le supprimer.",
+    "closeTitle": "Fermer mon compte",
+    "closeBody": "Vous retire de tous les espaces de travail et efface votre nom et votre e-mail. Immédiatement, et c'est irréversible. Si vous êtes le seul propriétaire d'un espace de travail, transférez-le ou supprimez-le d'abord.",
+    "typeEmail": "Saisissez votre e-mail ({email}) pour confirmer",
+    "closeLogin": "Fermer mon compte"
+  },
+  "bell": {
+    "title": "Notifications",
+    "titleUnread": "Notifications, {count} non lue(s)",
+    "markAll": "Tout marquer comme lu",
+    "loadFailed": "Impossible de charger les notifications.",
+    "empty": "Rien pour l'instant. Les réponses, réservations et problèmes apparaîtront ici.",
+    "unread": "non lue",
+    "settings": "Réglages des notifications"
   }
 }

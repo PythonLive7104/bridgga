@@ -1224,5 +1224,118 @@
     "noGreeting": "No greeting or signature. Add your own.",
     "proof": "Results quoted, as you wrote them: {results}",
     "findOut": "Find out before you send"
+  },
+  "settings": {
+    "title": "Settings",
+    "notifications": {
+      "title": "Notifications",
+      "body": "Choose what you are told about, in the app and by email."
+    },
+    "optouts": {
+      "title": "Opt-outs",
+      "body": "Who we will never write to. Add addresses or domains, and see who asked to stop."
+    },
+    "data": {
+      "title": "Your data",
+      "body": "Export a copy of everything, delete the workspace, or close your login."
+    },
+    "integrations": {
+      "title": "Integrations",
+      "body": "Mailboxes, the sending domain check and the AI budget."
+    }
+  },
+  "notificationSettings": {
+    "kind": {
+      "hot_lead": "A hot lead",
+      "reply": "A reply",
+      "meeting": "A meeting was booked",
+      "opportunity": "A deal was won",
+      "campaign_paused": "A campaign was paused",
+      "integration_error": "An integration needs attention",
+      "billing": "A billing problem"
+    },
+    "title": "Notifications",
+    "intro": "Choose what you hear about, and where. These are your own settings; teammates choose for themselves.",
+    "loading": "Loading…",
+    "loadFailed": "Could not load your settings.",
+    "tellMe": "Tell me when",
+    "inApp": "In the app",
+    "byEmail": "By email",
+    "inAppAria": "{label}: in the app",
+    "emailAria": "{label}: by email",
+    "saving": "Saving…",
+    "save": "Save",
+    "saved": "Saved.",
+    "notOffered": "Not offered yet: campaign completion and low credits. Neither can fire today: a campaign has no whole-campaign finish line, and credits are not consumed until billing exists."
+  },
+  "suppression": {
+    "reason": {
+      "unsubscribed": "Unsubscribed",
+      "complained": "Marked as spam",
+      "bounced": "Address bounced",
+      "manual": "Added by hand",
+      "imported": "Imported",
+      "legal_request": "Legal or erasure request",
+      "reply_opt_out": "Asked to stop in a reply"
+    },
+    "title": "Opt-outs",
+    "intro": "Addresses and domains we will never write to for this workspace. People who unsubscribe, complain, or ask to stop in a reply are added automatically.",
+    "addTitle": "Add one by hand",
+    "placeholder": "name@company.com, or company.com for the whole domain",
+    "addressAria": "Address or domain",
+    "add": "Add",
+    "searchPlaceholder": "Search the list",
+    "searchAria": "Search the opt-out list",
+    "loading": "Loading…",
+    "loadFailed": "Could not load the list.",
+    "noMatch": "Nothing matches.",
+    "none": "Nobody has opted out yet.",
+    "erased": "Erased on request",
+    "by": " · by {who}",
+    "remove": "Remove",
+    "permanent": "Permanent",
+    "permanentTitle": "This records a person's own decision, so it cannot be removed.",
+    "showingFirst": "Showing the first 100. Search to narrow it down."
+  },
+  "yourData": {
+    "exportStatus": {
+      "queued": "queued",
+      "running": "running",
+      "ready": "ready",
+      "failed": "failed",
+      "expired": "expired"
+    },
+    "title": "Your data",
+    "intro": "Take a copy of everything, or have it removed.",
+    "exportTitle": "Export",
+    "exportBody": "A ZIP of your prospects, campaigns, conversations, deals, customers and revenue, as JSON. Passwords and keys are never included. Each copy is kept for 7 days.",
+    "preparing": "Preparing…",
+    "request": "Request an export",
+    "noExports": "No exports yet.",
+    "failedRetry": " · something went wrong, try again",
+    "download": "Download",
+    "notIncluded": "What is not in the export, and why",
+    "deleteTitle": "Delete this workspace",
+    "scheduledFor": "Deletion is scheduled for {date}. Everything in {name} will be removed permanently.",
+    "soon": "soon",
+    "cancelDeletion": "Cancel the deletion",
+    "onlyOwnerCancel": "Only the owner can cancel it.",
+    "graceBody": "Everything is removed after a 14 day grace period, and you can cancel any time before then. Stored mailbox passwords are wiped straight away at the end of it. We keep a receipt (the name, the dates and counts, no content). Export first if you want a copy.",
+    "typeName": "Type <b>{name}</b> to confirm",
+    "scheduleDeletion": "Schedule deletion",
+    "onlyOwnerDelete": "Only the workspace owner can delete it.",
+    "closeTitle": "Close my login",
+    "closeBody": "Removes you from every workspace and erases your name and email. Right away, and it cannot be undone. If you are the only owner of a workspace, hand it over or delete it first.",
+    "typeEmail": "Type your email ({email}) to confirm",
+    "closeLogin": "Close my login"
+  },
+  "bell": {
+    "title": "Notifications",
+    "titleUnread": "Notifications, {count} unread",
+    "markAll": "Mark all read",
+    "loadFailed": "Could not load notifications.",
+    "empty": "Nothing yet. Replies, bookings and problems will show up here.",
+    "unread": "unread",
+    "settings": "Notification settings"
   }
 }

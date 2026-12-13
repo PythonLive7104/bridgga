@@ -1,6 +1,7 @@
 "use client";
 
 import { Bell } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -8,6 +9,8 @@ import { useMarkRead, useNotifications } from "@/lib/hooks/use-notifications";
 
 /** The bell. A count when there is something unread, a list when opened. */
 export function NotificationBell() {
+  const t = useTranslations("bell");
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const { unread, notifications, isError } = useNotifications();
@@ -31,7 +34,7 @@ export function NotificationBell() {
     <div ref={ref} className="relative">
       <button
         type="button"
-        aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
+        aria-label={unread ? t("titleUnread", { count: unread }) : t("title")}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="relative grid size-9 place-items-center rounded-[var(--radius-control)] text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg"
@@ -47,25 +50,25 @@ export function NotificationBell() {
       {open ? (
         <div className="absolute right-0 z-50 mt-2 w-80 rounded-[var(--radius-card)] border border-border bg-bg shadow-lg">
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
-            <span className="text-sm font-medium text-fg">Notifications</span>
+            <span className="text-sm font-medium text-fg">{t("title")}</span>
             {unread > 0 ? (
               <button
                 type="button"
                 onClick={() => markRead.mutate("all")}
                 className="text-xs text-accent hover:underline"
               >
-                Mark all read
+                {t("markAll")}
               </button>
             ) : null}
           </div>
           <ul className="max-h-96 overflow-y-auto">
             {isError ? (
               <li className="px-3 py-6 text-center text-sm text-fg-muted">
-                Could not load notifications.
+                {t("loadFailed")}
               </li>
             ) : notifications.length === 0 ? (
               <li className="px-3 py-6 text-center text-sm text-fg-muted">
-                Nothing yet. Replies, bookings and problems will show up here.
+                {t("empty")}
               </li>
             ) : (
               notifications.map((n) => (
@@ -80,17 +83,24 @@ export function NotificationBell() {
                   >
                     <span className="flex items-start gap-2">
                       {!n.read ? (
-                        <span aria-label="unread" className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" />
+                        <span
+                          aria-label={t("unread")}
+                          className="mt-1.5 size-2 shrink-0 rounded-full bg-accent"
+                        />
                       ) : (
                         <span className="mt-1.5 size-2 shrink-0" />
                       )}
                       <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium text-fg">{n.title}</span>
+                        <span className="block truncate text-sm font-medium text-fg">
+                          {n.title}
+                        </span>
                         {n.body ? (
-                          <span className="block truncate text-xs text-fg-muted">{n.body}</span>
+                          <span className="block truncate text-xs text-fg-muted">
+                            {n.body}
+                          </span>
                         ) : null}
                         <span className="block text-xs text-fg-muted">
-                          {new Date(n.created_at).toLocaleString()}
+                          {new Date(n.created_at).toLocaleString(locale)}
                         </span>
                       </span>
                     </span>
@@ -105,7 +115,7 @@ export function NotificationBell() {
               onClick={() => setOpen(false)}
               className="text-xs text-fg-muted hover:text-fg"
             >
-              Notification settings
+              {t("settings")}
             </Link>
           </div>
         </div>

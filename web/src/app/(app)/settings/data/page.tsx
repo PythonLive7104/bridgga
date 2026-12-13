@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -16,10 +17,14 @@ import {
 import { useSession } from "@/lib/hooks/use-session";
 
 function size(bytes: number) {
-  return bytes > 1_048_576 ? `${(bytes / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return bytes > 1_048_576
+    ? `${(bytes / 1_048_576).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 export default function YourDataPage() {
+  const t = useTranslations("yourData");
+  const locale = useLocale();
   const { me, organization, role } = useSession();
   const isOwner = role === "owner";
 
@@ -37,35 +42,38 @@ export default function YourDataPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <header>
-        <h1 className="text-xl font-semibold text-fg">Your data</h1>
-        <p className="text-sm text-fg-muted">Take a copy of everything, or have it removed.</p>
+        <h1 className="text-xl font-semibold text-fg">{t("title")}</h1>
+        <p className="text-sm text-fg-muted">{t("intro")}</p>
       </header>
 
       <Card className="space-y-3 p-4">
-        <h2 className="font-medium text-fg">Export</h2>
-        <p className="text-sm text-fg-muted">
-          A ZIP of your prospects, campaigns, conversations, deals, customers and revenue, as
-          JSON. Passwords and keys are never included. Each copy is kept for 7 days.
-        </p>
-        <Button onClick={() => requestExport.mutate()} disabled={building || requestExport.isPending}>
-          {building ? "Preparing…" : "Request an export"}
+        <h2 className="font-medium text-fg">{t("exportTitle")}</h2>
+        <p className="text-sm text-fg-muted">{t("exportBody")}</p>
+        <Button
+          onClick={() => requestExport.mutate()}
+          disabled={building || requestExport.isPending}
+        >
+          {building ? t("preparing") : t("request")}
         </Button>
         {requestExport.isError ? (
           <p className="text-sm text-negative">{requestExport.error.message}</p>
         ) : null}
 
         {isLoading ? null : exports.length === 0 ? (
-          <p className="text-sm text-fg-muted">No exports yet.</p>
+          <p className="text-sm text-fg-muted">{t("noExports")}</p>
         ) : (
           <ul className="divide-y divide-border text-sm">
             {exports.map((e) => (
               <li key={e.id} className="flex items-center justify-between gap-3 py-2">
                 <span>
-                  {new Date(e.created_at).toLocaleString()}{" "}
+                  {new Date(e.created_at).toLocaleString(locale)}{" "}
                   <span className="text-fg-muted">
-                    · {e.status}
+                    ·{" "}
+                    {t.has(`exportStatus.${e.status}`)
+                      ? t(`exportStatus.${e.status}`)
+                      : e.status}
                     {e.status === "ready" ? ` · ${size(e.size_bytes)}` : ""}
-                    {e.status === "failed" ? " · something went wrong, try again" : ""}
+                    {e.status === "failed" ? t("failedRetry") : ""}
                   </span>
                 </span>
                 {e.downloadable ? (
@@ -73,7 +81,7 @@ export default function YourDataPage() {
                     className="text-accent hover:underline"
                     href={`/api/v1/data/exports/${e.id}/download`}
                   >
-                    Download
+                    {t("download")}
                   </a>
                 ) : null}
               </li>
@@ -83,7 +91,7 @@ export default function YourDataPage() {
 
         {Object.keys(notIncluded).length > 0 ? (
           <details className="text-sm text-fg-muted">
-            <summary className="cursor-pointer">What is not in the export, and why</summary>
+            <summary className="cursor-pointer">{t("notIncluded")}</summary>
             <ul className="mt-2 list-disc space-y-1 pl-5">
               {Object.entries(notIncluded).map(([k, why]) => (
                 <li key={k}>
@@ -96,67 +104,80 @@ export default function YourDataPage() {
       </Card>
 
       <Card className="space-y-3 p-4">
-        <h2 className="font-medium text-fg">Delete this workspace</h2>
+        <h2 className="font-medium text-fg">{t("deleteTitle")}</h2>
         {deletion?.scheduled ? (
           <>
             <p className="text-sm text-negative">
-              Deletion is scheduled for{" "}
-              {deletion.execute_after ? new Date(deletion.execute_after).toLocaleDateString() : "soon"}.
-              Everything in {organization?.name} will be removed permanently.
+              {t("scheduledFor", {
+                date: deletion.execute_after
+                  ? new Date(deletion.execute_after).toLocaleDateString(locale)
+                  : t("soon"),
+                name: organization?.name ?? "",
+              })}
             </p>
             {isOwner ? (
-              <Button variant="secondary" onClick={() => cancel.mutate()} disabled={cancel.isPending}>
-                Cancel the deletion
+              <Button
+                variant="secondary"
+                onClick={() => cancel.mutate()}
+                disabled={cancel.isPending}
+              >
+                {t("cancelDeletion")}
               </Button>
             ) : (
-              <p className="text-sm text-fg-muted">Only the owner can cancel it.</p>
+              <p className="text-sm text-fg-muted">{t("onlyOwnerCancel")}</p>
             )}
           </>
         ) : isOwner ? (
           <>
-            <p className="text-sm text-fg-muted">
-              Everything is removed after a 14 day grace period, and you can cancel any time
-              before then. Stored mailbox passwords are wiped straight away at the end of it.
-              We keep a receipt (the name, the dates and counts, no content). Export first if
-              you want a copy.
-            </p>
+            <p className="text-sm text-fg-muted">{t("graceBody")}</p>
             <label className="block text-sm text-fg">
-              Type <strong>{organization?.name}</strong> to confirm
-              <Input value={orgName} onChange={(e) => setOrgName(e.target.value)} className="mt-1" />
+              {t.rich("typeName", {
+                name: organization?.name ?? "",
+                b: (chunks) => <strong>{chunks}</strong>,
+              })}
+              <Input
+                value={orgName}
+                onChange={(e) => setOrgName(e.target.value)}
+                className="mt-1"
+              />
             </label>
             <Button
               variant="danger"
               onClick={() => schedule.mutate(orgName)}
               disabled={orgName !== organization?.name || schedule.isPending}
             >
-              Schedule deletion
+              {t("scheduleDeletion")}
             </Button>
-            {schedule.isError ? <p className="text-sm text-negative">{schedule.error.message}</p> : null}
+            {schedule.isError ? (
+              <p className="text-sm text-negative">{schedule.error.message}</p>
+            ) : null}
           </>
         ) : (
-          <p className="text-sm text-fg-muted">Only the workspace owner can delete it.</p>
+          <p className="text-sm text-fg-muted">{t("onlyOwnerDelete")}</p>
         )}
       </Card>
 
       <Card className="space-y-3 p-4">
-        <h2 className="font-medium text-fg">Close my login</h2>
-        <p className="text-sm text-fg-muted">
-          Removes you from every workspace and erases your name and email. Right away, and it
-          cannot be undone. If you are the only owner of a workspace, hand it over or delete
-          it first.
-        </p>
+        <h2 className="font-medium text-fg">{t("closeTitle")}</h2>
+        <p className="text-sm text-fg-muted">{t("closeBody")}</p>
         <label className="block text-sm text-fg">
-          Type your email ({me?.user.email}) to confirm
-          <Input value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1" />
+          {t("typeEmail", { email: me?.user.email ?? "" })}
+          <Input
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="mt-1"
+          />
         </label>
         <Button
           variant="danger"
           onClick={() =>
             closeAccount.mutate(email, { onSuccess: () => (window.location.href = "/") })
           }
-          disabled={email.toLowerCase() !== me?.user.email.toLowerCase() || closeAccount.isPending}
+          disabled={
+            email.toLowerCase() !== me?.user.email.toLowerCase() || closeAccount.isPending
+          }
         >
-          Close my login
+          {t("closeLogin")}
         </Button>
         {closeAccount.isError ? (
           <p className="text-sm text-negative">{closeAccount.error.message}</p>
