@@ -1337,5 +1337,95 @@
     "empty": "Nothing yet. Replies, bookings and problems will show up here.",
     "unread": "unread",
     "settings": "Notification settings"
+  },
+  "password": {
+    "show": "Show",
+    "hide": "Hide",
+    "showAria": "Show password",
+    "hideAria": "Hide password",
+    "label": {
+      "tooShort": "Too short",
+      "weak": "Weak",
+      "strong": "Strong",
+      "good": "Good"
+    },
+    "advice": {
+      "short": "{count, plural, one {# more character needed.} other {# more characters needed.}}",
+      "digits": "All digits is refused. Add letters.",
+      "common": "This contains a very common password.",
+      "email": "Too close to your email address.",
+      "longer": "Longer is better than more symbols."
+    }
+  },
+  "authShowcase": {
+    "mapAria": "A stylised map of Africa with the ten launch markets marked.",
+    "hiring": "Hiring",
+    "hiringClaim": "Opened three fleet-supervisor roles in Lagos this month.",
+    "hiringSource": "careers page · read 2 days ago",
+    "becomes": "becomes a reason to write",
+    "whyContact": "Why contact them",
+    "whyBody": "They are scaling the exact operation your product measures — and they are hiring for the problem you solve.",
+    "signup": {
+      "eyebrow": "Built for African B2B",
+      "headline": "Turn your website into a customer acquisition engine.",
+      "body1": "Give us your website. We read what you sell, who you sell it to and how you make money, then draft the profile of the companies most likely to need it — and you correct anything we got wrong.",
+      "body2": "From there we search your markets for companies that match, watch for the events that mean they need you now, and tell you why each one is worth a conversation today. Every claim arrives with the page it came from and the date we read it."
+    },
+    "signin": {
+      "eyebrow": "Welcome back",
+      "headline": "Evidence, not guesses.",
+      "body1": "Your pipeline is where you left it. Prospects carry the signals that surfaced them, the research behind them, and the reason to reach out — each one traceable to the source it came from.",
+      "body2": "And when a deal closes, it is joined back to the campaign that started it, so you can answer the only question that matters: which of this is actually making money?",
+      "footer": "Compliant outreach only. We do not sell scraped personal data."
+    }
+  },
+  "social": {
+    "google": "Continue with Google",
+    "microsoft": "Continue with Microsoft"
+  },
+  "websiteSwitcher": {
+    "newWebsite": "New website",
+    "inWorkspace": "Websites in this workspace",
+    "countOf": "{count} of {limit}",
+    "unlimited": "unlimited",
+    "removeAria": "Remove {site}",
+    "confirmRemove": "Remove {site}? Its ideal customer profiles and market ranking are deleted with it. Prospects and campaigns are kept.",
+    "atLimit": "{count, plural, one {Your {plan} plan includes # website.} other {Your {plan} plan includes # websites.}}",
+    "upgrade": "Upgrade to add more",
+    "placeholder": "acme.com",
+    "addressAria": "Website address",
+    "adding": "Adding…",
+    "add": "Add website",
+    "cancel": "Cancel",
+    "addOne": "Add a website"
+  },
+  "verifyEmail": {
+    "missingKey": "That link is missing its confirmation code.",
+    "unusable": "That link could not be used. It may have expired.",
+    "confirming": "Confirming your email",
+    "confirmed": "Email confirmed",
+    "taking": "Taking you to your workspace.",
+    "failedTitle": "That link did not work",
+    "sent": "Sent. Check your inbox.",
+    "emailAria": "Email address",
+    "emailPlaceholder": "you@company.com",
+    "sendNew": "Send a new link",
+    "backToSignIn": "Back to sign in"
+  },
+  "booking": {
+    "unavailable": "This link is not available",
+    "unavailableBody": "It may have been turned off. Ask whoever sent it for a new one.",
+    "booked": "You are booked in",
+    "reminder": "You will get a reminder before it starts.",
+    "minutes": "{count} minutes",
+    "noTimes": "There are no times available at the moment. Try again in a few days.",
+    "timesIn": "Times shown in {zone}.",
+    "atTime": "{day} at {time}",
+    "pick": "Pick a time",
+    "name": "Your name",
+    "email": "Your email",
+    "note": "Anything we should know?",
+    "book": "Book it",
+    "failed": "That did not work. The time may have just been taken — pick another."
   }
 }

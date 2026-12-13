@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronsUpDown, Globe2, Plus, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -16,11 +17,11 @@ import {
 } from "@/lib/hooks/use-websites";
 import { useSession } from "@/lib/hooks/use-session";
 
-function label(site: Website): string {
+function label(site: Website, fallback: string): string {
   try {
     return new URL(site.website).hostname.replace(/^www\./, "");
   } catch {
-    return site.website || "New website";
+    return site.website || fallback;
   }
 }
 
@@ -32,6 +33,8 @@ function label(site: Website): string {
  * opens the company page so it can be read.
  */
 export function WebsiteSwitcher() {
+  const t = useTranslations("websiteSwitcher");
+  const name = (site: Website) => label(site, t("newWebsite"));
   const router = useRouter();
   const { can } = useSession();
   const { websites, active, limit, planName, atLimit } = useWebsites();
@@ -82,16 +85,16 @@ export function WebsiteSwitcher() {
         className="flex items-center gap-2 rounded-[var(--radius-control)] border border-border px-2.5 py-1.5 text-sm text-fg transition-colors hover:bg-bg-subtle"
       >
         <Globe2 className="size-4 text-fg-muted" />
-        <span className="max-w-40 truncate">{label(active)}</span>
+        <span className="max-w-40 truncate">{name(active)}</span>
         <ChevronsUpDown className="size-3.5 text-fg-muted" />
       </button>
 
       {open ? (
         <div className="absolute left-0 top-full z-30 mt-1 w-72 rounded-lg border border-border bg-bg p-1 shadow-lg">
           <p className="px-2 py-1.5 text-xs font-medium uppercase tracking-wider text-fg-subtle">
-            Websites in this workspace
+            {t("inWorkspace")}
             <span className="float-right normal-case tracking-normal">
-              {websites.length} of {limit ?? "unlimited"}
+              {t("countOf", { count: websites.length, limit: limit ?? t("unlimited") })}
             </span>
           </p>
           <ul role="listbox">
@@ -112,7 +115,7 @@ export function WebsiteSwitcher() {
                     className={site.is_active ? "size-4 text-accent" : "size-4 opacity-0"}
                   />
                   <span className="min-w-0">
-                    <span className="block truncate">{label(site)}</span>
+                    <span className="block truncate">{name(site)}</span>
                     {site.company_name ? (
                       <span className="block truncate text-xs text-fg-muted">
                         {site.company_name}
@@ -123,13 +126,9 @@ export function WebsiteSwitcher() {
                 {canManage && websites.length > 1 ? (
                   <button
                     type="button"
-                    aria-label={`Remove ${label(site)}`}
+                    aria-label={t("removeAria", { site: name(site) })}
                     onClick={() => {
-                      if (
-                        window.confirm(
-                          `Remove ${label(site)}? Its ideal customer profiles and market ranking are deleted with it. Prospects and campaigns are kept.`,
-                        )
-                      ) {
+                      if (window.confirm(t("confirmRemove", { site: name(site) }))) {
                         remove.mutate(site.id, {
                           onError: (e) => setError(websiteErrorMessage(e)),
                         });
@@ -148,9 +147,9 @@ export function WebsiteSwitcher() {
             <div className="mt-1 border-t border-border p-1">
               {atLimit ? (
                 <p className="p-2 text-xs text-fg-muted">
-                  Your {planName} plan includes {limit} website{limit === 1 ? "" : "s"}.{" "}
+                  {t("atLimit", { plan: planName ?? "", count: limit ?? 0 })}{" "}
                   <Link href="/billing" className="text-accent underline">
-                    Upgrade to add more
+                    {t("upgrade")}
                   </Link>
                   .
                 </p>
@@ -160,13 +159,17 @@ export function WebsiteSwitcher() {
                     autoFocus
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
-                    placeholder="acme.com"
-                    aria-label="Website address"
+                    placeholder={t("placeholder")}
+                    aria-label={t("addressAria")}
                     className="h-9 w-full rounded-[var(--radius-control)] border border-border bg-bg px-2 text-sm text-fg"
                   />
                   <div className="flex gap-2">
-                    <Button type="submit" size="sm" disabled={add.isPending || !url.trim()}>
-                      {add.isPending ? "Adding…" : "Add website"}
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={add.isPending || !url.trim()}
+                    >
+                      {add.isPending ? t("adding") : t("add")}
                     </Button>
                     <Button
                       type="button"
@@ -177,7 +180,7 @@ export function WebsiteSwitcher() {
                         setError("");
                       }}
                     >
-                      Cancel
+                      {t("cancel")}
                     </Button>
                   </div>
                 </form>
@@ -187,7 +190,7 @@ export function WebsiteSwitcher() {
                   onClick={() => setAdding(true)}
                   className="flex w-full items-center gap-2 rounded px-2 py-2 text-sm text-fg hover:bg-bg-subtle"
                 >
-                  <Plus className="size-4" /> Add a website
+                  <Plus className="size-4" /> {t("addOne")}
                 </button>
               )}
               {error ? <p className="px-2 pb-1 text-xs text-negative">{error}</p> : null}

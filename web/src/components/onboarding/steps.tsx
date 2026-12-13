@@ -8,7 +8,7 @@ import {
   Loader2,
   Sparkles,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 
 import { SellerKindToggle } from "@/components/intelligence/seller-details";
@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import type { CompanyProfile, ICP, MarketRecommendation } from "@/lib/api/types";
+import { countryName } from "@/lib/country";
 import { useCompanyProfile } from "@/lib/hooks/use-company-profile";
 import { useICPs } from "@/lib/hooks/use-icp";
 import { useMarkets } from "@/lib/hooks/use-markets";
@@ -297,6 +298,8 @@ function MarketRow({
   selected: boolean;
   onToggle: () => void;
 }) {
+  const tx = useTranslations();
+  const locale = useLocale();
   return (
     <li>
       <button
@@ -311,11 +314,15 @@ function MarketRow({
         )}
       >
         <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-fg">{market.country.name}</span>
+          <span className="text-sm font-medium text-fg">
+            {countryName(market.country.code, locale, market.country.name)}
+          </span>
           <Badge
             tone={market.fit === "high" ? "hot" : market.fit === "low" ? "cold" : "warm"}
           >
-            {market.fit.replace("_", " ")}
+            {tx.has(`fit.${market.fit}`)
+              ? tx(`fit.${market.fit}`)
+              : market.fit.replace("_", " ")}
           </Badge>
           <span className="tabular ml-auto text-xs text-fg-subtle">{market.score}</span>
         </div>

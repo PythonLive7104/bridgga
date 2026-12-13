@@ -1337,5 +1337,95 @@
     "empty": "Rien pour l'instant. Les réponses, réservations et problèmes apparaîtront ici.",
     "unread": "non lue",
     "settings": "Réglages des notifications"
+  },
+  "password": {
+    "show": "Afficher",
+    "hide": "Masquer",
+    "showAria": "Afficher le mot de passe",
+    "hideAria": "Masquer le mot de passe",
+    "label": {
+      "tooShort": "Trop court",
+      "weak": "Faible",
+      "strong": "Fort",
+      "good": "Bon"
+    },
+    "advice": {
+      "short": "{count, plural, one {# caractère de plus nécessaire.} other {# caractères de plus nécessaires.}}",
+      "digits": "Uniquement des chiffres est refusé. Ajoutez des lettres.",
+      "common": "Ce mot de passe contient un mot de passe très courant.",
+      "email": "Trop proche de votre adresse e-mail.",
+      "longer": "Plus long vaut mieux que plus de symboles."
+    }
+  },
+  "authShowcase": {
+    "mapAria": "Une carte stylisée de l'Afrique avec les dix marchés de lancement marqués.",
+    "hiring": "Recrutement",
+    "hiringClaim": "Ouverture de trois postes de superviseur de flotte à Lagos ce mois-ci.",
+    "hiringSource": "page carrières · lue il y a 2 jours",
+    "becomes": "devient une raison d'écrire",
+    "whyContact": "Pourquoi les contacter",
+    "whyBody": "Ils font croître précisément l'activité que mesure votre produit, et ils recrutent pour le problème que vous résolvez.",
+    "signup": {
+      "eyebrow": "Conçu pour le B2B africain",
+      "headline": "Transformez votre site web en machine à acquérir des clients.",
+      "body1": "Donnez-nous votre site web. Nous lisons ce que vous vendez, à qui vous le vendez et comment vous gagnez de l'argent, puis nous rédigeons le profil des entreprises les plus susceptibles d'en avoir besoin, et vous corrigez ce que nous avons mal compris.",
+      "body2": "Ensuite, nous cherchons dans vos marchés les entreprises qui correspondent, nous surveillons les événements qui montrent qu'elles ont besoin de vous maintenant, et nous vous disons pourquoi chacune mérite une conversation aujourd'hui. Chaque affirmation arrive avec la page d'où elle vient et la date à laquelle nous l'avons lue."
+    },
+    "signin": {
+      "eyebrow": "Bon retour",
+      "headline": "Des preuves, pas des suppositions.",
+      "body1": "Votre pipeline est là où vous l'avez laissé. Les prospects portent les signaux qui les ont fait apparaître, les recherches qui les étayent et la raison de les contacter, chacun traçable jusqu'à sa source.",
+      "body2": "Et quand une affaire se conclut, elle est reliée à la campagne qui l'a déclenchée, pour répondre à la seule question qui compte : qu'est-ce qui rapporte vraiment de l'argent ?",
+      "footer": "Prospection conforme uniquement. Nous ne vendons pas de données personnelles collectées sans consentement."
+    }
+  },
+  "social": {
+    "google": "Continuer avec Google",
+    "microsoft": "Continuer avec Microsoft"
+  },
+  "websiteSwitcher": {
+    "newWebsite": "Nouveau site web",
+    "inWorkspace": "Sites web de cet espace de travail",
+    "countOf": "{count} sur {limit}",
+    "unlimited": "illimité",
+    "removeAria": "Retirer {site}",
+    "confirmRemove": "Retirer {site} ? Ses profils de clients idéaux et son classement de marchés sont supprimés avec lui. Les prospects et les campagnes sont conservés.",
+    "atLimit": "{count, plural, one {Votre offre {plan} inclut # site web.} other {Votre offre {plan} inclut # sites web.}}",
+    "upgrade": "Changer d'offre pour en ajouter",
+    "placeholder": "acme.com",
+    "addressAria": "Adresse du site web",
+    "adding": "Ajout…",
+    "add": "Ajouter le site",
+    "cancel": "Annuler",
+    "addOne": "Ajouter un site web"
+  },
+  "verifyEmail": {
+    "missingKey": "Il manque le code de confirmation à ce lien.",
+    "unusable": "Ce lien n'a pas pu être utilisé. Il a peut-être expiré.",
+    "confirming": "Confirmation de votre e-mail",
+    "confirmed": "E-mail confirmé",
+    "taking": "Redirection vers votre espace de travail.",
+    "failedTitle": "Ce lien n'a pas fonctionné",
+    "sent": "Envoyé. Vérifiez votre boîte de réception.",
+    "emailAria": "Adresse e-mail",
+    "emailPlaceholder": "vous@entreprise.com",
+    "sendNew": "Envoyer un nouveau lien",
+    "backToSignIn": "Retour à la connexion"
+  },
+  "booking": {
+    "unavailable": "Ce lien n'est pas disponible",
+    "unavailableBody": "Il a peut-être été désactivé. Demandez-en un nouveau à la personne qui vous l'a envoyé.",
+    "booked": "Votre rendez-vous est réservé",
+    "reminder": "Vous recevrez un rappel avant le début.",
+    "minutes": "{count} minutes",
+    "noTimes": "Aucun créneau n'est disponible pour le moment. Réessayez dans quelques jours.",
+    "timesIn": "Horaires affichés en {zone}.",
+    "atTime": "{day} à {time}",
+    "pick": "Choisissez un créneau",
+    "name": "Votre nom",
+    "email": "Votre e-mail",
+    "note": "Quelque chose à nous signaler ?",
+    "book": "Réserver",
+    "failed": "Cela n'a pas fonctionné. Le créneau vient peut-être d'être pris : choisissez-en un autre."
   }
 }

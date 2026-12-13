@@ -1,6 +1,7 @@
 "use client";
 
 import { CalendarCheck, Check, Clock, MapPin, ShieldAlert } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { use } from "react";
 import * as React from "react";
 
@@ -40,8 +41,8 @@ function groupByDay(slots: Slot[]): Map<string, Slot[]> {
   return byDay;
 }
 
-function dayLabel(value: string): string {
-  return new Date(`${value}T12:00:00`).toLocaleDateString(undefined, {
+function dayLabel(value: string, locale: string): string {
+  return new Date(`${value}T12:00:00`).toLocaleDateString(locale, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -50,6 +51,8 @@ function dayLabel(value: string): string {
 
 export default function BookingPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params);
+  const t = useTranslations("booking");
+  const locale = useLocale();
   const page = usePublicBooking(slug);
   const book = useBookSlot(slug);
 
@@ -71,10 +74,8 @@ export default function BookingPage({ params }: { params: Promise<{ slug: string
   if (page.isError || !page.data) {
     return (
       <main className="mx-auto w-full max-w-2xl px-4 py-16">
-        <h1 className="text-xl font-semibold text-fg">This link is not available</h1>
-        <p className="mt-2 text-sm text-fg-subtle">
-          It may have been turned off. Ask whoever sent it for a new one.
-        </p>
+        <h1 className="text-xl font-semibold text-fg">{t("unavailable")}</h1>
+        <p className="mt-2 text-sm text-fg-subtle">{t("unavailableBody")}</p>
       </main>
     );
   }
@@ -87,9 +88,9 @@ export default function BookingPage({ params }: { params: Promise<{ slug: string
         <Card>
           <CardContent className="p-8 text-center">
             <Check className="mx-auto size-8 text-positive" aria-hidden />
-            <h1 className="mt-3 text-xl font-semibold text-fg">You are booked in</h1>
+            <h1 className="mt-3 text-xl font-semibold text-fg">{t("booked")}</h1>
             <p className="mt-2 text-sm text-fg">
-              {new Date(book.data.starts_at).toLocaleString(undefined, {
+              {new Date(book.data.starts_at).toLocaleString(locale, {
                 weekday: "long",
                 day: "numeric",
                 month: "long",
@@ -101,9 +102,7 @@ export default function BookingPage({ params }: { params: Promise<{ slug: string
             {book.data.location ? (
               <p className="mt-1 text-sm text-fg-subtle">{book.data.location}</p>
             ) : null}
-            <p className="mt-4 text-xs text-fg-subtle">
-              You will get a reminder before it starts.
-            </p>
+            <p className="mt-4 text-xs text-fg-subtle">{t("reminder")}</p>
           </CardContent>
         </Card>
       </main>
@@ -122,7 +121,7 @@ export default function BookingPage({ params }: { params: Promise<{ slug: string
         <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-fg-subtle">
           <span className="flex items-center gap-1.5">
             <Clock className="size-4" aria-hidden />
-            {data.duration_minutes} minutes
+            {t("minutes", { count: data.duration_minutes })}
           </span>
           {data.location ? (
             <span className="flex items-center gap-1.5">
@@ -152,15 +151,15 @@ export default function BookingPage({ params }: { params: Promise<{ slug: string
       </p>
 
       {data.slots.length === 0 ? (
-        <p className="text-sm text-fg-subtle">
-          There are no times available at the moment. Try again in a few days.
-        </p>
+        <p className="text-sm text-fg-subtle">{t("noTimes")}</p>
       ) : (
         <div className="grid gap-6 md:grid-cols-[1fr_18rem]">
           <div className="space-y-5">
             {[...byDay.entries()].slice(0, 7).map(([day, slots]) => (
               <section key={day}>
-                <h2 className="mb-2 text-sm font-medium text-fg">{dayLabel(day)}</h2>
+                <h2 className="mb-2 text-sm font-medium text-fg">
+                  {dayLabel(day, locale)}
+                </h2>
                 <div className="flex flex-wrap gap-2">
                   {slots.map((slot) => (
                     <button
@@ -180,36 +179,41 @@ export default function BookingPage({ params }: { params: Promise<{ slug: string
                 </div>
               </section>
             ))}
-            <p className="text-xs text-fg-subtle">Times shown in {data.timezone}.</p>
+            <p className="text-xs text-fg-subtle">
+              {t("timesIn", { zone: data.timezone })}
+            </p>
           </div>
 
           <Card className="h-fit">
             <CardContent className="space-y-3 p-4">
               <p className="text-sm font-medium text-fg">
                 {picked
-                  ? `${dayLabel(picked.local_date)} at ${picked.local_time}`
-                  : "Pick a time"}
+                  ? t("atTime", {
+                      day: dayLabel(picked.local_date, locale),
+                      time: picked.local_time,
+                    })
+                  : t("pick")}
               </p>
 
               <Input
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Your name"
-                aria-label="Your name"
+                placeholder={t("name")}
+                aria-label={t("name")}
               />
               <Input
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="Your email"
+                placeholder={t("email")}
                 type="email"
                 required
-                aria-label="Your email"
+                aria-label={t("email")}
               />
               <textarea
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
-                placeholder="Anything we should know?"
-                aria-label="Anything we should know?"
+                placeholder={t("note")}
+                aria-label={t("note")}
                 rows={3}
                 className="w-full rounded-[var(--radius-control)] border border-border bg-surface px-3 py-2 text-sm text-fg placeholder:text-fg-subtle"
               />
@@ -229,15 +233,13 @@ export default function BookingPage({ params }: { params: Promise<{ slug: string
                   })
                 }
               >
-                Book it
+                {t("book")}
               </Button>
 
               {/* A clash reads as an instruction, because somebody else can
                   be looking at the same slot right now. */}
               {book.isError ? (
-                <p className="text-sm text-negative">
-                  That did not work. The time may have just been taken — pick another.
-                </p>
+                <p className="text-sm text-negative">{t("failed")}</p>
               ) : null}
             </CardContent>
           </Card>

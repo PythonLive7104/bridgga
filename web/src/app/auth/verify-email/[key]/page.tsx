@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import * as React from "react";
@@ -25,6 +26,7 @@ import { AuthError, primeCsrf, resendVerification, verifyEmail } from "@/lib/api
 type State = "working" | "done" | "failed";
 
 export default function VerifyEmailPage() {
+  const t = useTranslations("verifyEmail");
   const router = useRouter();
   const params = useParams<{ key: string }>();
   const [state, setState] = React.useState<State>("working");
@@ -39,7 +41,7 @@ export default function VerifyEmailPage() {
       const key = decodeURIComponent(params?.key ?? "");
       if (!key) {
         setState("failed");
-        setMessage("That link is missing its confirmation code.");
+        setMessage(t("missingKey"));
         return;
       }
 
@@ -53,11 +55,7 @@ export default function VerifyEmailPage() {
       } catch (caught) {
         if (cancelled) return;
         setState("failed");
-        setMessage(
-          caught instanceof AuthError
-            ? caught.message
-            : "That link could not be used. It may have expired.",
-        );
+        setMessage(caught instanceof AuthError ? caught.message : t("unusable"));
       }
     }
 
@@ -65,14 +63,14 @@ export default function VerifyEmailPage() {
     return () => {
       cancelled = true;
     };
-  }, [params?.key, router]);
+  }, [params?.key, router, t]);
 
   if (state === "working") {
     return (
       <div className="space-y-3 text-center" role="status">
         <Loader2 aria-hidden className="mx-auto size-6 animate-spin text-fg-subtle" />
         <h1 className="text-xl font-semibold tracking-tight text-fg">
-          Confirming your email
+          {t("confirming")}
         </h1>
       </div>
     );
@@ -84,8 +82,8 @@ export default function VerifyEmailPage() {
         <div className="mx-auto grid size-11 place-items-center rounded-full bg-positive/15">
           <CheckCircle2 aria-hidden className="size-5 text-positive" />
         </div>
-        <h1 className="text-xl font-semibold tracking-tight text-fg">Email confirmed</h1>
-        <p className="text-sm text-fg-muted">Taking you to your workspace.</p>
+        <h1 className="text-xl font-semibold tracking-tight text-fg">{t("confirmed")}</h1>
+        <p className="text-sm text-fg-muted">{t("taking")}</p>
       </div>
     );
   }
@@ -97,14 +95,14 @@ export default function VerifyEmailPage() {
           <AlertTriangle aria-hidden className="size-5 text-negative" />
         </div>
         <h1 className="text-xl font-semibold tracking-tight text-fg">
-          That link did not work
+          {t("failedTitle")}
         </h1>
         <p className="text-sm text-fg-muted">{message}</p>
       </div>
 
       {resent ? (
         <p role="status" className="text-center text-sm text-positive">
-          Sent. Check your inbox.
+          {t("sent")}
         </p>
       ) : (
         <form
@@ -122,19 +120,19 @@ export default function VerifyEmailPage() {
             required
             value={resendTo}
             onChange={(event) => setResendTo(event.target.value)}
-            placeholder="you@company.com"
-            aria-label="Email address"
+            placeholder={t("emailPlaceholder")}
+            aria-label={t("emailAria")}
             className="h-10 w-full rounded-[var(--radius-control)] border border-border bg-surface px-3 text-sm text-fg placeholder:text-fg-subtle"
           />
           <Button type="submit" className="w-full">
-            Send a new link
+            {t("sendNew")}
           </Button>
         </form>
       )}
 
       <p className="text-center text-sm text-fg-muted">
         <Link href="/auth/login" className="font-medium text-accent hover:underline">
-          Back to sign in
+          {t("backToSignIn")}
         </Link>
       </p>
     </div>

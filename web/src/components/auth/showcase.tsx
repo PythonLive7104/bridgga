@@ -1,7 +1,10 @@
 "use client";
 
 import { ArrowRight, FileText, Quote, Radar } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
+
+import { countryName } from "@/lib/country";
 
 /**
  * The panel beside the auth forms.
@@ -19,19 +22,19 @@ import { usePathname } from "next/navigation";
  * and neither goes blurry on a high-density screen.
  */
 
-/** The ten launch markets (PRD section 30). */
+/** The ten launch markets (PRD section 30), by country code. */
 const MARKETS = [
-  "Nigeria",
-  "Kenya",
-  "Ghana",
-  "South Africa",
-  "Egypt",
-  "Rwanda",
-  "Uganda",
-  "Tanzania",
-  "Senegal",
-  "Côte d'Ivoire",
-];
+  ["NG", "Nigeria"],
+  ["KE", "Kenya"],
+  ["GH", "Ghana"],
+  ["ZA", "South Africa"],
+  ["EG", "Egypt"],
+  ["RW", "Rwanda"],
+  ["UG", "Uganda"],
+  ["TZ", "Tanzania"],
+  ["SN", "Senegal"],
+  ["CI", "Côte d'Ivoire"],
+] as const;
 
 /**
  * A deliberately coarse, dot-matrix Africa.
@@ -70,6 +73,7 @@ const CELL = 9;
 const DOT = 2.6;
 
 function AfricaMap() {
+  const t = useTranslations("authShowcase");
   // Widest row rather than the first: the rows are hand-drawn, and reading
   // one of them would clip the map if that row were ever the short one.
   const columns = AFRICA.reduce((widest, row) => Math.max(widest, row.length), 0);
@@ -81,7 +85,7 @@ function AfricaMap() {
       viewBox={`0 0 ${width} ${height}`}
       className="h-auto w-full max-w-[22rem]"
       role="img"
-      aria-label="A stylised map of Africa with the ten launch markets marked."
+      aria-label={t("mapAria")}
     >
       {AFRICA.flatMap((row, y) =>
         [...row].map((cell, x) => {
@@ -109,85 +113,55 @@ function AfricaMap() {
  * at all, so it is the right thing to show someone returning to the product.
  */
 function EvidenceTrail() {
+  const t = useTranslations("authShowcase");
   return (
     <div className="w-full max-w-sm space-y-3" aria-hidden>
       <div className="rounded-[var(--radius-card)] border border-border bg-surface/70 p-4 shadow-[var(--shadow-card)] backdrop-blur">
         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-accent">
           <Radar className="size-3.5" />
-          Hiring
+          {t("hiring")}
         </div>
-        <p className="mt-2 text-sm text-fg">
-          Opened three fleet-supervisor roles in Lagos this month.
-        </p>
+        <p className="mt-2 text-sm text-fg">{t("hiringClaim")}</p>
         <div className="mt-3 flex items-center gap-2 border-t border-border/70 pt-2 text-xs text-fg-subtle">
           <Quote className="size-3" />
-          <span className="truncate">careers page · read 2 days ago</span>
+          <span className="truncate">{t("hiringSource")}</span>
         </div>
       </div>
 
       <div className="flex items-center gap-2 pl-4 text-xs text-fg-subtle">
         <span className="h-6 w-px bg-border" />
         <ArrowRight className="size-3.5" />
-        becomes a reason to write
+        {t("becomes")}
       </div>
 
       <div className="rounded-[var(--radius-card)] border border-border bg-surface/70 p-4 shadow-[var(--shadow-card)] backdrop-blur">
         <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-fg-muted">
           <FileText className="size-3.5" />
-          Why contact them
+          {t("whyContact")}
         </div>
-        <p className="mt-2 text-sm text-fg">
-          They are scaling the exact operation your product measures — and they are hiring
-          for the problem you solve.
-        </p>
+        <p className="mt-2 text-sm text-fg">{t("whyBody")}</p>
       </div>
     </div>
   );
 }
 
-interface Showcase {
-  eyebrow: string;
-  headline: string;
-  body: string[];
-  art: React.ReactNode;
-  footer: React.ReactNode;
-}
-
-const SHOWCASES: Record<"signup" | "signin", Showcase> = {
-  signup: {
-    eyebrow: "Built for African B2B",
-    headline: "Turn your website into a customer acquisition engine.",
-    body: [
-      "Give us your website. We read what you sell, who you sell it to and how you make money, then draft the profile of the companies most likely to need it — and you correct anything we got wrong.",
-      "From there we search your markets for companies that match, watch for the events that mean they need you now, and tell you why each one is worth a conversation today. Every claim arrives with the page it came from and the date we read it.",
-    ],
-    art: <AfricaMap />,
-    footer: (
+export function AuthShowcase({ variant }: { variant: "signup" | "signin" }) {
+  const t = useTranslations("authShowcase");
+  const locale = useLocale();
+  const eyebrow = t(`${variant}.eyebrow`);
+  const headline = t(`${variant}.headline`);
+  const body = [t(`${variant}.body1`), t(`${variant}.body2`)];
+  const art = variant === "signup" ? <AfricaMap /> : <EvidenceTrail />;
+  const footer =
+    variant === "signup" ? (
       <ul className="flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-fg-subtle">
-        {MARKETS.map((market) => (
-          <li key={market}>{market}</li>
+        {MARKETS.map(([code, name]) => (
+          <li key={code}>{countryName(code, locale, name)}</li>
         ))}
       </ul>
-    ),
-  },
-  signin: {
-    eyebrow: "Welcome back",
-    headline: "Evidence, not guesses.",
-    body: [
-      "Your pipeline is where you left it. Prospects carry the signals that surfaced them, the research behind them, and the reason to reach out — each one traceable to the source it came from.",
-      "And when a deal closes, it is joined back to the campaign that started it, so you can answer the only question that matters: which of this is actually making money?",
-    ],
-    art: <EvidenceTrail />,
-    footer: (
-      <p className="text-xs text-fg-subtle">
-        Compliant outreach only. We do not sell scraped personal data.
-      </p>
-    ),
-  },
-};
-
-export function AuthShowcase({ variant }: { variant: "signup" | "signin" }) {
-  const { eyebrow, headline, body, art, footer } = SHOWCASES[variant];
+    ) : (
+      <p className="text-xs text-fg-subtle">{t("signin.footer")}</p>
+    );
 
   return (
     <div className="relative flex h-full flex-col">
@@ -219,7 +193,7 @@ export function AuthShowcase({ variant }: { variant: "signup" | "signin" }) {
         </h2>
         {body.map((paragraph) => (
           <p
-            key={paragraph.slice(0, 32)}
+            key={paragraph}
             className="mt-4 text-pretty text-[0.9375rem] leading-relaxed text-fg-muted"
           >
             {paragraph}

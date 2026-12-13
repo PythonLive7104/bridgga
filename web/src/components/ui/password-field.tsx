@@ -1,6 +1,7 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Input, type InputProps } from "@/components/ui/input";
@@ -23,9 +24,12 @@ import { cn } from "@/lib/utils";
 
 export interface PasswordStrength {
   score: 0 | 1 | 2 | 3;
-  label: string;
+  /** Which label to show, or "" for an empty field. Translated where it is shown. */
+  label: "" | "tooShort" | "weak" | "good" | "strong";
   /** What to fix next, or "" when the password satisfies the server's rules. */
-  advice: string;
+  advice: "" | "short" | "digits" | "common" | "email" | "longer";
+  /** Fills the {count} in the "short" advice. */
+  missing?: number;
   acceptable: boolean;
 }
 
@@ -57,10 +61,9 @@ export function scorePassword(password: string, email = ""): PasswordStrength {
   if (password.length < 10) {
     return {
       score: password.length >= 6 ? 1 : 0,
-      label: "Too short",
-      advice: `${10 - password.length} more character${
-        10 - password.length === 1 ? "" : "s"
-      } needed.`,
+      label: "tooShort",
+      advice: "short",
+      missing: 10 - password.length,
       acceptable: false,
     };
   }
@@ -68,8 +71,8 @@ export function scorePassword(password: string, email = ""): PasswordStrength {
   if (/^\d+$/.test(password)) {
     return {
       score: 1,
-      label: "Weak",
-      advice: "All digits is refused. Add letters.",
+      label: "weak",
+      advice: "digits",
       acceptable: false,
     };
   }
@@ -77,8 +80,8 @@ export function scorePassword(password: string, email = ""): PasswordStrength {
   if (OBVIOUS.some((common) => lower.includes(common))) {
     return {
       score: 1,
-      label: "Weak",
-      advice: "This contains a very common password.",
+      label: "weak",
+      advice: "common",
       acceptable: false,
     };
   }
@@ -87,8 +90,8 @@ export function scorePassword(password: string, email = ""): PasswordStrength {
   if (localPart.length >= 4 && lower.includes(localPart)) {
     return {
       score: 1,
-      label: "Weak",
-      advice: "Too close to your email address.",
+      label: "weak",
+      advice: "email",
       acceptable: false,
     };
   }
@@ -100,13 +103,13 @@ export function scorePassword(password: string, email = ""): PasswordStrength {
   ).length;
 
   if (password.length >= 16 || variety >= 3) {
-    return { score: 3, label: "Strong", advice: "", acceptable: true };
+    return { score: 3, label: "strong", advice: "", acceptable: true };
   }
 
   return {
     score: 2,
-    label: "Good",
-    advice: "Longer is better than more symbols.",
+    label: "good",
+    advice: "longer",
     acceptable: true,
   };
 }
@@ -120,6 +123,7 @@ export function PasswordStrengthMeter({
   strength: PasswordStrength;
   id?: string;
 }) {
+  const t = useTranslations("password");
   if (!strength.label) return null;
 
   return (
@@ -139,9 +143,11 @@ export function PasswordStrengthMeter({
           Polite, so it does not interrupt typing on every keystroke. */}
       <p role="status" aria-live="polite" className="text-xs text-fg-subtle">
         <span className={strength.acceptable ? "text-fg-muted" : "text-negative"}>
-          {strength.label}
+          {t(`label.${strength.label}`)}
         </span>
-        {strength.advice ? ` — ${strength.advice}` : null}
+        {strength.advice
+          ? ` — ${t(`advice.${strength.advice}`, { count: strength.missing ?? 0 })}`
+          : null}
       </p>
     </div>
   );
@@ -154,6 +160,7 @@ export interface PasswordFieldProps extends Omit<InputProps, "type" | "trailing"
 
 export const PasswordField = React.forwardRef<HTMLInputElement, PasswordFieldProps>(
   function PasswordField({ strength, ...props }, ref) {
+    const t = useTranslations("password");
     const [revealed, setRevealed] = React.useState(false);
     const Icon = revealed ? EyeOff : Eye;
 
@@ -168,12 +175,12 @@ export const PasswordField = React.forwardRef<HTMLInputElement, PasswordFieldPro
             onClick={() => setRevealed((current) => !current)}
             // The state is in the label rather than only in the icon, so it is
             // announced and so the control is never a mystery glyph.
-            aria-label={revealed ? "Hide password" : "Show password"}
+            aria-label={revealed ? t("hideAria") : t("showAria")}
             aria-pressed={revealed}
             className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-fg-subtle transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             <Icon aria-hidden className="size-3.5" />
-            {revealed ? "Hide" : "Show"}
+            {revealed ? t("hide") : t("show")}
           </button>
         }
         {...props}

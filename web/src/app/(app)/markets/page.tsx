@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { MarketFit, MarketRecommendation } from "@/lib/api/types";
+import { countryName } from "@/lib/country";
 import { useMarkets } from "@/lib/hooks/use-markets";
 import { useSession } from "@/lib/hooks/use-session";
 import { cn } from "@/lib/utils";
@@ -31,15 +32,6 @@ const FIT_STYLES: Record<MarketFit, string> = {
   medium: "bg-bg-subtle text-fg-muted",
   low: "bg-bg-subtle text-fg-subtle",
 };
-
-/** Country names follow the reader's language, from the country code. */
-function countryName(code: string, locale: string, fallback: string): string {
-  try {
-    return new Intl.DisplayNames([locale], { type: "region" }).of(code) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
 
 function MarketCard({
   market,
