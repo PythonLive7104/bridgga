@@ -1,6 +1,7 @@
 "use client";
 
 import { Bot, Check, Copy, Sparkles, Tag, TriangleAlert, User } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +11,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import type {
   Conversation,
   ConversationState,
-  NextAction,
   ReplyCategory,
   ThreadEntry,
 } from "@/lib/api/types";
@@ -62,48 +62,11 @@ import { cn } from "@/lib/utils";
  * alone, and clicking the row is how you get the reason.
  */
 
-const STATE_LABEL: Record<ConversationState, string> = {
-  awaiting_reply: "Waiting for them",
-  needs_response: "Needs a response",
-  responded: "Responded",
-  closed: "Closed",
-};
-
 const STATE_TONE: Record<ConversationState, "hot" | "warm" | "cold" | "neutral"> = {
   awaiting_reply: "neutral",
   needs_response: "hot",
   responded: "cold",
   closed: "cold",
-};
-
-const ACTION_LABEL: Record<NextAction, string> = {
-  reply: "Reply",
-  answer_question: "Answer their question",
-  propose_time: "Propose a time",
-  reroute: "Pass it on",
-  wait: "Wait",
-  close: "Close it",
-  needs_a_human: "Read this one yourself",
-};
-
-/**
- * Wording the twelve labels in the terms a salesperson uses, not the enum's.
- * `wrong_person` is "Not their area" because that is what the reply said;
- * `unclear` is "Could not tell", which is an admission rather than a verdict.
- */
-const CATEGORY_LABEL: Record<ReplyCategory, string> = {
-  interested: "Interested",
-  meeting_request: "Wants to meet",
-  question: "Asked a question",
-  objection: "Raised an objection",
-  not_interested: "Not interested",
-  unsubscribe: "Asked to be removed",
-  wrong_person: "Not their area",
-  out_of_office: "Out of office",
-  referral: "Referred someone",
-  spam: "Spam",
-  angry: "Angry",
-  unclear: "Could not tell",
 };
 
 /**
@@ -144,10 +107,13 @@ const CATEGORY_FILTERS: ReplyCategory[] = [
   "angry",
 ];
 
-const FILTERS: Array<{ label: string; value: ConversationState | undefined }> = [
-  { label: "Needs a response", value: "needs_response" },
-  { label: "Waiting", value: "awaiting_reply" },
-  { label: "All", value: undefined },
+const FILTERS: Array<{
+  key: "needs" | "waiting" | "all";
+  value: ConversationState | undefined;
+}> = [
+  { key: "needs", value: "needs_response" },
+  { key: "waiting", value: "awaiting_reply" },
+  { key: "all", value: undefined },
 ];
 
 /**
@@ -167,20 +133,21 @@ function CategoryBadge({
   confidence?: string;
   className?: string;
 }) {
+  const t = useTranslations("inbox");
   if (!category) return null;
   const unsure = confidence === "low";
   return (
     <Badge tone={CATEGORY_TONE[category]} className={className}>
       <Tag className="size-3" aria-hidden />
-      {CATEGORY_LABEL[category]}
-      {unsure ? <span className="opacity-70"> · unsure</span> : null}
+      {t(`category.${category}`)}
+      {unsure ? <span className="opacity-70">{t("unsure")}</span> : null}
     </Badge>
   );
 }
 
-function when(value: string | null): string {
+function when(value: string | null, locale: string): string {
   if (!value) return "";
-  return new Date(value).toLocaleDateString(undefined, {
+  return new Date(value).toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -189,6 +156,8 @@ function when(value: string | null): string {
 }
 
 function ThreadBubble({ entry }: { entry: ThreadEntry }) {
+  const t = useTranslations("inbox");
+  const locale = useLocale();
   const outbound = entry.direction === "out";
   return (
     <li
@@ -199,29 +168,29 @@ function ThreadBubble({ entry }: { entry: ThreadEntry }) {
     >
       <div className="mb-1.5 flex flex-wrap items-center gap-2 text-xs text-fg-subtle">
         {outbound ? (
-          <span>You sent</span>
+          <span>{t("youSent")}</span>
         ) : entry.is_human ? (
           <span className="flex items-center gap-1 text-fg-muted">
             <User className="size-3" aria-hidden />
-            They replied
+            {t("theyReplied")}
           </span>
         ) : (
           // The 3.8 distinction, carried onto the screen: a holiday must not
           // read as interest.
           <span className="flex items-center gap-1">
             <Bot className="size-3" aria-hidden />
-            Automatic reply
+            {t("automatic")}
             {entry.auto_reply_kind
               ? ` (${entry.auto_reply_kind.replace(/_/g, " ")})`
               : null}
           </span>
         )}
         <span>·</span>
-        <span>{when(entry.at)}</span>
+        <span>{when(entry.at, locale)}</span>
         {outbound && entry.personalized ? (
           <>
             <span>·</span>
-            <span>written for them</span>
+            <span>{t("writtenForThem")}</span>
           </>
         ) : null}
         {/* Inbound only. The backend leaves it blank on everything we sent,
@@ -233,9 +202,12 @@ function ThreadBubble({ entry }: { entry: ThreadEntry }) {
         // Visible, not a tooltip: a label is an assertion and the reason is
         // what makes it checkable, so it has to be readable by everybody.
         <p className="mt-2 border-t border-border pt-2 text-xs text-fg-subtle">
-          Read as &ldquo;{CATEGORY_LABEL[entry.category as ReplyCategory]}&rdquo; because{" "}
-          {entry.category_reasoning.charAt(0).toLowerCase() +
-            entry.category_reasoning.slice(1)}
+          {t("readAs", {
+            label: t(`category.${entry.category as ReplyCategory}`),
+            reason:
+              entry.category_reasoning.charAt(0).toLowerCase() +
+              entry.category_reasoning.slice(1),
+          })}
         </p>
       ) : null}
     </li>
@@ -243,6 +215,7 @@ function ThreadBubble({ entry }: { entry: ThreadEntry }) {
 }
 
 function Brief({ id }: { id: string }) {
+  const t = useTranslations("inbox");
   const thread = useConversationThread(id);
   const write = useWriteBrief(id);
   const close = useCloseConversation(id);
@@ -273,7 +246,7 @@ function Brief({ id }: { id: string }) {
   }
 
   if (thread.isError || !data) {
-    return <p className="text-sm text-negative">This thread could not be loaded.</p>;
+    return <p className="text-sm text-negative">{t("loadFailed")}</p>;
   }
 
   const conversation = data.conversation;
@@ -295,7 +268,7 @@ function Brief({ id }: { id: string }) {
           <div className="flex shrink-0 items-center gap-2">
             <CategoryBadge category={conversation.latest_category} />
             <Badge tone={STATE_TONE[conversation.state]}>
-              {STATE_LABEL[conversation.state]}
+              {t(`state.${conversation.state}`)}
             </Badge>
           </div>
         </div>
@@ -303,18 +276,20 @@ function Brief({ id }: { id: string }) {
         <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-fg-subtle">
           {data.crm.opportunity_score !== null ? (
             <div className="flex gap-1.5">
-              <dt>Score</dt>
+              <dt>{t("score")}</dt>
               <dd className="tabular text-fg-muted">
-                {data.crm.opportunity_score}
                 {data.crm.score_confidence !== null
-                  ? ` · ${data.crm.score_confidence}% confidence`
-                  : ""}
+                  ? t("scoreValue", {
+                      score: data.crm.opportunity_score,
+                      confidence: data.crm.score_confidence,
+                    })
+                  : data.crm.opportunity_score}
               </dd>
             </div>
           ) : null}
           {data.crm.lead_status ? (
             <div className="flex gap-1.5">
-              <dt>Lead</dt>
+              <dt>{t("lead")}</dt>
               <dd className="text-fg-muted">{data.crm.lead_status}</dd>
             </div>
           ) : null}
@@ -324,23 +299,23 @@ function Brief({ id }: { id: string }) {
               thing wearing the same label. "Not in the pipeline" is a state
               somebody can act on and reads differently. */}
           <div className="flex gap-1.5">
-            <dt>Pipeline stage</dt>
+            <dt>{t("pipelineStage")}</dt>
             <dd className="text-fg-muted">
               {data.crm.in_pipeline ? (
                 <>
                   {data.crm.stage}
                   {data.crm.is_qualified ? (
-                    <span className="text-accent"> · qualified</span>
+                    <span className="text-accent">{t("qualified")}</span>
                   ) : null}
                 </>
               ) : (
-                "not in the pipeline"
+                t("notInPipeline")
               )}
             </dd>
           </div>
           {conversation.campaign_name ? (
             <div className="flex gap-1.5">
-              <dt>Campaign</dt>
+              <dt>{t("campaign")}</dt>
               <dd className="text-fg-muted">{conversation.campaign_name}</dd>
             </div>
           ) : null}
@@ -349,7 +324,7 @@ function Brief({ id }: { id: string }) {
 
       <Card>
         <CardHeader className="flex-row items-center justify-between">
-          <CardTitle>What to do about this</CardTitle>
+          <CardTitle>{t("todo")}</CardTitle>
           <Button
             variant="secondary"
             size="sm"
@@ -357,31 +332,36 @@ function Brief({ id }: { id: string }) {
             onClick={() => write.mutate(Boolean(brief))}
           >
             <Sparkles className="size-4" aria-hidden />
-            {brief ? "Write it again" : "Write a brief"}
+            {brief ? t("again") : t("write")}
           </Button>
         </CardHeader>
         <CardContent className="pt-0">
           {!brief ? (
-            <p className="text-sm text-fg-subtle">
-              Nothing written yet. Each brief is a paid model call, so it happens when you
-              ask rather than when the page loads.
-            </p>
+            <p className="text-sm text-fg-subtle">{t("nothingWritten")}</p>
           ) : (
             <div className="space-y-3">
               {!data.brief_is_current ? (
                 <p className="flex items-start gap-2 rounded-lg border border-border bg-bg-subtle p-2.5 text-xs text-fg-subtle">
-                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />A
-                  newer reply has arrived since this was written.
+                  <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  {t("newer")}
                 </p>
               ) : null}
 
               <p className="text-sm text-fg">{brief.summary}</p>
 
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="accent">{ACTION_LABEL[brief.next_action]}</Badge>
+                <Badge tone="accent">
+                  {t.has(`action.${brief.next_action}`)
+                    ? t(`action.${brief.next_action}`)
+                    : brief.next_action}
+                </Badge>
                 {brief.sentiment ? <Badge tone="neutral">{brief.sentiment}</Badge> : null}
                 <span className="text-xs text-fg-subtle">
-                  {brief.confidence} confidence
+                  {t("confidence", {
+                    level: t.has(`level.${brief.confidence}`)
+                      ? t(`level.${brief.confidence}`)
+                      : brief.confidence,
+                  })}
                 </span>
               </div>
               {brief.why ? <p className="text-sm text-fg-subtle">{brief.why}</p> : null}
@@ -389,9 +369,7 @@ function Brief({ id }: { id: string }) {
               {brief.draft_reply ? (
                 <div className="rounded-lg border border-border bg-bg-subtle p-3">
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <p className="text-xs font-medium text-fg-muted">
-                      Suggested reply — read it before you send it
-                    </p>
+                    <p className="text-xs font-medium text-fg-muted">{t("suggested")}</p>
                     {/* Copy, not send. There is no send endpoint behind this
                         screen, and a Send button would be a promise the
                         backend deliberately cannot keep. */}
@@ -401,7 +379,7 @@ function Brief({ id }: { id: string }) {
                       ) : (
                         <Copy className="size-3.5" aria-hidden />
                       )}
-                      {copied ? "Copied" : "Copy"}
+                      {copied ? t("copied") : t("copy")}
                     </Button>
                   </div>
                   <p className="whitespace-pre-wrap text-sm text-fg">
@@ -414,18 +392,16 @@ function Brief({ id }: { id: string }) {
                     className="mt-0.5 size-4 shrink-0 text-negative"
                     aria-hidden
                   />
-                  <span>No draft: {data.draft_refused}</span>
+                  <span>{t("noDraft", { reason: data.draft_refused })}</span>
                 </p>
               ) : (
-                <p className="text-sm text-fg-subtle">
-                  No draft — this one is better answered by hand.
-                </p>
+                <p className="text-sm text-fg-subtle">{t("noDraftHand")}</p>
               )}
 
               {brief.commitments_avoided.length > 0 ? (
                 <div>
                   <p className="mb-1 text-xs font-medium text-fg-muted">
-                    Deliberately not promised
+                    {t("notPromised")}
                   </p>
                   <ul className="list-inside list-disc space-y-0.5 text-sm text-fg-subtle">
                     {brief.commitments_avoided.map((item) => (
@@ -437,7 +413,7 @@ function Brief({ id }: { id: string }) {
 
               {brief.unknowns.length > 0 ? (
                 <div>
-                  <p className="mb-1 text-xs font-medium text-fg-muted">Still unknown</p>
+                  <p className="mb-1 text-xs font-medium text-fg-muted">{t("unknown")}</p>
                   <ul className="list-inside list-disc space-y-0.5 text-sm text-fg-subtle">
                     {brief.unknowns.map((item) => (
                       <li key={item}>{item}</li>
@@ -452,7 +428,7 @@ function Brief({ id }: { id: string }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>The conversation</CardTitle>
+          <CardTitle>{t("conversation")}</CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
           <ul className="space-y-3">
@@ -473,7 +449,7 @@ function Brief({ id }: { id: string }) {
             loading={close.isPending}
             onClick={() => close.mutate()}
           >
-            Close this thread
+            {t("close")}
           </Button>
         ) : null}
         {/* Here for the thread that arrived while the provider was down, and
@@ -485,7 +461,7 @@ function Brief({ id }: { id: string }) {
           onClick={() => classify.mutate(labelled)}
         >
           <Tag className="size-4" aria-hidden />
-          {labelled ? "Read the replies again" : "Label the replies"}
+          {labelled ? t("labelAgain") : t("label")}
         </Button>
       </div>
 
@@ -494,8 +470,7 @@ function Brief({ id }: { id: string }) {
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           {/* A suppression a model decided on is something an operator must
               be able to see happening. */}
-          Added to your suppression list, because the reply asked to stop in wording the
-          keyword check does not match: {classify.data.suppressed.join(", ")}.
+          {t("suppressed", { list: classify.data.suppressed.join(", ") })}
         </p>
       ) : null}
 
@@ -505,15 +480,10 @@ function Brief({ id }: { id: string }) {
       {classify.data?.problems.length ? (
         <p className="flex items-start gap-2 rounded-lg border border-border bg-bg-subtle p-2.5 text-xs text-fg-subtle">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          <span>
-            Some replies could not be read: {classify.data.problems.join(" ")} The thread
-            itself is unaffected.
-          </span>
+          <span>{t("problems", { list: classify.data.problems.join(" ") })}</span>
         </p>
       ) : classify.isError ? (
-        <p className="text-xs text-negative">
-          Nothing could be labelled. The thread itself is unaffected.
-        </p>
+        <p className="text-xs text-negative">{t("nothingLabelled")}</p>
       ) : null}
     </div>
   );
@@ -528,6 +498,8 @@ function Row({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const t = useTranslations("inbox");
+  const locale = useLocale();
   const latest = conversation.latest;
   return (
     <li>
@@ -546,7 +518,7 @@ function Row({
             {conversation.person_name || conversation.person_email}
           </p>
           <span className="shrink-0 text-xs text-fg-subtle">
-            {when(conversation.last_inbound_at)}
+            {when(conversation.last_inbound_at, locale)}
           </span>
         </div>
         <p className="mt-0.5 truncate text-xs text-fg-subtle">
@@ -568,13 +540,13 @@ function Row({
             confidence={latest?.category_confidence}
           />
           {conversation.state === "needs_response" ? (
-            <Badge tone="hot">Needs a response</Badge>
+            <Badge tone="hot">{t("state.needs_response")}</Badge>
           ) : null}
           {/* Not yet labelled and not yet attempted are different from
               labelled-and-failed, and only the second is worth a word on a
               list row: the first resolves itself in seconds. */}
           {!conversation.latest_category && latest?.classification_attempted ? (
-            <span className="text-xs text-fg-subtle">label unavailable</span>
+            <span className="text-xs text-fg-subtle">{t("labelUnavailable")}</span>
           ) : null}
         </div>
       </button>
@@ -583,6 +555,7 @@ function Row({
 }
 
 export default function InboxPage() {
+  const t = useTranslations("inbox");
   const [filter, setFilter] = React.useState<ConversationState | undefined>(
     "needs_response",
   );
@@ -602,17 +575,14 @@ export default function InboxPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8">
       <header className="mb-5">
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">Inbox</h1>
-        <p className="mt-1 text-sm text-fg-subtle">
-          Replies to your campaigns. Automatic replies are marked, so a holiday does not
-          read as interest.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+        <p className="mt-1 text-sm text-fg-subtle">{t("subtitle")}</p>
       </header>
 
       <div className="mb-3 flex flex-wrap gap-2">
         {FILTERS.map((option) => (
           <button
-            key={option.label}
+            key={option.key}
             type="button"
             onClick={() => setFilter(option.value)}
             className={cn(
@@ -622,7 +592,7 @@ export default function InboxPage() {
                 : "border-border text-fg-muted hover:border-border-strong",
             )}
           >
-            {option.label}
+            {t(option.key)}
           </button>
         ))}
       </div>
@@ -630,7 +600,7 @@ export default function InboxPage() {
       {/* Section 42, which is what makes two hundred threads workable. The
           chips narrow the list; they never act on anything. */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-fg-subtle">What they said</span>
+        <span className="text-xs text-fg-subtle">{t("whatSaid")}</span>
         <button
           type="button"
           onClick={() => setCategory(undefined)}
@@ -641,7 +611,7 @@ export default function InboxPage() {
               : "border-border text-fg-muted hover:border-border-strong",
           )}
         >
-          Anything
+          {t("anything")}
         </button>
         {CATEGORY_FILTERS.map((option) => (
           <button
@@ -655,7 +625,7 @@ export default function InboxPage() {
                 : "border-border text-fg-muted hover:border-border-strong",
             )}
           >
-            {CATEGORY_LABEL[option]}
+            {t(`category.${option}`)}
           </button>
         ))}
       </div>
@@ -667,13 +637,11 @@ export default function InboxPage() {
         // "no replies yet" when they have narrowed to `angry` is how a
         // screen loses trust over something trivial.
         <EmptyState
-          title={category ? "Nothing matches that" : "No replies yet"}
+          title={category ? t("noMatchTitle") : t("emptyTitle")}
           description={
             category
-              ? `No thread's latest reply was read as "${CATEGORY_LABEL[category]}". ` +
-                "Clear the filter to see the rest."
-              : "When somebody answers a campaign, the thread appears here with a " +
-                "summary and a suggested reply you can edit before sending."
+              ? t("noMatchBody", { label: t(`category.${category}`) })
+              : t("emptyBody")
           }
         />
       ) : (
