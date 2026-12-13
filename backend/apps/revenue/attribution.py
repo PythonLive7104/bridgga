@@ -67,6 +67,7 @@ from datetime import datetime
 from typing import Any
 
 from django.db.models import Count, Sum
+from django.utils.translation import gettext, gettext_lazy
 
 from apps.common.tenancy import tenant_context
 from apps.revenue.models import RECOGNISED_KINDS, Deal, RevenueEvent
@@ -79,10 +80,10 @@ MODEL = "first touch: the campaign whose message opened the conversation"
 #: Printed next to every cost-derived figure.
 COST_INCLUDES = ("AI model usage billed through this platform",)
 COST_EXCLUDES = (
-    "salaries and commission",
-    "advertising spend",
-    "email and data provider fees",
-    "everything else the business spends",
+    gettext_lazy("salaries and commission"),
+    gettext_lazy("advertising spend"),
+    gettext_lazy("email and data provider fees"),
+    gettext_lazy("everything else the business spends"),
 )
 
 
@@ -123,16 +124,17 @@ class CostBasis:
 
     @property
     def caveat(self) -> str:
-        return (
-            "Platform AI spend only. It excludes "
-            + ", ".join(self.excludes[:-1])
-            + f" and {self.excludes[-1]}, so this is a floor rather than a cost."
-        )
+        excluded = ", ".join(str(item) for item in self.excludes[:-1])
+        excluded += gettext(" and ") + str(self.excludes[-1])
+        return gettext(
+            "Platform AI spend only. It excludes %(excluded)s, so this is a floor "
+            "rather than a cost."
+        ) % {"excluded": excluded}
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "includes": list(self.includes),
-            "excludes": list(self.excludes),
+            "excludes": [str(item) for item in self.excludes],
             "complete": self.complete,
             "caveat": self.caveat,
         }

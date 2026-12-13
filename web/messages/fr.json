@@ -1090,7 +1090,8 @@
     "notEnoughHint": "On ne conclut rien à partir de trop peu. Cela devient plus clair à mesure que vous envoyez.",
     "insufficientLine": "{area} : {what} ({have} jusqu'ici, {need} nécessaires)",
     "notLooked": "Ce que le conseiller n'examine pas",
-    "noReport": "Aucun rapport pour l'instant. Appuyez sur le bouton : il lira vos prospects, messages, réponses et rendez-vous."
+    "noReport": "Aucun rapport pour l'instant. Appuyez sur le bouton : il lira vos prospects, messages, réponses et rendez-vous.",
+    "areaLabel": "{area} :"
   },
   "integrations": {
     "status": {

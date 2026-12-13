@@ -30,6 +30,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from django.utils.translation import gettext as _
+
 from apps.analytics import funnel as funnel_module
 from apps.analytics import metrics as metrics_module
 from apps.common.tenancy import tenant_context
@@ -193,7 +195,7 @@ def _tile(
         "value": value,
         "amounts": amounts or [],
         "state": state,
-        "note": note,
+        "note": str(note),
     }
 
 
@@ -278,7 +280,7 @@ def for_campaign(*, organization: Any, campaign: Any) -> CampaignAnalytics:
                 "Messages sent",
                 value=attempted.count(),
                 state=metrics_module.CAVEATED,
-                note="A diagnostic. Section 8.8 forbids it leading a screen.",
+                note=_("A diagnostic. Section 8.8 forbids it leading a screen."),
             ),
             _tile(
                 "delivered",
@@ -286,9 +288,9 @@ def for_campaign(*, organization: Any, campaign: Any) -> CampaignAnalytics:
                 value=delivered,
                 state=metrics_module.CAVEATED if delivered else metrics_module.UNAVAILABLE,
                 note=(
-                    "Counted from provider delivery events."
+                    _("Counted from provider delivery events.")
                     if delivered
-                    else "No delivery event has arrived for this campaign yet."
+                    else _("No delivery event has arrived for this campaign yet.")
                 ),
             ),
             _tile("replies", "Replies", value=replies.count()),
@@ -301,7 +303,7 @@ def for_campaign(*, organization: Any, campaign: Any) -> CampaignAnalytics:
                     "Positive replies",
                     value=classified.filter(category__in=["interested", "meeting_request"]).count(),
                     state=metrics_module.CAVEATED,
-                    note="Read by the section 42 classifier: an interpretation.",
+                    note=_("Read by the section 42 classifier: an interpretation."),
                 )
             )
         else:
@@ -310,7 +312,7 @@ def for_campaign(*, organization: Any, campaign: Any) -> CampaignAnalytics:
                     "positive_replies",
                     "Positive replies",
                     state=metrics_module.UNAVAILABLE,
-                    note="No reply from this campaign has been classified yet.",
+                    note=_("No reply from this campaign has been classified yet."),
                 )
             )
 
@@ -320,7 +322,7 @@ def for_campaign(*, organization: Any, campaign: Any) -> CampaignAnalytics:
                     "roi",
                     "Return",
                     state=metrics_module.UNAVAILABLE,
-                    note=(
+                    note=_(
                         "No revenue has been attributed to this campaign, so there "
                         "is nothing to divide. That is not a return of zero."
                     ),
@@ -332,7 +334,7 @@ def for_campaign(*, organization: Any, campaign: Any) -> CampaignAnalytics:
                     "roi",
                     "Return",
                     state=metrics_module.UNAVAILABLE,
-                    note=(
+                    note=_(
                         "Per-campaign cost is not something this platform can see: "
                         "its AI spend is mostly not campaign-scoped, and salaries "
                         "and advertising are invisible to it entirely. "

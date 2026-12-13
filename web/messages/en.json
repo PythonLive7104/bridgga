@@ -1090,7 +1090,8 @@
     "notEnoughHint": "Nothing is concluded from too little. These get clearer as you send more.",
     "insufficientLine": "{area}: {what} ({have} so far, {need} needed)",
     "notLooked": "What this does not look at",
-    "noReport": "No report yet. Press the button and it will read your prospects, messages, replies and meetings."
+    "noReport": "No report yet. Press the button and it will read your prospects, messages, replies and meetings.",
+    "areaLabel": "{area}:"
   },
   "integrations": {
     "status": {

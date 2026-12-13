@@ -27,7 +27,9 @@ from datetime import timedelta
 from typing import Any
 
 import structlog
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from apps.advisor import diagnose as diagnosis
 from apps.advisor import evidence, playbook
@@ -52,35 +54,50 @@ def _grounded(text: str, allowed: set[str]) -> bool:
 
 
 def _hash(facts: dict[str, Any], findings: list[dict[str, Any]]) -> str:
-    blob = json.dumps({"facts": facts, "ids": [f["id"] for f in findings]}, sort_keys=True)
+    # The language is part of the identity: a report written in English is not
+    # the answer to someone now reading the product in French.
+    blob = json.dumps(
+        {
+            "facts": facts,
+            "ids": [f["id"] for f in findings],
+            "language": translation.get_language() or "en",
+        },
+        sort_keys=True,
+    )
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
 def _summary(mode: str, findings: list[dict[str, Any]], insufficient: list[dict[str, Any]]) -> str:
     if mode == "setup":
-        lead = findings[0]["statement"] if findings else "Nothing has been sent yet."
-        return (
+        lead = findings[0]["statement"] if findings else _("Nothing has been sent yet.")
+        return _(
             "There is no result to diagnose yet, so this is where setup stands. "
-            f"The first thing in the way: {lead}"
-        )
+            "The first thing in the way: %(lead)s"
+        ) % {"lead": lead}
     if not findings:
         thin = (
-            " Several things cannot be judged yet because there is too little data."
+            _(" Several things cannot be judged yet because there is too little data.")
             if insufficient
             else ""
         )
-        return (
-            "Nothing in the figures we can read is clearly broken." + thin + " That is not the "
+        return _(
+            "Nothing in the figures we can read is clearly broken.%(thin)s That is not the "
             "same as everything being fine: this checks only what is listed below."
-        )
+        ) % {"thin": thin}
     first = findings[0]["statement"]
     rest = len(findings) - 1
     more = (
-        f" {rest} other thing{'s' if rest != 1 else ''} also stand{'s' if rest == 1 else ''} out."
+        " "
+        + ngettext(
+            "%(count)d other thing also stands out.",
+            "%(count)d other things also stand out.",
+            rest,
+        )
+        % {"count": rest}
         if rest
         else ""
     )
-    return f"The earliest problem we can see: {first}{more}"
+    return _("The earliest problem we can see: %(first)s%(more)s") % {"first": first, "more": more}
 
 
 def _recommendations(findings: list[dict[str, Any]], facts: dict[str, Any]) -> list[dict[str, Any]]:
@@ -93,9 +110,13 @@ def _recommendations(findings: list[dict[str, Any]], facts: dict[str, Any]) -> l
                 "area": f["area"],
                 "severity": f["severity"],
                 "because": f["statement"],
-                "action": entry["action"],
+                "action": str(entry["action"]),
                 "impact": playbook.impact(f["id"], facts),
-                "experiment": entry["experiment"],
+                "experiment": (
+                    {key: str(value) for key, value in entry["experiment"].items()}
+                    if entry["experiment"]
+                    else None
+                ),
                 "worded_by": "playbook",
             }
         )
@@ -122,10 +143,10 @@ def _apply_ai(*, organization: Any, report: dict[str, Any], provider: Any) -> tu
             untrusted=False,
         )
     except SpendCapReached as exc:
-        return False, "", f"The AI wording was skipped: {str(exc)[:200]}"
+        return False, "", _("The AI wording was skipped: %(reason)s") % {"reason": str(exc)[:200]}
     except Exception as exc:
         logger.warning("advisor_ai_failed", error=type(exc).__name__)
-        return False, "", "The AI wording failed, so the standard advice is shown."
+        return False, "", _("The AI wording failed, so the standard advice is shown.")
 
     advice = result.output
     used = False
@@ -157,8 +178,14 @@ def _apply_ai(*, organization: Any, report: dict[str, Any], provider: Any) -> tu
         used = True
 
     note = (
-        f"{dropped} piece{'s' if dropped != 1 else ''} of AI wording had numbers or ids "
-        "that were not in your data and were discarded."
+        ngettext(
+            "%(count)d piece of AI wording had numbers or ids that were not in your data "
+            "and was discarded.",
+            "%(count)d pieces of AI wording had numbers or ids that were not in your data "
+            "and were discarded.",
+            dropped,
+        )
+        % {"count": dropped}
         if dropped
         else ""
     )
@@ -193,7 +220,14 @@ def ask(
     ai_used, pin, note = False, "", ""
     # Only a real diagnosis is worth a model call. In setup mode, or when nothing
     # fired, there is nothing to reword and nothing is spent.
-    if diagnosed["mode"] == "performance" and any(f["severity"] != "info" for f in findings):
+    # The rewording prompt writes English, so in any other language the written-by-hand
+    # advice is shown as it is rather than a translation nobody checked.
+    english = (translation.get_language() or "en").startswith("en")
+    if (
+        english
+        and diagnosed["mode"] == "performance"
+        and any(f["severity"] != "info" for f in findings)
+    ):
         ai_used, pin, note = _apply_ai(organization=organization, report=report, provider=provider)
 
     with unscoped():

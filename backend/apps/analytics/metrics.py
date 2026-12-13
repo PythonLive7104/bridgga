@@ -55,6 +55,8 @@ from typing import Any
 
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext
 
 from apps.common.tenancy import tenant_context
 
@@ -74,7 +76,7 @@ FINANCIAL = "financial"
 #: The decision that makes `visitors` permanently unavailable. Quoted rather
 #: than paraphrased, because somebody will ask again and the answer is not
 #: "not yet".
-NO_VISITOR_DATA = (
+NO_VISITOR_DATA = gettext_lazy(
     "Bridgga does not handle website-visitor data -- no tracking snippet, no "
     "event ingestion, no visitor identifiers (owner's decision, 2026-10-10). "
     "This is permanent, not pending."
@@ -125,7 +127,7 @@ class Metric:
             "value": self.value,
             "amounts": self.amounts,
             "unit": self.unit,
-            "note": self.note,
+            "note": str(self.note),
         }
 
 
@@ -237,7 +239,7 @@ def collect(
                 # Section 8.8: a diagnostic, and it says so in its own data so
                 # a screen cannot promote it by accident.
                 state=CAVEATED,
-                note=(
+                note=_(
                     "A diagnostic, not a result. Section 8.8 forbids message "
                     "volume leading a screen."
                 ),
@@ -255,14 +257,18 @@ def collect(
                     group=ENGAGEMENT,
                     value=classified.filter(category__in=["interested", "meeting_request"]).count(),
                     state=CAVEATED,
-                    note=(
+                    note=_(
                         "Read from each reply by the section 42 classifier, so it "
                         "is an interpretation rather than a count of something "
-                        "that happened. "
-                        f"{replies.count() - classified.count()} repl"
-                        f"{'y has' if replies.count() - classified.count() == 1 else 'ies have'} "
-                        "not been classified."
-                    ),
+                        "that happened."
+                    )
+                    + " "
+                    + ngettext(
+                        "%(count)d reply has not been classified.",
+                        "%(count)d replies have not been classified.",
+                        replies.count() - classified.count(),
+                    )
+                    % {"count": replies.count() - classified.count()},
                 )
             )
         else:
@@ -272,7 +278,7 @@ def collect(
                     label="Positive replies",
                     group=ENGAGEMENT,
                     state=UNAVAILABLE,
-                    note=(
+                    note=_(
                         "No reply has been classified yet, so there is nothing to "
                         "read a sentiment from (section 42)."
                     ),
@@ -307,7 +313,7 @@ def collect(
                     label="Show rate",
                     group=SALES,
                     state=UNAVAILABLE,
-                    note=(
+                    note=_(
                         "No finished meeting has been marked as held or missed. "
                         "A clock cannot tell the difference (ADR 0022)."
                     ),
@@ -337,7 +343,7 @@ def collect(
                 label="Proposals",
                 group=SALES,
                 state=UNAVAILABLE,
-                note=(
+                note=_(
                     "Stage names belong to you, and nothing in this product "
                     "matches a stage by name (ADR 0021). The pipeline is "
                     "reported stage by stage instead."
@@ -388,12 +394,14 @@ def collect(
                 ],
                 unit="money",
                 state=CAVEATED,
-                note=(
-                    "Estimates on open opportunities, not agreements. "
-                    f"{unsized} open "
-                    f"{'opportunity carries' if unsized == 1 else 'opportunities carry'} "
-                    "no figure at all."
-                ),
+                note=_("Estimates on open opportunities, not agreements.")
+                + " "
+                + ngettext(
+                    "%(count)d open opportunity carries no figure at all.",
+                    "%(count)d open opportunities carry no figure at all.",
+                    unsized,
+                )
+                % {"count": unsized},
             )
         )
 
@@ -418,7 +426,7 @@ def collect(
                 note=(
                     basis.caveat
                     if customers
-                    else "No customers yet, so there is nothing to divide the spend by."
+                    else _("No customers yet, so there is nothing to divide the spend by.")
                 ),
             )
         )
@@ -432,7 +440,7 @@ def collect(
                 note=(
                     basis.caveat
                     if customers
-                    else "No customers yet, so there is nothing to compare spend against."
+                    else _("No customers yet, so there is nothing to compare spend against.")
                 ),
             )
         )
@@ -442,7 +450,7 @@ def collect(
                 label="Lifetime value",
                 group=FINANCIAL,
                 state=UNAVAILABLE,
-                note=(
+                note=_(
                     "Lifetime value extrapolates what a customer will be worth. "
                     "This product knows revenue so far, which is a floor because "
                     "most customers have not finished -- reported separately as "
@@ -463,7 +471,7 @@ def collect(
                 note=(
                     ""
                     if population
-                    else (
+                    else _(
                         "Churn is leavers over customers who could have left. "
                         "Nobody was a customer at the start of this window, so "
                         "there is no denominator -- which is not a churn rate "

@@ -61,6 +61,7 @@ from apps.meetings.models import (
 from apps.messaging.models import Conversation, InboundMessage, MailboxConnection
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
 from apps.organizations.roles import Role, capabilities_for
+from apps.pipeline import names as pipeline_names
 from apps.pipeline.models import Opportunity, Pipeline, Stage, StageChange, Task
 from apps.revenue.models import Customer, Deal, RevenueEvent
 
@@ -1937,6 +1938,12 @@ class StageSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "is_closed"]
 
+    def to_representation(self, instance: Stage) -> dict:
+        data = super().to_representation(instance)
+        data["name"] = pipeline_names.stage_name(data["name"])
+        data["description"] = pipeline_names.stage_description(data["description"])
+        return data
+
 
 class PipelineSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(source="public_id", read_only=True)
@@ -1960,6 +1967,12 @@ class PipelineSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "stages", "qualifies_anywhere", "created_at"]
 
+    def to_representation(self, instance: Pipeline) -> dict:
+        data = super().to_representation(instance)
+        data["name"] = pipeline_names.pipeline_name(data["name"])
+        data["description"] = pipeline_names.pipeline_description(data["description"])
+        return data
+
 
 class StageChangeSerializer(serializers.ModelSerializer):
     """One move. ``by`` is null when a machine did it."""
@@ -1973,6 +1986,13 @@ class StageChangeSerializer(serializers.ModelSerializer):
         fields = ["id", "from_stage_name", "to_stage_name", "by_email", "note", "at"]
         read_only_fields = fields
 
+    def to_representation(self, instance: StageChange) -> dict:
+        data = super().to_representation(instance)
+        for key in ("from_stage_name", "to_stage_name"):
+            if data.get(key):
+                data[key] = pipeline_names.stage_name(data[key])
+        return data
+
 
 class OpportunitySerializer(serializers.ModelSerializer):
     """One deal.
@@ -1984,7 +2004,7 @@ class OpportunitySerializer(serializers.ModelSerializer):
 
     id = serializers.UUIDField(source="public_id", read_only=True)
     stage_id = serializers.UUIDField(source="stage.public_id", read_only=True)
-    stage_name = serializers.CharField(source="stage.name", read_only=True)
+    stage_name = serializers.SerializerMethodField()
     stage_kind = serializers.CharField(source="stage.kind", read_only=True)
     pipeline_id = serializers.UUIDField(source="pipeline.public_id", read_only=True)
     pipeline_name = serializers.CharField(source="pipeline.name", read_only=True)
@@ -2045,6 +2065,9 @@ class OpportunitySerializer(serializers.ModelSerializer):
             for field in fields
             if field not in {"title", "value_minor", "currency", "expected_close_on", "notes"}
         ]
+
+    def get_stage_name(self, obj: Opportunity) -> str:
+        return pipeline_names.stage_name(obj.stage.name)
 
     def get_open_tasks(self, obj: Opportunity) -> int:
         return sum(1 for task in obj.tasks.all() if task.done_at is None)

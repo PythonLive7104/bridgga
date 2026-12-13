@@ -140,7 +140,10 @@ export default function AdvisorPage() {
             <ul className="space-y-1 text-sm text-fg-muted">
               {report.not_assessed.map((n) => (
                 <li key={n.area}>
-                  <span className="text-fg">{area(n.area)} :</span> {n.reason}
+                  <span className="text-fg">
+                    {t("areaLabel", { area: area(n.area) })}
+                  </span>{" "}
+                  {n.reason}
                 </li>
               ))}
             </ul>

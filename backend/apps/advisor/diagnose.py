@@ -28,6 +28,9 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
+
 MIN_PROSPECTS = 20
 MIN_SENT = 50
 MIN_REPLIES = 10
@@ -91,9 +94,12 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "no_icp",
                     "icp",
                     "high",
-                    "No ideal customer profile has been defined, so nothing says who to look for.",
-                    [_fact("ICPs defined", 0)],
-                    "Fires when there are no ICPs.",
+                    _(
+                        "No ideal customer profile has been defined, so nothing "
+                        "says who to look for."
+                    ),
+                    [_fact(_("ICPs defined"), 0)],
+                    _("Fires when there are no ICPs."),
                 )
             )
         if prospects == 0:
@@ -102,9 +108,9 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "no_prospects",
                     "targeting",
                     "high",
-                    "There are no prospects yet, so there is nobody to write to.",
-                    [_fact("Prospects", 0)],
-                    "Fires when there are no prospects.",
+                    _("There are no prospects yet, so there is nobody to write to."),
+                    [_fact(_("Prospects"), 0)],
+                    _("Fires when there are no prospects."),
                 )
             )
         else:
@@ -113,10 +119,16 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "nothing_sent",
                     "messaging",
                     "high",
-                    f"{prospects} prospects are waiting, but no message has been sent, so "
-                    "there is no result to diagnose.",
-                    [_fact("Prospects", prospects), _fact("Messages sent", 0)],
-                    "Fires when prospects exist and nothing has been sent.",
+                    ngettext(
+                        "%(count)d prospect is waiting, but no message has been sent, so "
+                        "there is no result to diagnose.",
+                        "%(count)d prospects are waiting, but no message has been sent, so "
+                        "there is no result to diagnose.",
+                        prospects,
+                    )
+                    % {"count": prospects},
+                    [_fact(_("Prospects"), prospects), _fact(_("Messages sent"), 0)],
+                    _("Fires when prospects exist and nothing has been sent."),
                 )
             )
         return _result("setup", findings, insufficient)
@@ -129,10 +141,13 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "audience_unreachable",
                     "targeting",
                     "medium",
-                    f"Only {facts['prospects_with_email']} of {prospects} prospects have an "
-                    "email address, so most of the list cannot be written to.",
-                    [_fact("Prospects with an email", facts["prospects_with_email"], prospects)],
-                    "Fires when under half of at least 20 prospects have an email.",
+                    _(
+                        "Only %(have)d of %(total)d prospects have an "
+                        "email address, so most of the list cannot be written to."
+                    )
+                    % {"have": facts["prospects_with_email"], "total": prospects},
+                    [_fact(_("Prospects with an email"), facts["prospects_with_email"], prospects)],
+                    _("Fires when under half of at least 20 prospects have an email."),
                 )
             )
         companies = facts["companies"]
@@ -142,21 +157,24 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "few_buying_signals",
                     "signals",
                     "low",
-                    f"Only {facts['companies_with_signal']} of {companies} companies show a "
-                    "current buying signal, so most outreach goes to companies with no sign "
-                    "they are in the market.",
+                    _(
+                        "Only %(have)d of %(total)d companies show a "
+                        "current buying signal, so most outreach goes to companies with no sign "
+                        "they are in the market."
+                    )
+                    % {"have": facts["companies_with_signal"], "total": companies},
                     [
                         _fact(
-                            "Companies with a live signal",
+                            _("Companies with a live signal"),
                             facts["companies_with_signal"],
                             companies,
                         )
                     ],
-                    "Fires when under a fifth of the companies have a live signal.",
+                    _("Fires when under a fifth of the companies have a live signal."),
                 )
             )
     else:
-        need("targeting", "prospects to judge the audience", prospects, MIN_PROSPECTS)
+        need("targeting", _("prospects to judge the audience"), prospects, MIN_PROSPECTS)
 
     # --- Deliverability and reply rate --------------------------------------
     if sent >= MIN_SENT:
@@ -166,12 +184,19 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "bounce_rate_high",
                     "deliverability",
                     "high",
-                    f"{facts['bounced']} of {sent} messages bounced "
-                    f"({_pct(facts['bounced'], sent)}). Bounces waste sends and damage the "
-                    "sending address's reputation, which makes every later message less "
-                    "likely to arrive.",
-                    [_fact("Messages that bounced", facts["bounced"], sent)],
-                    "Fires when more than 5% of at least 50 messages bounced.",
+                    _(
+                        "%(bounced)d of %(sent)d messages bounced "
+                        "(%(pct)s). Bounces waste sends and damage the "
+                        "sending address's reputation, which makes every later message less "
+                        "likely to arrive."
+                    )
+                    % {
+                        "bounced": facts["bounced"],
+                        "sent": sent,
+                        "pct": _pct(facts["bounced"], sent),
+                    },
+                    [_fact(_("Messages that bounced"), facts["bounced"], sent)],
+                    _("Fires when more than 5% of at least 50 messages bounced."),
                 )
             )
         rate = facts["replies"] / sent
@@ -181,14 +206,21 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "low_reply_rate",
                     "messaging",
                     "high" if rate < 0.005 else "medium",
-                    f"{facts['replies']} replies from {sent} messages "
-                    f"({facts['replies'] / sent * 100:.1f}%). Few people are answering.",
-                    [_fact("Replies from people", facts["replies"], sent)],
-                    "Fires when under 1% of at least 50 messages got a reply.",
+                    _(
+                        "%(replies)d replies from %(sent)d messages "
+                        "(%(pct).1f%%). Few people are answering."
+                    )
+                    % {
+                        "replies": facts["replies"],
+                        "sent": sent,
+                        "pct": facts["replies"] / sent * 100,
+                    },
+                    [_fact(_("Replies from people"), facts["replies"], sent)],
+                    _("Fires when under 1% of at least 50 messages got a reply."),
                 )
             )
     else:
-        need("messaging", "messages sent before a reply rate means anything", sent, MIN_SENT)
+        need("messaging", _("messages sent before a reply rate means anything"), sent, MIN_SENT)
 
     # --- What the replies say -------------------------------------------------
     classified = facts["replies_classified"]
@@ -199,17 +231,22 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "replies_say_wrong_audience",
                     "targeting",
                     "high",
-                    f"{facts['declined_replies']} of {classified} replies say 'not interested' "
-                    "or 'wrong person'. The people being reached are mostly not the right ones.",
+                    _(
+                        "%(declined)d of %(total)d replies say 'not interested' "
+                        "or 'wrong person'. The people being reached are mostly not the right ones."
+                    )
+                    % {"declined": facts["declined_replies"], "total": classified},
                     [
                         _fact(
-                            "Declined or wrong-person replies",
+                            _("Declined or wrong-person replies"),
                             facts["declined_replies"],
                             classified,
                         )
                     ],
-                    "Fires when over 60% of at least 10 classified replies decline or name "
-                    "the wrong person.",
+                    _(
+                        "Fires when over 60% of at least 10 classified replies decline or name "
+                        "the wrong person."
+                    ),
                 )
             )
         if facts["hostile_replies"] / classified > 0.25:
@@ -218,16 +255,20 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "replies_hostile",
                     "messaging",
                     "medium",
-                    f"{facts['hostile_replies']} of {classified} replies are unsubscribes, "
-                    "angry or spam complaints. The message, or who it goes to, is landing badly.",
+                    _(
+                        "%(hostile)d of %(total)d replies are unsubscribes, "
+                        "angry or spam complaints. The message, or who it goes to, "
+                        "is landing badly."
+                    )
+                    % {"hostile": facts["hostile_replies"], "total": classified},
                     [
                         _fact(
-                            "Unsubscribe, angry or spam replies",
+                            _("Unsubscribe, angry or spam replies"),
                             facts["hostile_replies"],
                             classified,
                         )
                     ],
-                    "Fires when over 25% of at least 10 classified replies are hostile.",
+                    _("Fires when over 25% of at least 10 classified replies are hostile."),
                 )
             )
         if facts["positive_replies"] / classified < 0.1:
@@ -236,9 +277,10 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "few_positive_replies",
                     "replies",
                     "medium",
-                    f"Only {facts['positive_replies']} of {classified} replies show interest.",
-                    [_fact("Interested replies", facts["positive_replies"], classified)],
-                    "Fires when under 10% of at least 10 classified replies are interested.",
+                    _("Only %(have)d of %(total)d replies show interest.")
+                    % {"have": facts["positive_replies"], "total": classified},
+                    [_fact(_("Interested replies"), facts["positive_replies"], classified)],
+                    _("Fires when under 10% of at least 10 classified replies are interested."),
                 )
             )
         if facts["objections"] / classified >= 0.3:
@@ -247,17 +289,25 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "objections_dominate",
                     "messaging",
                     "info",
-                    f"{facts['objections']} of {classified} replies raise an objection. "
-                    "Those people are still in the conversation and told you what is "
-                    "in the way.",
-                    [_fact("Objection replies", facts["objections"], classified)],
-                    "Fires when at least 30% of at least 10 classified replies are objections.",
+                    _(
+                        "%(count)d of %(total)d replies raise an objection. "
+                        "Those people are still in the conversation and told you what is "
+                        "in the way."
+                    )
+                    % {"count": facts["objections"], "total": classified},
+                    [_fact(_("Objection replies"), facts["objections"], classified)],
+                    _("Fires when at least 30% of at least 10 classified replies are objections."),
                 )
             )
     elif facts["replies"] >= MIN_REPLIES:
-        need("replies", "classified replies to read a pattern from", classified, MIN_REPLIES)
+        need("replies", _("classified replies to read a pattern from"), classified, MIN_REPLIES)
     else:
-        need("replies", "replies before their content says anything", facts["replies"], MIN_REPLIES)
+        need(
+            "replies",
+            _("replies before their content says anything"),
+            facts["replies"],
+            MIN_REPLIES,
+        )
 
     # --- What happens after interest -----------------------------------------
     positive = facts["positive_replies"]
@@ -268,10 +318,16 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "positive_replies_not_followed_up",
                     "qualification",
                     "high",
-                    f"{positive} replies show interest but only {facts['opportunities']} "
-                    "opportunities exist. Interested people are not being taken forward.",
-                    [_fact("Opportunities", facts["opportunities"], positive)],
-                    "Fires when opportunities number under 30% of at least 5 interested replies.",
+                    _(
+                        "%(positive)d replies show interest but only %(opportunities)d "
+                        "opportunities exist. Interested people are not being taken forward."
+                    )
+                    % {"positive": positive, "opportunities": facts["opportunities"]},
+                    [_fact(_("Opportunities"), facts["opportunities"], positive)],
+                    _(
+                        "Fires when opportunities number under 30% of at least 5 "
+                        "interested replies."
+                    ),
                 )
             )
         if facts["meetings"] == 0:
@@ -280,15 +336,16 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "interest_not_becoming_meetings",
                     "meetings",
                     "high",
-                    f"{positive} replies show interest and no meeting has been booked.",
-                    [_fact("Meetings booked", 0, positive)],
-                    "Fires when at least 5 replies are interested and no meeting exists.",
+                    _("%(positive)d replies show interest and no meeting has been booked.")
+                    % {"positive": positive},
+                    [_fact(_("Meetings booked"), 0, positive)],
+                    _("Fires when at least 5 replies are interested and no meeting exists."),
                 )
             )
     else:
         need(
             "qualification",
-            "interested replies before follow-up can be judged",
+            _("interested replies before follow-up can be judged"),
             positive,
             MIN_POSITIVE,
         )
@@ -301,10 +358,10 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "high_no_show",
                     "meetings",
                     "medium",
-                    f"{facts['meetings_no_show']} of {shown} meetings that should have "
-                    "happened did not.",
-                    [_fact("No-shows", facts["meetings_no_show"], shown)],
-                    "Fires when over 30% of at least 5 finished meetings were no-shows.",
+                    _("%(count)d of %(total)d meetings that should have happened did not.")
+                    % {"count": facts["meetings_no_show"], "total": shown},
+                    [_fact(_("No-shows"), facts["meetings_no_show"], shown)],
+                    _("Fires when over 30% of at least 5 finished meetings were no-shows."),
                 )
             )
         if facts["meetings_held"] >= MIN_MEETINGS and facts["deals_won"] == 0:
@@ -313,18 +370,21 @@ def diagnose(facts: dict[str, Any]) -> dict[str, Any]:
                     "meetings_not_closing",
                     "closing",
                     "medium",
-                    f"{facts['meetings_held']} meetings were held and no deal has been won. "
-                    "That points at the sales conversation, the offer or the fit, which "
-                    "this advisor cannot see: it has no view of pricing or of what is said "
-                    "on calls.",
-                    [_fact("Deals won", 0, facts["meetings_held"])],
-                    "Fires when at least 5 meetings were held and no deal is won.",
+                    _(
+                        "%(held)d meetings were held and no deal has been won. "
+                        "That points at the sales conversation, the offer or the fit, which "
+                        "this advisor cannot see: it has no view of pricing or of what is said "
+                        "on calls."
+                    )
+                    % {"held": facts["meetings_held"]},
+                    [_fact(_("Deals won"), 0, facts["meetings_held"])],
+                    _("Fires when at least 5 meetings were held and no deal is won."),
                 )
             )
     else:
         need(
             "meetings",
-            "finished meetings before attendance or closing can be judged",
+            _("finished meetings before attendance or closing can be judged"),
             shown,
             MIN_MEETINGS,
         )
@@ -349,17 +409,22 @@ def _result(
         "not_assessed": [
             {
                 "area": "website",
-                "reason": "This advisor does not read your website. The free website audit does.",
+                "reason": _(
+                    "This advisor does not read your website. The free website audit does."
+                ),
             },
             {
                 "area": "pricing",
-                "reason": "Pricing is not recorded anywhere in the product, so it cannot "
-                "be judged.",
+                "reason": _(
+                    "Pricing is not recorded anywhere in the product, so it cannot be judged."
+                ),
             },
             {
                 "area": "your market",
-                "reason": "Thresholds here are rules of thumb. There is no benchmark of your "
-                "industry behind them.",
+                "reason": _(
+                    "Thresholds here are rules of thumb. There is no benchmark of your "
+                    "industry behind them."
+                ),
             },
         ],
     }

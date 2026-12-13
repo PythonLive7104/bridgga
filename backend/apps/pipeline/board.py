@@ -35,6 +35,7 @@ from typing import Any
 from django.db.models import Count, F, Q, Sum
 
 from apps.common.tenancy import tenant_context
+from apps.pipeline import names
 from apps.pipeline.models import Opportunity, Pipeline, Stage, StageKind
 
 
@@ -64,12 +65,12 @@ class StageSummary:
     def as_dict(self) -> dict[str, Any]:
         return {
             "id": str(self.stage.public_id),
-            "name": self.stage.name,
+            "name": names.stage_name(self.stage.name),
             "kind": self.stage.kind,
             "position": self.stage.position,
             "counts_as_qualified": self.stage.counts_as_qualified,
             "win_probability": self.stage.win_probability,
-            "description": self.stage.description,
+            "description": names.stage_description(self.stage.description),
             "count": self.count,
             "value": [item.as_dict() for item in self.value],
             "unsized": self.unsized,
@@ -131,8 +132,8 @@ class Board:
         return {
             "pipeline": {
                 "id": str(self.pipeline.public_id),
-                "name": self.pipeline.name,
-                "description": self.pipeline.description,
+                "name": names.pipeline_name(self.pipeline.name),
+                "description": names.pipeline_description(self.pipeline.description),
                 "is_default": self.pipeline.is_default,
                 # Reported, because a pipeline where nothing qualifies makes
                 # the product's headline metric unavailable rather than zero,
@@ -260,9 +261,9 @@ def stage_for_person(*, organization: Any, person: Any) -> dict[str, Any]:
             }
         return {
             "in_pipeline": True,
-            "stage": opportunity.stage.name,
+            "stage": names.stage_name(opportunity.stage.name),
             "stage_kind": opportunity.stage.kind,
-            "pipeline": opportunity.pipeline.name,
+            "pipeline": names.pipeline_name(opportunity.pipeline.name),
             "opportunity_id": str(opportunity.public_id),
             "is_qualified": opportunity.stage.counts_as_qualified,
             "was_ever_qualified": opportunity.was_ever_qualified,

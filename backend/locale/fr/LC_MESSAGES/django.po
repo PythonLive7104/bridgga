@@ -1,0 +1,468 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Bridgga\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid " Several things cannot be judged yet because there is too little data."
+msgstr " Plusieurs points ne peuvent pas encore être jugés, faute de données suffisantes."
+
+msgid " and "
+msgstr " et "
+
+msgid "%(bounced)d of %(sent)d messages bounced (%(pct)s). Bounces waste sends and damage the sending address's reputation, which makes every later message less likely to arrive."
+msgstr "%(bounced)d messages sur %(sent)d ont été rejetés (%(pct)s). Les rejets gaspillent des envois et nuisent à la réputation de l'adresse d'envoi, ce qui rend chaque message suivant moins susceptible d'arriver."
+
+msgid "%(count)d interested replies have no opportunity behind them."
+msgstr "%(count)d réponses intéressées n'ont aucune opportunité derrière elles."
+
+msgid "%(count)d interested replies, no meeting booked."
+msgstr "%(count)d réponses intéressées, aucun rendez-vous réservé."
+
+msgid "%(count)d meetings did not happen."
+msgstr "%(count)d rendez-vous n'ont pas eu lieu."
+
+msgid "%(count)d of %(total)d meetings that should have happened did not."
+msgstr "%(count)d rendez-vous sur %(total)d qui auraient dû avoir lieu n'ont pas eu lieu."
+
+msgid "%(count)d of %(total)d replies raise an objection. Those people are still in the conversation and told you what is in the way."
+msgstr "%(count)d réponses sur %(total)d soulèvent une objection. Ces personnes sont toujours dans la conversation et vous ont dit ce qui les freine."
+
+msgid "%(count)d prospects cannot be emailed at all."
+msgstr "%(count)d prospects ne peuvent pas du tout être contactés par e-mail."
+
+msgid "%(count)d sends were lost to bounces."
+msgstr "%(count)d envois ont été perdus à cause de rejets."
+
+msgid "%(declined)d of %(total)d replies say 'not interested' or 'wrong person'. The people being reached are mostly not the right ones."
+msgstr "%(declined)d réponses sur %(total)d disent « pas intéressé » ou « mauvaise personne ». Les personnes touchées ne sont, pour la plupart, pas les bonnes."
+
+msgid "%(held)d meetings were held and no deal has been won. That points at the sales conversation, the offer or the fit, which this advisor cannot see: it has no view of pricing or of what is said on calls."
+msgstr "%(held)d rendez-vous ont eu lieu et aucune affaire n'a été gagnée. Cela pointe vers la conversation commerciale, l'offre ou l'adéquation, que ce conseiller ne voit pas : il n'a aucune vue sur les tarifs ni sur ce qui se dit lors des appels."
+
+msgid "%(hostile)d of %(total)d replies are unsubscribes, angry or spam complaints. The message, or who it goes to, is landing badly."
+msgstr "%(hostile)d réponses sur %(total)d sont des désinscriptions, des réponses agacées ou des plaintes pour spam. Le message, ou ses destinataires, passe mal."
+
+msgid "%(positive)d replies show interest and no meeting has been booked."
+msgstr "%(positive)d réponses montrent de l'intérêt et aucun rendez-vous n'a été réservé."
+
+msgid "%(positive)d replies show interest but only %(opportunities)d opportunities exist. Interested people are not being taken forward."
+msgstr "%(positive)d réponses montrent de l'intérêt mais seulement %(opportunities)d opportunités existent. Les personnes intéressées ne sont pas prises en charge."
+
+msgid "%(replies)d replies from %(sent)d messages (%(pct).1f%%). Few people are answering."
+msgstr "%(replies)d réponses pour %(sent)d messages (%(pct).1f %%). Peu de gens répondent."
+
+msgid "A call or demo is booked or has happened."
+msgstr "Un appel ou une démo est réservé ou a eu lieu."
+
+msgid "A clearer offer in the opening lines raises the share of interested replies."
+msgstr "Une offre plus claire dans les premières lignes augmente la part de réponses intéressées."
+
+msgid "A diagnostic, not a result. Section 8.8 forbids message volume leading a screen."
+msgstr "Un indicateur de diagnostic, pas un résultat. La section 8.8 interdit que le volume de messages domine un écran."
+
+msgid "A diagnostic. Section 8.8 forbids it leading a screen."
+msgstr "Un indicateur de diagnostic. La section 8.8 interdit qu'il domine un écran."
+
+msgid "A narrower audience gives a higher share of interested replies."
+msgstr "Une audience plus ciblée donne une plus grande part de réponses intéressées."
+
+msgid "A shorter message with one question gets more replies than the current one."
+msgstr "Un message plus court avec une seule question obtient plus de réponses que l'actuel."
+
+msgid "Add a variant of the first step with fewer words and a single question."
+msgstr "Ajoutez une variante de la première étape avec moins de mots et une seule question."
+
+msgid "Add a variant that addresses it directly."
+msgstr "Ajoutez une variante qui y répond directement."
+
+msgid "Add a variant that states the outcome you deliver in the first sentence."
+msgstr "Ajoutez une variante qui énonce le résultat que vous apportez dès la première phrase."
+
+msgid "Answering the most common objection up front reduces objections."
+msgstr "Répondre d'emblée à l'objection la plus fréquente réduit les objections."
+
+msgid "At %(sent)d messages sent, each extra percentage point of reply rate is about %(extra)d more replies. That is arithmetic on your volume, not a prediction of what a change will do."
+msgstr "Avec %(sent)d messages envoyés, chaque point de pourcentage de taux de réponse en plus représente environ %(extra)d réponses de plus. C'est de l'arithmétique sur votre volume, pas une prédiction de l'effet d'un changement."
+
+msgid "Bridgga does not handle website-visitor data -- no tracking snippet, no event ingestion, no visitor identifiers (owner's decision, 2026-10-10). This is permanent, not pending."
+msgstr "Bridgga ne traite pas les données des visiteurs d'un site web : pas de script de suivi, pas de collecte d'événements, pas d'identifiants de visiteurs (décision du propriétaire, 2026-10-10). C'est définitif, pas en attente."
+
+msgid "Churn is leavers over customers who could have left. Nobody was a customer at the start of this window, so there is no denominator -- which is not a churn rate of zero."
+msgstr "Le taux de départ est le nombre de départs rapporté aux clients qui auraient pu partir. Personne n'était client au début de cette période : il n'y a donc pas de dénominateur, ce qui n'est pas un taux de départ de zéro."
+
+msgid "Companies with a live buying signal reply more than companies without."
+msgstr "Les entreprises avec un signal d'achat actif répondent plus que celles sans."
+
+msgid "Companies with a live signal"
+msgstr "Entreprises avec un signal actif"
+
+msgid "Contacted"
+msgstr "Contacté"
+
+msgid "Counted from provider delivery events."
+msgstr "Compté à partir des événements de livraison du fournisseur."
+
+msgid "Create a campaign for a small, well-chosen group of prospects and send it. Twenty to fifty messages will tell you more than more planning."
+msgstr "Créez une campagne pour un petit groupe de prospects bien choisis et envoyez-la. Vingt à cinquante messages vous apprendront plus que davantage de préparation."
+
+msgid "Deals won"
+msgstr "Affaires gagnées"
+
+msgid "Declined or wrong-person replies"
+msgstr "Réponses de refus ou de mauvaise personne"
+
+msgid "Engaged"
+msgstr "Engagé"
+
+msgid "Estimates on open opportunities, not agreements."
+msgstr "Estimations sur des opportunités ouvertes, pas des accords."
+
+msgid "Find email addresses for the prospects that lack one, or drop them from the list. A prospect you cannot contact is not a prospect yet."
+msgstr "Trouvez des adresses e-mail pour les prospects qui n'en ont pas, ou retirez-les de la liste. Un prospect que vous ne pouvez pas contacter n'est pas encore un prospect."
+
+msgid "Fires when at least 30% of at least 10 classified replies are objections."
+msgstr "Se déclenche quand au moins 30 % d'au moins 10 réponses classées sont des objections."
+
+msgid "Fires when at least 5 meetings were held and no deal is won."
+msgstr "Se déclenche quand au moins 5 rendez-vous ont eu lieu et qu'aucune affaire n'est gagnée."
+
+msgid "Fires when at least 5 replies are interested and no meeting exists."
+msgstr "Se déclenche quand au moins 5 réponses sont intéressées et qu'aucun rendez-vous n'existe."
+
+msgid "Fires when more than 5% of at least 50 messages bounced."
+msgstr "Se déclenche quand plus de 5 % d'au moins 50 messages ont été rejetés."
+
+msgid "Fires when opportunities number under 30% of at least 5 interested replies."
+msgstr "Se déclenche quand les opportunités représentent moins de 30 % d'au moins 5 réponses intéressées."
+
+msgid "Fires when over 25% of at least 10 classified replies are hostile."
+msgstr "Se déclenche quand plus de 25 % d'au moins 10 réponses classées sont hostiles."
+
+msgid "Fires when over 30% of at least 5 finished meetings were no-shows."
+msgstr "Se déclenche quand plus de 30 % d'au moins 5 rendez-vous terminés ont été des absences."
+
+msgid "Fires when over 60% of at least 10 classified replies decline or name the wrong person."
+msgstr "Se déclenche quand plus de 60 % d'au moins 10 réponses classées refusent ou désignent la mauvaise personne."
+
+msgid "Fires when prospects exist and nothing has been sent."
+msgstr "Se déclenche quand des prospects existent et que rien n'a été envoyé."
+
+msgid "Fires when there are no ICPs."
+msgstr "Se déclenche quand il n'y a aucun profil de client idéal."
+
+msgid "Fires when there are no prospects."
+msgstr "Se déclenche quand il n'y a aucun prospect."
+
+msgid "Fires when under 1% of at least 50 messages got a reply."
+msgstr "Se déclenche quand moins de 1 % d'au moins 50 messages ont reçu une réponse."
+
+msgid "Fires when under 10% of at least 10 classified replies are interested."
+msgstr "Se déclenche quand moins de 10 % d'au moins 10 réponses classées sont intéressées."
+
+msgid "Fires when under a fifth of the companies have a live signal."
+msgstr "Se déclenche quand moins d'un cinquième des entreprises ont un signal actif."
+
+msgid "Fires when under half of at least 20 prospects have an email."
+msgstr "Se déclenche quand moins de la moitié d'au moins 20 prospects ont un e-mail."
+
+msgid "Group the objections by what they say, and answer the most common one in the first message or the follow-up, before it is raised."
+msgstr "Regroupez les objections selon ce qu'elles disent, et répondez à la plus fréquente dans le premier message ou la relance, avant qu'elle soit soulevée."
+
+msgid "ICPs defined"
+msgstr "Profils de client idéal définis"
+
+msgid "Import a list of companies and contacts that fit your ideal customer, or build one from people you already know are a fit."
+msgstr "Importez une liste d'entreprises et de contacts qui correspondent à votre client idéal, ou constituez-en une à partir de personnes dont vous savez déjà qu'elles conviennent."
+
+msgid "Interested replies"
+msgstr "Réponses intéressées"
+
+msgid "Lifetime value extrapolates what a customer will be worth. This product knows revenue so far, which is a floor because most customers have not finished -- reported separately as revenue per customer to date."
+msgstr "La valeur vie client extrapole ce qu'un client rapportera. Ce produit connaît le revenu à ce jour, qui est un plancher car la plupart des clients n'ont pas terminé : il est présenté à part comme revenu par client à ce jour."
+
+msgid "Look at the figures above and decide what to change."
+msgstr "Regardez les chiffres ci-dessus et décidez ce qu'il faut changer."
+
+msgid "Lost"
+msgstr "Perdu"
+
+msgid "Meeting"
+msgstr "Rendez-vous"
+
+msgid "Meetings are happening and not turning into deals. Review what is said on those calls, whether the people you meet can actually buy, and whether the offer and price fit them. This advisor cannot see any of that."
+msgstr "Les rendez-vous ont lieu mais ne deviennent pas des affaires. Examinez ce qui se dit pendant ces appels, si les personnes rencontrées peuvent réellement acheter, et si l'offre et le prix leur conviennent. Ce conseiller ne voit rien de tout cela."
+
+msgid "Meetings booked"
+msgstr "Rendez-vous réservés"
+
+msgid "Meetings booked per interested reply."
+msgstr "Rendez-vous réservés par réponse intéressée."
+
+msgid "Messages sent"
+msgstr "Messages envoyés"
+
+msgid "Messages that bounced"
+msgstr "Messages rejetés"
+
+msgid "Negotiation"
+msgstr "Négociation"
+
+msgid "New"
+msgstr "Nouveau"
+
+msgid "No customers yet, so there is nothing to compare spend against."
+msgstr "Aucun client pour l'instant : il n'y a rien à comparer aux dépenses."
+
+msgid "No customers yet, so there is nothing to divide the spend by."
+msgstr "Aucun client pour l'instant : il n'y a rien par quoi diviser les dépenses."
+
+msgid "No delivery event has arrived for this campaign yet."
+msgstr "Aucun événement de livraison n'est encore arrivé pour cette campagne."
+
+msgid "No finished meeting has been marked as held or missed. A clock cannot tell the difference (ADR 0022)."
+msgstr "Aucun rendez-vous terminé n'a été marqué comme tenu ou manqué. Une horloge ne peut pas faire la différence (ADR 0022)."
+
+msgid "No ideal customer profile has been defined, so nothing says who to look for."
+msgstr "Aucun profil de client idéal n'a été défini : rien n'indique qui chercher."
+
+msgid "No reply from this campaign has been classified yet."
+msgstr "Aucune réponse à cette campagne n'a encore été classée."
+
+msgid "No reply has been classified yet, so there is nothing to read a sentiment from (section 42)."
+msgstr "Aucune réponse n'a encore été classée : il n'y a donc rien dont tirer un sentiment (section 42)."
+
+msgid "No revenue has been attributed to this campaign, so there is nothing to divide. That is not a return of zero."
+msgstr "Aucun revenu n'a été attribué à cette campagne : il n'y a rien à diviser. Ce n'est pas un retour de zéro."
+
+msgid "No-shows"
+msgstr "Absences"
+
+msgid "Not estimated."
+msgstr "Non estimé."
+
+msgid "Nothing has been sent yet."
+msgstr "Rien n'a encore été envoyé."
+
+msgid "Nothing in the figures we can read is clearly broken.%(thin)s That is not the same as everything being fine: this checks only what is listed below."
+msgstr "Rien dans les chiffres que nous pouvons lire n'est clairement cassé.%(thin)s Cela ne veut pas dire que tout va bien : cette analyse ne vérifie que ce qui est listé ci-dessous."
+
+msgid "Objection replies"
+msgstr "Réponses avec objection"
+
+msgid "Offering specific times converts more interested replies into meetings."
+msgstr "Proposer des créneaux précis transforme plus de réponses intéressées en rendez-vous."
+
+msgid "Only %(have)d of %(total)d companies show a current buying signal, so most outreach goes to companies with no sign they are in the market."
+msgstr "Seulement %(have)d entreprises sur %(total)d montrent un signal d'achat actuel : la plupart de la prospection vise donc des entreprises sans indice qu'elles sont sur le marché."
+
+msgid "Only %(have)d of %(total)d prospects have an email address, so most of the list cannot be written to."
+msgstr "Seulement %(have)d prospects sur %(total)d ont une adresse e-mail : la plupart de la liste ne peut donc pas être contactée."
+
+msgid "Only %(have)d of %(total)d replies show interest."
+msgstr "Seulement %(have)d réponses sur %(total)d montrent de l'intérêt."
+
+msgid "Opportunities"
+msgstr "Opportunités"
+
+msgid "Over without a sale. Say why -- it is the most useful sentence in a CRM."
+msgstr "Terminé sans vente. Dites pourquoi : c'est la phrase la plus utile d'un CRM."
+
+msgid "Pause sending to the addresses that bounced, remove them, and verify the rest of the list before sending more. Check the sending domain's SPF, DKIM and DMARC on the Integrations page. Continuing to send at this rate damages the domain."
+msgstr "Suspendez l'envoi aux adresses rejetées, retirez-les et vérifiez le reste de la liste avant d'envoyer davantage. Contrôlez le SPF, le DKIM et le DMARC du domaine d'envoi sur la page Intégrations. Continuer à ce rythme abîme le domaine."
+
+msgid "People are answering but not with interest. Make the offer clearer: say what you do, for whom, and what they get, in the first two sentences."
+msgstr "Les gens répondent mais sans intérêt. Clarifiez l'offre : dites ce que vous faites, pour qui et ce qu'ils obtiennent, dans les deux premières phrases."
+
+msgid "Per-campaign cost is not something this platform can see: its AI spend is mostly not campaign-scoped, and salaries and advertising are invisible to it entirely. Organisation-wide return is on the revenue page, with its own caveat."
+msgstr "Le coût par campagne n'est pas visible pour cette plateforme : ses dépenses d'IA ne sont en grande partie pas rattachées à une campagne, et les salaires et la publicité lui sont totalement invisibles. Le retour à l'échelle de l'organisation figure sur la page des revenus, avec sa propre réserve."
+
+msgid "Platform AI spend only. It excludes %(excluded)s, so this is a floor rather than a cost."
+msgstr "Dépenses d'IA de la plateforme uniquement. Cela exclut %(excluded)s : c'est un plancher, pas un coût."
+
+msgid "Pricing is not recorded anywhere in the product, so it cannot be judged."
+msgstr "Les tarifs ne sont enregistrés nulle part dans le produit : ils ne peuvent donc pas être jugés."
+
+msgid "Proposal"
+msgstr "Proposition"
+
+msgid "Prospects"
+msgstr "Prospects"
+
+msgid "Prospects with an email"
+msgstr "Prospects avec un e-mail"
+
+msgid "Qualified"
+msgstr "Qualifié"
+
+msgid "Read by the section 42 classifier: an interpretation."
+msgstr "Lu par le classificateur de la section 42 : une interprétation."
+
+msgid "Read from each reply by the section 42 classifier, so it is an interpretation rather than a count of something that happened."
+msgstr "Déduit de chaque réponse par le classificateur de la section 42 : c'est une interprétation, pas le décompte d'un fait."
+
+msgid "Read the 'not interested' and 'wrong person' replies. They say who you are reaching that you should not be. Tighten the ideal customer profile (job title, company size or industry) to exclude them."
+msgstr "Lisez les réponses « pas intéressé » et « mauvaise personne ». Elles disent qui vous touchez et ne devriez pas toucher. Resserrez le profil de client idéal (fonction, taille d'entreprise ou secteur) pour les exclure."
+
+msgid "Read the angry and unsubscribe replies. If they say the message felt untargeted or pushy, soften it and say why you are writing to them specifically. Make the way to opt out obvious."
+msgstr "Lisez les réponses agacées et de désinscription. Si elles disent que le message paraissait générique ou insistant, adoucissez-le et expliquez pourquoi vous leur écrivez à eux en particulier. Rendez évident le moyen de se désinscrire."
+
+msgid "Replies from people"
+msgstr "Réponses de personnes"
+
+msgid "Reply rate in each group, after at least 50 messages each."
+msgstr "Taux de réponse dans chaque groupe, après au moins 50 messages chacun."
+
+msgid "Reply rate of each variant, after at least 50 messages each."
+msgstr "Taux de réponse de chaque variante, après au moins 50 messages chacune."
+
+msgid "Reply to every interested person within a day and create an opportunity for each. Interest that is not followed up goes cold."
+msgstr "Répondez à chaque personne intéressée dans la journée et créez une opportunité pour chacune. Un intérêt qui n'est pas suivi retombe."
+
+msgid "Reply to interested people with two times and the booking link."
+msgstr "Répondez aux personnes intéressées avec deux créneaux et le lien de réservation."
+
+msgid "Run the same message to a narrower job title or industry."
+msgstr "Envoyez le même message à une fonction ou un secteur plus restreint."
+
+msgid "Sales"
+msgstr "Ventes"
+
+msgid "Send a confirmation when the meeting is booked and a reminder the day before and an hour before. Keep the first meeting short."
+msgstr "Envoyez une confirmation à la réservation et un rappel la veille et une heure avant. Gardez le premier rendez-vous court."
+
+msgid "Send the same message to a group with signals and a group without."
+msgstr "Envoyez le même message à un groupe avec signaux et à un groupe sans."
+
+msgid "Share of replies that are interested, in each audience."
+msgstr "Part des réponses intéressées, dans chaque audience."
+
+msgid "Share of replies that are interested, in each variant."
+msgstr "Part des réponses intéressées, dans chaque variante."
+
+msgid "Share of replies that raise an objection, in each variant."
+msgstr "Part des réponses qui soulèvent une objection, dans chaque variante."
+
+msgid "Shorten the first message and make it about the recipient's situation, not your product. End with one easy question. Check first that messages are arriving in the inbox and not spam."
+msgstr "Raccourcissez le premier message et parlez de la situation du destinataire, pas de votre produit. Terminez par une question simple. Vérifiez d'abord que les messages arrivent en boîte de réception et non en spam."
+
+msgid "Signed. Revenue starts here."
+msgstr "Signé. Le revenu commence ici."
+
+msgid "Somebody worth approaching. Nothing has happened yet."
+msgstr "Quelqu'un qui vaut la peine d'être approché. Rien ne s'est encore passé."
+
+msgid "Stage names belong to you, and nothing in this product matches a stage by name (ADR 0021). The pipeline is reported stage by stage instead."
+msgstr "Les noms d'étapes vous appartiennent, et rien dans ce produit ne reconnaît une étape par son nom (ADR 0021). Le pipeline est donc présenté étape par étape."
+
+msgid "Start with the companies that show a current buying signal, and hold the rest back until you have seen how the signalled ones respond."
+msgstr "Commencez par les entreprises qui montrent un signal d'achat actuel, et gardez les autres en réserve jusqu'à voir comment réagissent celles qui en ont un."
+
+msgid "Terms are being argued about. The sale is likely."
+msgstr "Les conditions sont en discussion. La vente est probable."
+
+msgid "The AI wording failed, so the standard advice is shown."
+msgstr "La rédaction par l'IA a échoué : les conseils standard sont affichés."
+
+msgid "The AI wording was skipped: %(reason)s"
+msgstr "La rédaction par l'IA a été ignorée : %(reason)s"
+
+msgid "The default process, from first contact to a signature."
+msgstr "Le processus par défaut, du premier contact à la signature."
+
+msgid "The earliest problem we can see: %(first)s%(more)s"
+msgstr "Le premier problème que nous voyons : %(first)s%(more)s"
+
+msgid "There are no prospects yet, so there is nobody to write to."
+msgstr "Il n'y a pas encore de prospects : personne à qui écrire."
+
+msgid "There is no result to diagnose yet, so this is where setup stands. The first thing in the way: %(lead)s"
+msgstr "Il n'y a pas encore de résultat à diagnostiquer : voici où en est la configuration. Le premier obstacle : %(lead)s"
+
+msgid "They have a need we serve, a budget, and somebody who can decide."
+msgstr "Ils ont un besoin que nous couvrons, un budget et quelqu'un qui peut décider."
+
+msgid "They have our numbers in writing."
+msgstr "Ils ont nos chiffres par écrit."
+
+msgid "They replied. A conversation is open and nothing is qualified yet."
+msgstr "Ils ont répondu. Une conversation est ouverte et rien n'est encore qualifié."
+
+msgid "This advisor does not read your website. The free website audit does."
+msgstr "Ce conseiller ne lit pas votre site web. L'audit gratuit de site web, si."
+
+msgid "Thresholds here are rules of thumb. There is no benchmark of your industry behind them."
+msgstr "Les seuils ici sont des règles empiriques. Aucune référence de votre secteur ne les sous-tend."
+
+msgid "Unsubscribe, angry or spam replies"
+msgstr "Réponses de désinscription, de colère ou de spam"
+
+msgid "We have reached out and heard nothing back."
+msgstr "Nous avons pris contact et n'avons rien reçu en retour."
+
+msgid "When someone shows interest, offer two specific times and your booking link in the same reply. Asking 'are you free sometime?' loses most of them."
+msgstr "Quand quelqu'un montre de l'intérêt, proposez deux créneaux précis et votre lien de réservation dans la même réponse. Demander « êtes-vous libre un de ces jours ? » en fait perdre la plupart."
+
+msgid "Won"
+msgstr "Gagné"
+
+msgid "Write down who you sell to: industries, company size, countries, and the job titles that buy. Everything else is aimed with this."
+msgstr "Écrivez à qui vous vendez : secteurs, taille d'entreprise, pays et fonctions de ceux qui achètent. Tout le reste en dépend."
+
+msgid "advertising spend"
+msgstr "les dépenses publicitaires"
+
+msgid "classified replies to read a pattern from"
+msgstr "réponses classées pour y lire une tendance"
+
+msgid "email and data provider fees"
+msgstr "les frais des fournisseurs d'e-mail et de données"
+
+msgid "everything else the business spends"
+msgstr "tout ce que l'entreprise dépense par ailleurs"
+
+msgid "finished meetings before attendance or closing can be judged"
+msgstr "rendez-vous terminés avant de pouvoir juger la présence ou la conclusion"
+
+msgid "interested replies before follow-up can be judged"
+msgstr "réponses intéressées avant de pouvoir juger le suivi"
+
+msgid "messages sent before a reply rate means anything"
+msgstr "messages envoyés avant qu'un taux de réponse ait un sens"
+
+msgid "prospects to judge the audience"
+msgstr "prospects pour juger l'audience"
+
+msgid "replies before their content says anything"
+msgstr "réponses avant que leur contenu dise quelque chose"
+
+msgid "salaries and commission"
+msgstr "les salaires et commissions"
+
+msgid "%(count)d open opportunity carries no figure at all."
+msgid_plural "%(count)d open opportunities carry no figure at all."
+msgstr[0] "%(count)d opportunité ouverte n'a aucun montant."
+msgstr[1] "%(count)d opportunités ouvertes n'ont aucun montant."
+
+msgid "%(count)d other thing also stands out."
+msgid_plural "%(count)d other things also stand out."
+msgstr[0] "%(count)d autre point ressort aussi."
+msgstr[1] "%(count)d autres points ressortent aussi."
+
+msgid "%(count)d piece of AI wording had numbers or ids that were not in your data and was discarded."
+msgid_plural "%(count)d pieces of AI wording had numbers or ids that were not in your data and were discarded."
+msgstr[0] "%(count)d élément rédigé par l'IA contenait des nombres ou des identifiants absents de vos données et a été écarté."
+msgstr[1] "%(count)d éléments rédigés par l'IA contenaient des nombres ou des identifiants absents de vos données et ont été écartés."
+
+msgid "%(count)d prospect is waiting, but no message has been sent, so there is no result to diagnose."
+msgid_plural "%(count)d prospects are waiting, but no message has been sent, so there is no result to diagnose."
+msgstr[0] "%(count)d prospect attend, mais aucun message n'a été envoyé : il n'y a donc aucun résultat à diagnostiquer."
+msgstr[1] "%(count)d prospects attendent, mais aucun message n'a été envoyé : il n'y a donc aucun résultat à diagnostiquer."
+
+msgid "%(count)d reply has not been classified."
+msgid_plural "%(count)d replies have not been classified."
+msgstr[0] "%(count)d réponse n'a pas été classée."
+msgstr[1] "%(count)d réponses n'ont pas été classées."
