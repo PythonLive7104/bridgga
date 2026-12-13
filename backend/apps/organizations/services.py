@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from apps.audit.models import AuditAction
 from apps.audit.services import record_audit
+from apps.common.currencies import normalize_currency
 from apps.common.tenancy import tenant_context, unscoped
 from apps.organizations.models import Invitation, Membership, Organization, Workspace
 from apps.organizations.roles import Role, can_assign_role, can_manage_member
@@ -71,7 +72,7 @@ def create_organization(
         organization = Organization.objects.create(
             name=name,
             country=(country or "").upper()[:2],
-            default_currency=(default_currency or "USD").upper()[:3],
+            default_currency=normalize_currency(default_currency, default="USD"),
             timezone=timezone_name or "UTC",
             website=website or "",
             created_by=owner,

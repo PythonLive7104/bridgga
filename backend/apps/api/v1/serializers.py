@@ -29,6 +29,7 @@ from apps.campaigns.models import (
     SequenceStep,
     Variant,
 )
+from apps.common.currencies import UnsupportedCurrency, normalize_currency
 from apps.companies.models import Company, CompanyEvent, LeadSignal, SavedSearch
 from apps.compliance.models import (
     AbuseFinding,
@@ -107,6 +108,12 @@ class OrganizationCreateSerializer(serializers.Serializer):
     default_currency = serializers.CharField(max_length=3, required=False, allow_blank=True)
     timezone = serializers.CharField(max_length=64, required=False, allow_blank=True)
     website = serializers.URLField(required=False, allow_blank=True)
+
+    def validate_default_currency(self, value: str) -> str:
+        try:
+            return normalize_currency(value)
+        except UnsupportedCurrency as exc:
+            raise serializers.ValidationError(str(exc)) from exc
 
 
 class WorkspaceSerializer(serializers.ModelSerializer):
@@ -2037,6 +2044,11 @@ class OpportunitySerializer(serializers.ModelSerializer):
 
     def validate(self, attrs: dict) -> dict:
         """A figure without a currency is not an amount (ADR 0005)."""
+        if "currency" in attrs:
+            try:
+                attrs["currency"] = normalize_currency(attrs["currency"])
+            except UnsupportedCurrency as exc:
+                raise serializers.ValidationError({"currency": str(exc)}) from exc
         value = attrs.get("value_minor", getattr(self.instance, "value_minor", None))
         currency = attrs.get("currency", getattr(self.instance, "currency", ""))
         if value is not None and not currency:

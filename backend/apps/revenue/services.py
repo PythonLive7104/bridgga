@@ -40,6 +40,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.audit.services import record_audit
+from apps.common.currencies import UnsupportedCurrency, normalize_currency
 from apps.common.tenancy import tenant_context
 from apps.revenue.models import (
     Customer,
@@ -99,6 +100,10 @@ def sign(
         raise RevenueError("A deal needs an agreed amount. An estimate is not an agreement.")
     if not currency:
         raise RevenueError("A deal needs a currency. 400000 is not an amount on its own.")
+    try:
+        currency = normalize_currency(currency)
+    except UnsupportedCurrency as exc:
+        raise RevenueError(str(exc)) from exc
 
     when = signed_on or timezone.localdate()
 
@@ -176,7 +181,10 @@ def record_revenue(
     normal accident and must not double the revenue.
     """
     organization = deal.organization
-    currency = (currency or deal.currency).upper()[:3]
+    try:
+        currency = normalize_currency(currency, default=deal.currency)
+    except UnsupportedCurrency as exc:
+        raise RevenueError(str(exc)) from exc
 
     if kind in {RevenueKind.REFUND, RevenueKind.CREDIT} and amount_minor > 0:
         raise RevenueError(f"A {kind} is money going out, so it is recorded as a negative amount.")
