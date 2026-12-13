@@ -1,6 +1,7 @@
 "use client";
 
 import { Clock, ExternalLink, Quote, Radar, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -37,30 +38,37 @@ import { cn } from "@/lib/utils";
  */
 
 const DAYS_OPTIONS = [
-  { label: "All", value: 0 },
-  { label: "Last 7 days", value: 7 },
-  { label: "Last 30 days", value: 30 },
-];
+  { key: "all", value: 0 },
+  { key: "days7", value: 7 },
+  { key: "days30", value: 30 },
+] as const;
 
-function label(signalType: string): string {
-  return signalType.replace(/_/g, " ").replace(/^./, (char) => char.toUpperCase());
+type Translate = ReturnType<typeof useTranslations>;
+
+/** The reader's name for a signal type; the English name if none exists. */
+function useSignalLabel(): (signalType: string) => string {
+  const tx = useTranslations();
+  return (signalType) =>
+    tx.has(`signalType.${signalType}`)
+      ? tx(`signalType.${signalType}`)
+      : signalType.replace(/_/g, " ").replace(/^./, (char) => char.toUpperCase());
 }
 
-function ageText(signal: LeadSignal): string {
-  if (signal.age_days <= 0) return "today";
-  if (signal.age_days === 1) return "yesterday";
-  if (signal.age_days < 30) return `${signal.age_days} days ago`;
+function ageText(signal: LeadSignal, t: Translate): string {
+  if (signal.age_days <= 0) return t("today");
+  if (signal.age_days === 1) return t("yesterday");
+  if (signal.age_days < 30) return t("daysAgo", { count: signal.age_days });
   const months = Math.floor(signal.age_days / 30);
-  return months === 1 ? "last month" : `${months} months ago`;
+  return months === 1 ? t("lastMonth") : t("monthsAgo", { count: months });
 }
 
-function expiryText(signal: LeadSignal): string {
+function expiryText(signal: LeadSignal, t: Translate): string {
   const days = Math.ceil(
     (new Date(signal.expires_at).getTime() - Date.now()) / 86_400_000,
   );
-  if (days <= 0) return "no longer counted";
-  if (days === 1) return "stops counting tomorrow";
-  return `stops counting in ${days} days`;
+  if (days <= 0) return t("noLonger");
+  if (days === 1) return t("tomorrow");
+  return t("inDays", { count: days });
 }
 
 /** Strength drives the band, and the number is always shown beside it. */
@@ -71,6 +79,7 @@ function strengthTone(value: number): "hot" | "warm" | "cold" {
 }
 
 function EvidenceList({ signal }: { signal: LeadSignal }) {
+  const t = useTranslations("signals");
   const entries = signal.evidence.filter((item) => item.quote || item.claim);
   if (!entries.length) return null;
 
@@ -93,7 +102,7 @@ function EvidenceList({ signal }: { signal: LeadSignal }) {
               rel="noopener noreferrer nofollow"
               className="mt-0.5 inline-flex items-center gap-1 text-accent underline-offset-2 hover:underline"
             >
-              {item.source_type.replace(/_/g, " ") || "source"}
+              {item.source_type.replace(/_/g, " ") || t("source")}
               <ExternalLink aria-hidden className="size-3" />
             </a>
           ) : null}
@@ -114,6 +123,8 @@ function SignalCard({
   onDismiss: (signal: LeadSignal) => void;
   dismissing: boolean;
 }) {
+  const t = useTranslations("signals");
+  const label = useSignalLabel();
   return (
     <Card className={cn(signal.is_dismissed && "opacity-60")}>
       <CardContent className="space-y-2 p-4">
@@ -125,13 +136,17 @@ function SignalCard({
                 {label(signal.signal_type)}
               </Badge>
               <Badge tone={strengthTone(signal.decayed_strength)} className="tabular">
-                <span className="sr-only">Signal strength </span>
+                <span className="sr-only">{t("strength")} </span>
                 {signal.decayed_strength}
                 <span className="opacity-70">/100</span>
               </Badge>
               {signal.confidence ? (
                 <span className="text-xs text-fg-subtle">
-                  {signal.confidence} confidence
+                  {t("confidence", {
+                    level: t.has(`confidenceLevel.${signal.confidence}`)
+                      ? t(`confidenceLevel.${signal.confidence}`)
+                      : signal.confidence,
+                  })}
                 </span>
               ) : null}
             </div>
@@ -149,10 +164,10 @@ function SignalCard({
               size="sm"
               onClick={() => onDismiss(signal)}
               loading={dismissing}
-              aria-label={`Dismiss: ${signal.title}`}
+              aria-label={t("dismissAria", { title: signal.title })}
             >
               <X aria-hidden className="size-3.5" />
-              Not relevant
+              {t("notRelevant")}
             </Button>
           ) : null}
         </div>
@@ -168,9 +183,11 @@ function SignalCard({
           {/* Both halves of the staleness story: how old it is, and when it
               stops counting. Section 33 requires the expiry; a date on its
               own does not tell a rep whether this is still worth mentioning. */}
-          {ageText(signal)} · {expiryText(signal)}
-          {signal.detector ? ` · found by ${signal.detector.replace(/_/g, " ")}` : null}
-          {signal.is_dismissed ? " · dismissed" : null}
+          {ageText(signal, t)} · {expiryText(signal, t)}
+          {signal.detector
+            ? t("foundBy", { detector: signal.detector.replace(/_/g, " ") })
+            : null}
+          {signal.is_dismissed ? t("dismissed") : null}
         </p>
       </CardContent>
     </Card>
@@ -178,6 +195,8 @@ function SignalCard({
 }
 
 export default function SignalsPage() {
+  const t = useTranslations("signals");
+  const label = useSignalLabel();
   const { can } = useSession();
   const [query, setQuery] = React.useState<SignalQuery>({});
   const { signals, total, isLoading } = useSignals(query);
@@ -197,10 +216,7 @@ export default function SignalsPage() {
     });
 
   const handleDismiss = (signal: LeadSignal) => {
-    const reason = window.prompt(
-      `Why is this not relevant? (optional)\n\n${signal.title}`,
-      "",
-    );
+    const reason = window.prompt(`${t("whyNot")}\n\n${signal.title}`, "");
     // A null return means the person cancelled; an empty string means they
     // dismissed it without giving a reason, which is allowed.
     if (reason === null) return;
@@ -210,11 +226,8 @@ export default function SignalsPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">Buying signals</h1>
-        <p className="mt-1 text-sm text-fg-muted">
-          Things that happened at companies you are watching, each with the evidence
-          behind it and a date it stops counting.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+        <p className="mt-1 text-sm text-fg-muted">{t("intro")}</p>
       </header>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -255,27 +268,24 @@ export default function SignalsPage() {
                 (query.days ?? 0) === option.value ? "text-fg" : "text-fg-subtle",
               )}
             >
-              {option.label}
+              {t(option.key)}
             </button>
           ))}
         </span>
       </div>
 
       <p className="text-sm text-fg-subtle" aria-live="polite">
-        {isLoading ? "Loading…" : `${total} live signal${total === 1 ? "" : "s"}`}
+        {isLoading ? t("loading") : t("live", { count: total })}
       </p>
 
       {!isLoading && !signals.length ? (
         <EmptyState
-          title="No live signals"
-          description={
-            "Nothing is happening at your prospects that the detectors can see — or " +
-            "nothing has been crawled twice yet. A signal needs a before and an after."
-          }
+          title={t("emptyTitle")}
+          description={t("emptyBody")}
           action={
             selected.length || query.days ? (
               <Button variant="secondary" onClick={() => setQuery({})}>
-                Clear filters
+                {t("clear")}
               </Button>
             ) : undefined
           }
