@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Check, CircleDashed, EyeOff, Info, Minus } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";
 
@@ -34,18 +35,27 @@ import { cn, formatMoneyMinor } from "@/lib/utils";
  * ignore the colour.
  */
 
-function metricValue(metric: Metric): string {
-  if (metric.state === "unavailable") return "not measured";
+type Translate = ReturnType<typeof useTranslations>;
+
+function metricValue(metric: Metric, t: Translate): string {
+  if (metric.state === "unavailable") return t("dashboard.notMeasured");
   if (metric.amounts.length > 0) {
     return metric.amounts
       .map((item) => formatMoneyMinor(item.minor, item.currency))
       .join(" + ");
   }
-  if (metric.value === null) return "not measured";
+  if (metric.value === null) return t("dashboard.notMeasured");
   return metric.unit === "%" ? `${metric.value}%` : String(metric.value);
 }
 
+/** The server's English wording is the fallback for a key with no translation. */
+function known(t: Translate, group: string, key: string, fallback: string): string {
+  const path = `${group}.${key}`;
+  return t.has(path) ? t(path) : fallback;
+}
+
 function StepRow({ step }: { step: FunnelStep }) {
+  const t = useTranslations();
   const icon =
     step.state === "reached" ? (
       <Check className="size-4 shrink-0 text-positive" aria-hidden />
@@ -66,12 +76,12 @@ function StepRow({ step }: { step: FunnelStep }) {
             step.state === "unmeasurable" && "text-fg-subtle",
           )}
         >
-          {step.label}
+          {known(t, "funnel", step.key, step.label)}
           {/* Back-filled rather than observed. Somebody debugging their own
               funnel needs to know which it is. */}
           {step.inferred ? (
             <span className="ml-1.5 text-xs text-fg-subtle">
-              (implied by a later step)
+              {t("dashboard.implied")}
             </span>
           ) : null}
         </p>
@@ -82,6 +92,7 @@ function StepRow({ step }: { step: FunnelStep }) {
 }
 
 export default function DashboardPage() {
+  const t = useTranslations();
   const { needsOnboarding, isLoading: sessionLoading } = useSession();
   const dashboard = useDashboard();
 
@@ -105,14 +116,14 @@ export default function DashboardPage() {
     return (
       <EmptyState
         className="mt-10"
-        title="Create your organization to get started"
-        description="Everything in Bridgga belongs to an organization: your prospects, campaigns, pipeline and billing. Create one and we will read your website to draft an ICP."
+        title={t("dashboard.createOrg")}
+        description={t("dashboard.createOrgBody")}
         action={
           <Link
             href="/onboarding"
             className="inline-flex h-10 items-center rounded-[var(--radius-control)] bg-accent px-4 text-sm font-medium text-accent-fg"
           >
-            Start onboarding
+            {t("dashboard.startOnboarding")}
           </Link>
         }
       />
@@ -143,8 +154,8 @@ export default function DashboardPage() {
         {data.headline.map((metric) => (
           <StatTile
             key={metric.key}
-            label={metric.label}
-            value={metricValue(metric)}
+            label={known(t, "metrics", metric.key, metric.label)}
+            value={metricValue(metric, t)}
             hint={metric.note || undefined}
           />
         ))}
@@ -154,10 +165,13 @@ export default function DashboardPage() {
         <div className="space-y-5">
           <Card>
             <CardHeader className="flex-row items-start justify-between gap-3">
-              <CardTitle>Getting to your first customer</CardTitle>
+              <CardTitle>{t("dashboard.gettingFirst")}</CardTitle>
               <span className="tabular shrink-0 text-xs text-fg-subtle">
                 {/* The denominator excludes the step nobody can reach. */}
-                {data.funnel.reached} of {data.funnel.measurable}
+                {t("dashboard.ofMeasurable", {
+                  reached: data.funnel.reached,
+                  measurable: data.funnel.measurable,
+                })}
               </span>
             </CardHeader>
             <CardContent className="pt-0">
@@ -177,28 +191,29 @@ export default function DashboardPage() {
                     aria-hidden
                   />
                   <span>
-                    <span className="font-medium text-fg">Next: {next.label}</span>
-                    <span className="block text-fg-muted">{next.how}</span>
+                    <span className="font-medium text-fg">
+                      {t("dashboard.next", {
+                        label: known(t, "funnel", next.key, next.label),
+                      })}
+                    </span>
+                    <span className="block text-fg-muted">
+                      {known(t, "funnelHow", next.key, next.how)}
+                    </span>
                   </span>
                 </Link>
               ) : (
-                <p className="mt-3 text-sm text-fg-muted">
-                  Everything measurable is done. The rest is doing more of it.
-                </p>
+                <p className="mt-3 text-sm text-fg-muted">{t("dashboard.allDone")}</p>
               )}
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>Best campaigns</CardTitle>
+              <CardTitle>{t("dashboard.bestCampaigns")}</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
               {data.best_campaigns.length === 0 ? (
-                <p className="text-sm text-fg-subtle">
-                  Nothing has produced revenue yet. When a deal is signed against a
-                  campaign, it appears here.
-                </p>
+                <p className="text-sm text-fg-subtle">{t("dashboard.nothingProduced")}</p>
               ) : (
                 <>
                   <ul className="space-y-2">
@@ -215,10 +230,10 @@ export default function DashboardPage() {
                                   formatMoneyMinor(item.minor, item.currency),
                                 )
                                 .join(" + ")
-                            : "nothing received yet"}
+                            : t("dashboard.nothingReceived")}
                           <span className="text-fg-subtle">
                             {" "}
-                            · {row.deals} deal{row.deals === 1 ? "" : "s"}
+                            · {t("dashboard.dealCount", { count: row.deals })}
                           </span>
                         </span>
                       </li>
@@ -227,8 +242,7 @@ export default function DashboardPage() {
                   {data.best_campaigns.some((row) => !row.accounts_for_everything) ? (
                     <p className="mt-3 flex items-start gap-1.5 text-xs text-fg-subtle">
                       <Info className="mt-0.5 size-3 shrink-0" aria-hidden />
-                      Some revenue cannot be traced to a campaign. See the revenue page
-                      for the rest.
+                      {t("dashboard.untraced")}
                     </p>
                   ) : null}
                 </>
@@ -238,19 +252,19 @@ export default function DashboardPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Needs you</CardTitle>
+              <CardTitle>{t("dashboard.needsYou")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 pt-0">
               {data.hot_opportunities.length === 0 &&
               data.recent_conversations.length === 0 &&
               data.tasks.length === 0 ? (
-                <p className="text-sm text-fg-subtle">Nothing open.</p>
+                <p className="text-sm text-fg-subtle">{t("dashboard.nothingOpen")}</p>
               ) : null}
 
               {data.hot_opportunities.length > 0 ? (
                 <div>
                   <p className="mb-1 text-xs font-medium uppercase tracking-wider text-fg-subtle">
-                    Open deals
+                    {t("dashboard.openDeals")}
                   </p>
                   <ul className="space-y-1">
                     {data.hot_opportunities.map((row) => (
@@ -262,7 +276,7 @@ export default function DashboardPage() {
                           {row.company}
                           {row.is_qualified ? (
                             <Badge tone="accent" className="ml-1.5 text-[10px]">
-                              qualified
+                              {t("dashboard.qualified")}
                             </Badge>
                           ) : null}
                         </span>
@@ -270,7 +284,7 @@ export default function DashboardPage() {
                           {row.stage}
                           {row.value_minor !== null
                             ? ` · ${formatMoneyMinor(row.value_minor, row.currency)}`
-                            : " · not sized"}
+                            : ` · ${t("dashboard.notSized")}`}
                         </span>
                       </li>
                     ))}
@@ -281,7 +295,7 @@ export default function DashboardPage() {
               {data.tasks.length > 0 ? (
                 <div>
                   <p className="mb-1 text-xs font-medium uppercase tracking-wider text-fg-subtle">
-                    Tasks
+                    {t("dashboard.tasks")}
                   </p>
                   <ul className="space-y-1">
                     {data.tasks.map((row) => (
@@ -301,7 +315,7 @@ export default function DashboardPage() {
               {data.recent_conversations.length > 0 ? (
                 <div>
                   <p className="mb-1 text-xs font-medium uppercase tracking-wider text-fg-subtle">
-                    Latest replies
+                    {t("dashboard.latestReplies")}
                   </p>
                   <ul className="space-y-1">
                     {data.recent_conversations.map((row) => (
@@ -312,8 +326,13 @@ export default function DashboardPage() {
                         <span className="text-fg">{row.person}</span>
                         <span className="text-xs text-fg-muted">
                           {row.category
-                            ? row.category.replace(/_/g, " ")
-                            : "not yet read"}
+                            ? known(
+                                t,
+                                "replyCategory",
+                                row.category,
+                                row.category.replace(/_/g, " "),
+                              )
+                            : t("dashboard.notYetRead")}
                         </span>
                       </li>
                     ))}
@@ -330,18 +349,18 @@ export default function DashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
               <EyeOff className="size-4 text-fg-subtle" aria-hidden />
-              Not measured
+              {t("dashboard.notMeasuredTitle")}
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 pt-0">
             {data.unavailable.length === 0 ? (
-              <p className="text-sm text-fg-subtle">
-                Everything on this page has a source.
-              </p>
+              <p className="text-sm text-fg-subtle">{t("dashboard.everythingSourced")}</p>
             ) : (
               data.unavailable.map((metric) => (
                 <div key={metric.key}>
-                  <p className="text-sm text-fg">{metric.label}</p>
+                  <p className="text-sm text-fg">
+                    {known(t, "metrics", metric.key, metric.label)}
+                  </p>
                   <p className="mt-0.5 text-xs text-fg-subtle">{metric.note}</p>
                 </div>
               ))
