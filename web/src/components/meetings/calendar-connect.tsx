@@ -1,13 +1,17 @@
 "use client";
 
 import { CalendarCheck } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useMailboxOAuth, useStartMailboxOAuth } from "@/lib/hooks/use-mailbox-oauth";
 
-const NAMES: Record<string, string> = { google: "Google Calendar", microsoft: "Microsoft Calendar" };
+const NAMES: Record<string, string> = {
+  google: "Google Calendar",
+  microsoft: "Microsoft Calendar",
+};
 
 /**
  * Sign in to a calendar so booking times are checked against it.
@@ -18,6 +22,7 @@ const NAMES: Record<string, string> = { google: "Google Calendar", microsoft: "M
  * covers the rest.
  */
 export function CalendarConnect() {
+  const t = useTranslations("calendarConnect");
   const available = useMailboxOAuth("calendar").data;
   const start = useStartMailboxOAuth("calendar");
   const [outcome, setOutcome] = useState<{ kind: string; message: string } | null>(null);
@@ -40,7 +45,7 @@ export function CalendarConnect() {
       <CardContent className="space-y-3 p-4 text-xs text-fg-subtle">
         <p className="flex items-center gap-1.5 font-medium text-fg-muted">
           <CalendarCheck className="size-3.5" aria-hidden />
-          Check times against your calendar
+          {t("title")}
         </p>
         {outcome ? (
           <p
@@ -48,15 +53,13 @@ export function CalendarConnect() {
             className={outcome.kind === "error" ? "text-negative" : "text-positive"}
           >
             {outcome.kind === "error"
-              ? `Could not connect: ${outcome.message}`
-              : `Connected ${outcome.message}.`}
+              ? t("couldNot", { message: outcome.message })
+              : t("connected", { message: outcome.message })}
           </p>
         ) : null}
         {providers.length > 0 ? (
           <>
-            <p>
-              We read only when you are busy. Never event titles, notes or who is invited.
-            </p>
+            <p>{t("readOnly")}</p>
             <div className="flex flex-wrap gap-2">
               {providers.map((key) => (
                 <Button
@@ -65,7 +68,7 @@ export function CalendarConnect() {
                   loading={start.isPending}
                   onClick={() => start.mutate(key)}
                 >
-                  Connect {NAMES[key]}
+                  {t("connect", { name: NAMES[key] ?? key })}
                 </Button>
               ))}
             </div>

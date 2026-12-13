@@ -10,6 +10,7 @@ import {
   TriangleAlert,
   User,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -62,6 +63,7 @@ function OpportunityCard({
   onPick: () => void;
   picked: boolean;
 }) {
+  const t = useTranslations("pipeline");
   return (
     <li>
       <button
@@ -90,16 +92,16 @@ function OpportunityCard({
           ) : (
             // Named, not shown as zero. "Not sized" and "worth nothing" are
             // opposite statements about a deal.
-            <span className="text-xs text-fg-subtle">not sized</span>
+            <span className="text-xs text-fg-subtle">{t("notSized")}</span>
           )}
           {opportunity.source === "reply" ? (
             <Badge tone="neutral" className="text-[10px]">
-              replied
+              {t("replied")}
             </Badge>
           ) : null}
           {opportunity.open_tasks > 0 ? (
             <Badge tone="warm" className="text-[10px]">
-              {opportunity.open_tasks} task{opportunity.open_tasks === 1 ? "" : "s"}
+              {t("tasks", { count: opportunity.open_tasks })}
             </Badge>
           ) : null}
         </div>
@@ -107,7 +109,7 @@ function OpportunityCard({
         {opportunity.days_in_stage !== null && opportunity.days_in_stage >= 14 ? (
           <p className="mt-1.5 flex items-center gap-1 text-[11px] text-fg-subtle">
             <Clock className="size-3" aria-hidden />
-            {opportunity.days_in_stage} days here
+            {t("daysHere", { count: opportunity.days_in_stage })}
           </p>
         ) : null}
       </button>
@@ -128,6 +130,7 @@ function Column({
   onDropHere: () => void;
   moving: boolean;
 }) {
+  const t = useTranslations("pipeline");
   const canDrop = Boolean(picked);
   return (
     <section className="flex w-64 shrink-0 flex-col">
@@ -138,7 +141,7 @@ function Column({
             {stage.counts_as_qualified ? (
               // The flag, not the name, is what makes a stage count towards
               // the product's headline metric.
-              <Tag className="size-3 text-accent" aria-label="counts as qualified" />
+              <Tag className="size-3 text-accent" aria-label={t("countsQualified")} />
             ) : null}
           </h2>
           <span className="tabular shrink-0 text-xs text-fg-subtle">{stage.count}</span>
@@ -148,7 +151,7 @@ function Column({
           {stage.unsized > 0 ? (
             <span className="text-fg-subtle">
               {stage.value.length ? " · " : ""}
-              {stage.unsized} unsized
+              {t("unsized", { count: stage.unsized })}
             </span>
           ) : null}
         </p>
@@ -169,7 +172,7 @@ function Column({
             onClick={onDropHere}
           >
             <ArrowRight className="size-3.5" aria-hidden />
-            Move here
+            {t("moveHere")}
           </Button>
         ) : null}
 
@@ -188,15 +191,15 @@ function Column({
           // Kept rather than hidden: a stage you cannot drag into is a stage
           // nobody uses.
           <p className="px-1 py-6 text-center text-xs text-fg-subtle">
-            {stage.description || "Nothing here"}
+            {stage.description || t("nothingHere")}
           </p>
         ) : null}
 
         {stage.count > stage.opportunities.length ? (
           <p className="mt-2 px-1 text-center text-[11px] text-fg-subtle">
             {stage.is_closed
-              ? `${stage.count} closed in total`
-              : `${stage.count - stage.opportunities.length} more`}
+              ? t("closedTotal", { count: stage.count })
+              : t("more", { count: stage.count - stage.opportunities.length })}
           </p>
         ) : null}
       </div>
@@ -205,6 +208,7 @@ function Column({
 }
 
 export default function PipelinePage() {
+  const t = useTranslations("pipeline");
   const pipeline = useDefaultPipeline();
   const [mine, setMine] = React.useState(false);
   const board = useBoard(pipeline.data?.id, { mine });
@@ -232,7 +236,7 @@ export default function PipelinePage() {
   if (pipeline.isError || board.isError || !data) {
     return (
       <div className="mx-auto w-full max-w-7xl px-4 py-8">
-        <p className="text-sm text-negative">The pipeline could not be loaded.</p>
+        <p className="text-sm text-negative">{t("loadFailed")}</p>
       </div>
     );
   }
@@ -247,9 +251,7 @@ export default function PipelinePage() {
           <h1 className="text-2xl font-semibold tracking-tight text-fg">
             {data.pipeline.name}
           </h1>
-          <p className="mt-1 text-sm text-fg-subtle">
-            Deals you are working. A reply opens one; everything after that is your call.
-          </p>
+          <p className="mt-1 text-sm text-fg-subtle">{t("intro")}</p>
         </div>
         <Button
           variant={mine ? "secondary" : "ghost"}
@@ -257,7 +259,7 @@ export default function PipelinePage() {
           onClick={() => setMine((value) => !value)}
         >
           <User className="size-4" aria-hidden />
-          {mine ? "Showing mine" : "Show only mine"}
+          {mine ? t("showingMine") : t("showMine")}
         </Button>
       </header>
 
@@ -265,44 +267,42 @@ export default function PipelinePage() {
           is present and is deliberately not the biggest number here. */}
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <StatTile
-          label="Qualified opportunities"
+          label={t("qualified")}
           value={
-            data.pipeline.qualifies_anywhere ? String(totals.qualified) : "not measured"
+            data.pipeline.qualifies_anywhere ? String(totals.qualified) : t("notMeasured")
           }
           hint={
-            data.pipeline.qualifies_anywhere
-              ? "Open deals in a stage you marked as qualifying"
-              : "No stage in this pipeline is marked as qualifying"
+            data.pipeline.qualifies_anywhere ? t("qualifiedHint") : t("qualifiedNone")
           }
         />
         <StatTile
-          label="Pipeline value"
-          value={totals.measures_value ? money(totals.value) : "not sized"}
+          label={t("value")}
+          value={totals.measures_value ? money(totals.value) : t("notSized")}
           hint={
             totals.measures_value
               ? totals.unsized > 0
-                ? `${totals.unsized} open deal${totals.unsized === 1 ? "" : "s"} carry no figure`
-                : "Every open deal has a figure"
-              : "No open deal has a figure on it yet"
+                ? t("carryNoFigure", { count: totals.unsized })
+                : t("everyFigure")
+              : t("noFigure")
           }
         />
         <StatTile
-          label="Open deals"
+          label={t("openDeals")}
           value={String(totals.open)}
-          hint="A count of cards, which is a diagnostic rather than a result"
+          hint={t("openHint")}
         />
       </div>
 
       {picked ? (
         <p className="mb-3 flex items-center gap-2 rounded-lg border border-accent/40 bg-accent-subtle px-3 py-2 text-sm text-fg">
           <ArrowRight className="size-4 shrink-0 text-accent" aria-hidden />
-          Pick the stage to move it to.
+          {t("pickStage")}
           <button
             type="button"
             className="ml-auto text-xs text-fg-subtle underline"
             onClick={() => setPicked(undefined)}
           >
-            Cancel
+            {t("cancel")}
           </button>
         </p>
       ) : null}
@@ -310,19 +310,12 @@ export default function PipelinePage() {
       {moveDeal.isError ? (
         <p className="mb-3 flex items-center gap-2 text-sm text-negative">
           <TriangleAlert className="size-4" aria-hidden />
-          That move did not go through. Nothing was changed.
+          {t("moveFailed")}
         </p>
       ) : null}
 
       {everything === 0 ? (
-        <EmptyState
-          title="No deals yet"
-          description={
-            "A deal appears here when somebody replies to a campaign, or when you " +
-            "add one by hand. Being emailed is not a deal - that is the point of " +
-            "keeping this board separate from your prospect list."
-          }
-        />
+        <EmptyState title={t("emptyTitle")} description={t("emptyBody")} />
       ) : (
         <div className="flex gap-3 overflow-x-auto pb-4">
           {data.stages.map((stage) => (
@@ -342,19 +335,19 @@ export default function PipelinePage() {
         <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-2 p-4 text-xs text-fg-subtle">
           <span className="flex items-center gap-1.5">
             <Tag className="size-3 text-accent" aria-hidden />
-            marks a stage that counts as qualified
+            {t("legendQualified")}
           </span>
           <span className="flex items-center gap-1.5">
             <CheckCircle2 className="size-3 text-positive" aria-hidden />
-            won
+            {t("won")}
           </span>
           <span className="flex items-center gap-1.5">
             <CircleSlash className="size-3" aria-hidden />
-            lost
+            {t("lost")}
           </span>
           <span className="flex items-center gap-1.5">
             <Loader2 className="size-3" aria-hidden />
-            Totals are per currency. They are never added across currencies.
+            {t("legendTotals")}
           </span>
         </CardContent>
       </Card>

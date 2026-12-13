@@ -11,6 +11,7 @@ import {
   TriangleAlert,
   UserX,
 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 
 import { CalendarConnect } from "@/components/meetings/calendar-connect";
@@ -51,15 +52,6 @@ import {
  * send a note from their own mailbox instead of assuming it arrived.
  */
 
-const STATUS_LABEL: Record<MeetingStatusName, string> = {
-  scheduled: "Scheduled",
-  awaiting_outcome: "Did this happen?",
-  held: "Held",
-  no_show: "No show",
-  cancelled: "Cancelled",
-  rescheduled: "Moved",
-};
-
 const STATUS_TONE: Record<
   MeetingStatusName,
   "neutral" | "accent" | "positive" | "negative" | "warm" | "cold"
@@ -72,8 +64,8 @@ const STATUS_TONE: Record<
   rescheduled: "neutral",
 };
 
-function when(value: string, zone?: string): string {
-  return new Date(value).toLocaleString(undefined, {
+function when(value: string, locale: string, zone?: string): string {
+  return new Date(value).toLocaleString(locale, {
     weekday: "short",
     day: "numeric",
     month: "short",
@@ -84,6 +76,7 @@ function when(value: string, zone?: string): string {
 }
 
 function Reminders({ id }: { id: string }) {
+  const t = useTranslations("meetings");
   const reminders = useMeetingReminders(id);
   const rows = reminders.data ?? [];
   if (!rows.length) return null;
@@ -95,17 +88,23 @@ function Reminders({ id }: { id: string }) {
         <p className="flex items-start gap-1.5 text-fg">
           <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-negative" aria-hidden />
           <span>
-            {blocked.length === 1 ? "A reminder was" : `${blocked.length} reminders were`}{" "}
-            not sent. {blocked[0]?.detail} Send them a note yourself.
+            {t("notSent", { count: blocked.length, detail: blocked[0]?.detail ?? "" })}
           </span>
         </p>
       ) : null}
       <p className="text-fg-subtle">
-        Reminders:{" "}
+        {t("reminders")}{" "}
         {rows
-          .map(
-            (row) =>
-              `${row.minutes_before >= 1440 ? "a day" : `${row.minutes_before} min`} before (${row.status})`,
+          .map((row) =>
+            t("beforeStatus", {
+              when:
+                row.minutes_before >= 1440
+                  ? t("aDay")
+                  : t("minutes", { count: row.minutes_before }),
+              status: t.has(`reminderStatus.${row.status}`)
+                ? t(`reminderStatus.${row.status}`)
+                : row.status,
+            }),
           )
           .join(", ")}
       </p>
@@ -114,6 +113,8 @@ function Reminders({ id }: { id: string }) {
 }
 
 function MeetingRow({ meeting }: { meeting: Meeting }) {
+  const t = useTranslations("meetings");
+  const locale = useLocale();
   const outcome = useSetOutcome();
   const cancel = useCancelMeeting();
   const [open, setOpen] = React.useState(false);
@@ -132,8 +133,8 @@ function MeetingRow({ meeting }: { meeting: Meeting }) {
             ) : null}
           </p>
           <p className="mt-0.5 text-xs text-fg-subtle">
-            {when(meeting.starts_at, meeting.timezone_name)} ({meeting.timezone_name}) ·{" "}
-            {meeting.duration_minutes} min
+            {when(meeting.starts_at, locale, meeting.timezone_name)} (
+            {meeting.timezone_name}) · {meeting.duration_minutes} min
             {meeting.booking_link_title ? ` · ${meeting.booking_link_title}` : ""}
           </p>
         </div>
@@ -141,37 +142,34 @@ function MeetingRow({ meeting }: { meeting: Meeting }) {
           {/* Recorded at booking time, because it cannot be worked out
               later. It is what lets a double-booking be explained. */}
           {meeting.calendar_was_checked ? (
-            <Badge tone="neutral" title="A calendar was checked when this was booked">
+            <Badge tone="neutral" title={t("calendarCheckedTitle")}>
               <ShieldCheck className="size-3" aria-hidden />
-              calendar checked
+              {t("calendarChecked")}
             </Badge>
           ) : (
-            <Badge
-              tone="neutral"
-              title="No calendar was checked when this was booked - it rested on stated hours"
-            >
+            <Badge tone="neutral" title={t("notCheckedTitle")}>
               <ShieldAlert className="size-3" aria-hidden />
-              not checked
+              {t("notChecked")}
             </Badge>
           )}
-          <Badge tone={STATUS_TONE[meeting.status]}>{STATUS_LABEL[meeting.status]}</Badge>
+          <Badge tone={STATUS_TONE[meeting.status]}>
+            {t(`status.${meeting.status}`)}
+          </Badge>
         </div>
       </div>
 
       {meeting.opportunity_title ? (
         <p className="mt-1.5 text-xs text-fg-muted">
-          Deal: {meeting.opportunity_title}
+          {t("deal", { title: meeting.opportunity_title })}
           {/* Associated, never advanced. Booking a meeting does not move a
               stage - that is the salesperson's call. */}
-          <span className="text-fg-subtle"> · the stage is still yours to move</span>
+          <span className="text-fg-subtle">{t("stageYours")}</span>
         </p>
       ) : null}
 
       {meeting.status === "awaiting_outcome" ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-fg-subtle">
-            This time has passed. Nobody knows what happened:
-          </span>
+          <span className="text-xs text-fg-subtle">{t("timePassed")}</span>
           <Button
             variant="secondary"
             size="sm"
@@ -179,7 +177,7 @@ function MeetingRow({ meeting }: { meeting: Meeting }) {
             onClick={() => outcome.mutate({ id: meeting.id, status: "held" })}
           >
             <Check className="size-3.5" aria-hidden />
-            It happened
+            {t("happened")}
           </Button>
           <Button
             variant="ghost"
@@ -188,7 +186,7 @@ function MeetingRow({ meeting }: { meeting: Meeting }) {
             onClick={() => outcome.mutate({ id: meeting.id, status: "no_show" })}
           >
             <UserX className="size-3.5" aria-hidden />
-            They did not come
+            {t("noShow")}
           </Button>
         </div>
       ) : null}
@@ -200,25 +198,27 @@ function MeetingRow({ meeting }: { meeting: Meeting }) {
             size="sm"
             loading={cancel.isPending}
             onClick={() => {
-              const reason = window.prompt("Why is it off?") ?? "";
+              const reason = window.prompt(t("whyOff")) ?? "";
               cancel.mutate({ id: meeting.id, reason });
             }}
           >
             <CircleSlash className="size-3.5" aria-hidden />
-            Cancel
+            {t("cancel")}
           </Button>
           <button
             type="button"
             className="text-xs text-fg-subtle underline"
             onClick={() => setOpen((value) => !value)}
           >
-            {open ? "Hide reminders" : "Reminders"}
+            {open ? t("hideReminders") : t("remindersBtn")}
           </button>
         </div>
       ) : null}
 
       {meeting.cancel_reason ? (
-        <p className="mt-2 text-xs text-fg-muted">Reason: {meeting.cancel_reason}</p>
+        <p className="mt-2 text-xs text-fg-muted">
+          {t("reason", { reason: meeting.cancel_reason })}
+        </p>
       ) : null}
       {open ? <Reminders id={meeting.id} /> : null}
     </li>
@@ -226,6 +226,7 @@ function MeetingRow({ meeting }: { meeting: Meeting }) {
 }
 
 function LinkCard({ link }: { link: BookingLink }) {
+  const t = useTranslations("meetings");
   const [copied, setCopied] = React.useState(false);
 
   async function copy() {
@@ -254,7 +255,7 @@ function LinkCard({ link }: { link: BookingLink }) {
           ) : (
             <Copy className="size-3.5" aria-hidden />
           )}
-          {copied ? "Copied" : "Copy link"}
+          {copied ? t("copied") : t("copyLink")}
         </Button>
       </div>
 
@@ -266,7 +267,7 @@ function LinkCard({ link }: { link: BookingLink }) {
           <>
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-positive" aria-hidden />
             <span className="text-fg-muted">
-              Times are checked against {link.calendar_provider}.
+              {t("checkedAgainst", { provider: link.calendar_provider ?? "" })}
             </span>
           </>
         ) : (
@@ -275,10 +276,7 @@ function LinkCard({ link }: { link: BookingLink }) {
               className="mt-0.5 size-3.5 shrink-0 text-fg-subtle"
               aria-hidden
             />
-            <span className="text-fg-subtle">
-              Your stated hours only. No calendar is checked, so a time may already be
-              taken.
-            </span>
+            <span className="text-fg-subtle">{t("statedOnly")}</span>
           </>
         )}
       </p>
@@ -287,6 +285,7 @@ function LinkCard({ link }: { link: BookingLink }) {
 }
 
 export default function MeetingsPage() {
+  const t = useTranslations("meetings");
   const [mine, setMine] = React.useState(false);
   const { meetings, total, isLoading } = useMeetings({ mine });
   const { links } = useBookingLinks();
@@ -308,47 +307,40 @@ export default function MeetingsPage() {
     <div className="mx-auto w-full max-w-5xl px-4 py-8">
       <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-fg">Meetings</h1>
-          <p className="mt-1 text-sm text-fg-subtle">
-            Booked conversations. Nothing here is marked as held by a clock — somebody
-            says so.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+          <p className="mt-1 text-sm text-fg-subtle">{t("intro")}</p>
         </div>
         <Button
           variant={mine ? "secondary" : "ghost"}
           size="sm"
           onClick={() => setMine((value) => !value)}
         >
-          {mine ? "Showing mine" : "Show only mine"}
+          {mine ? t("showingMine") : t("showMine")}
         </Button>
       </header>
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         <StatTile
-          label="Need an answer"
+          label={t("needAnswer")}
           value={String(needsOutcome.length)}
-          hint="Finished meetings nobody has marked yet"
+          hint={t("needAnswerHint")}
         />
         <StatTile
-          label="Coming up"
+          label={t("comingUp")}
           value={String(upcoming.length)}
-          hint="Still scheduled"
+          hint={t("comingUpHint")}
         />
         <StatTile
-          label="Show rate"
-          value={known > 0 ? `${Math.round((held / known) * 100)}%` : "not measured"}
-          hint={
-            known > 0
-              ? `${held} of ${known} answered meetings were held`
-              : "No finished meeting has been marked yet, so there is nothing to divide"
-          }
+          label={t("showRate")}
+          value={known > 0 ? `${Math.round((held / known) * 100)}%` : t("notMeasured")}
+          hint={known > 0 ? t("showRateHint", { held, known }) : t("showRateNone")}
         />
       </div>
 
       {needsOutcome.length > 0 ? (
         <Card className="mb-5 border-signal-warm/40">
           <CardHeader>
-            <CardTitle>Did these happen?</CardTitle>
+            <CardTitle>{t("didThese")}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <ul>
@@ -363,20 +355,14 @@ export default function MeetingsPage() {
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
         <Card>
           <CardHeader>
-            <CardTitle>Everything else</CardTitle>
+            <CardTitle>{t("everythingElse")}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             {isLoading ? (
               <div className="m-4 h-40 animate-pulse rounded-lg bg-bg-subtle" aria-busy />
             ) : total === 0 ? (
               <div className="p-4">
-                <EmptyState
-                  title="No meetings yet"
-                  description={
-                    "Share a booking link and the meetings appear here, attached to the " +
-                    "deal and the conversation they came from."
-                  }
-                />
+                <EmptyState title={t("emptyTitle")} description={t("emptyBody")} />
               </div>
             ) : (
               <ul>
@@ -391,13 +377,11 @@ export default function MeetingsPage() {
         <div className="space-y-5">
           <Card>
             <CardHeader>
-              <CardTitle>Booking links</CardTitle>
+              <CardTitle>{t("bookingLinks")}</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
               {links.length === 0 ? (
-                <p className="text-sm text-fg-subtle">
-                  No links yet. One gives people a page where they can pick a time.
-                </p>
+                <p className="text-sm text-fg-subtle">{t("noLinks")}</p>
               ) : (
                 <ul className="space-y-2">
                   {links.map((link) => (
@@ -413,7 +397,7 @@ export default function MeetingsPage() {
           {blockedProviders.length > 0 ? (
             <Card>
               <CardHeader>
-                <CardTitle>Not connectable yet</CardTitle>
+                <CardTitle>{t("notConnectable")}</CardTitle>
               </CardHeader>
               <CardContent className="space-y-3 pt-0">
                 {/* Named rather than hidden or shown as a button that
@@ -435,10 +419,7 @@ export default function MeetingsPage() {
           <Card>
             <CardContent className="flex items-start gap-2 p-4 text-xs text-fg-subtle">
               <CalendarCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              <span>
-                A meeting records whether a calendar was checked when it was booked. Where
-                none was, the times rested on stated hours.
-              </span>
+              <span>{t("note")}</span>
             </CardContent>
           </Card>
         </div>

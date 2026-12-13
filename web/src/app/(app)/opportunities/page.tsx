@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckCircle2, CircleSlash, History, Search, Tag } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -32,26 +33,27 @@ import { cn, formatMoneyMinor } from "@/lib/utils";
  * which only ever happens on the first entry, when a reply opened the deal.
  */
 
-function when(value: string | null): string {
+function when(value: string | null, locale: string): string {
   if (!value) return "-";
-  return new Date(value).toLocaleDateString(undefined, {
+  return new Date(value).toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",
   });
 }
 
-function value(opportunity: Opportunity): string {
-  if (opportunity.value_minor === null) return "not sized";
+function value(opportunity: Opportunity, notSized: string): string {
+  if (opportunity.value_minor === null) return notSized;
   return formatMoneyMinor(opportunity.value_minor, opportunity.currency);
 }
 
 function StateBadge({ opportunity }: { opportunity: Opportunity }) {
+  const t = useTranslations("opportunitiesPage");
   if (opportunity.is_won) {
     return (
       <Badge tone="positive">
         <CheckCircle2 className="size-3" aria-hidden />
-        Won
+        {t("won")}
       </Badge>
     );
   }
@@ -59,7 +61,7 @@ function StateBadge({ opportunity }: { opportunity: Opportunity }) {
     return (
       <Badge tone="cold">
         <CircleSlash className="size-3" aria-hidden />
-        Lost
+        {t("lost")}
       </Badge>
     );
   }
@@ -72,13 +74,15 @@ function StateBadge({ opportunity }: { opportunity: Opportunity }) {
 }
 
 function History_({ id }: { id: string }) {
+  const t = useTranslations("opportunitiesPage");
+  const locale = useLocale();
   const history = useOpportunityHistory(id);
 
   if (history.isLoading) {
     return <div className="h-20 animate-pulse rounded-lg bg-bg-subtle" aria-busy />;
   }
   if (!history.data?.length) {
-    return <p className="text-sm text-fg-subtle">No moves recorded.</p>;
+    return <p className="text-sm text-fg-subtle">{t("noMoves")}</p>;
   }
 
   return (
@@ -86,15 +90,15 @@ function History_({ id }: { id: string }) {
       {history.data.map((move) => (
         <li key={move.id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
           <span className="text-fg">
-            {move.from_stage_name ? `${move.from_stage_name} → ` : "Opened in "}
+            {move.from_stage_name ? `${move.from_stage_name} → ` : `${t("openedIn")} `}
             <span className="font-medium">{move.to_stage_name}</span>
           </span>
           <span className="text-xs text-fg-subtle">
-            {when(move.at)} ·{" "}
+            {when(move.at, locale)} ·{" "}
             {move.by_email ?? (
               // Null is a machine, and the only machine path is a reply
               // opening the deal. Worth naming rather than showing a blank.
-              <span title="A reply opened this deal">automatically</span>
+              <span title={t("autoTitle")}>{t("automatically")}</span>
             )}
           </span>
           {move.note ? (
@@ -107,6 +111,8 @@ function History_({ id }: { id: string }) {
 }
 
 export default function OpportunitiesPage() {
+  const t = useTranslations("opportunitiesPage");
+  const locale = useLocale();
   const pipeline = useDefaultPipeline();
   const [stage, setStage] = React.useState<string>();
   const [open, setOpen] = React.useState<boolean | undefined>(true);
@@ -126,10 +132,8 @@ export default function OpportunitiesPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-8">
       <header className="mb-5">
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">Opportunities</h1>
-        <p className="mt-1 text-sm text-fg-subtle">
-          Every deal, with how it got where it is. {total} shown.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+        <p className="mt-1 text-sm text-fg-subtle">{t("intro", { total })}</p>
       </header>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -143,9 +147,9 @@ export default function OpportunitiesPage() {
           <Input
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
-            placeholder="Company, person or title"
+            placeholder={t("searchPlaceholder")}
             className="w-56"
-            aria-label="Search opportunities"
+            aria-label={t("searchAria")}
           />
           <Button type="submit" variant="ghost" size="sm">
             <Search className="size-4" aria-hidden />
@@ -155,9 +159,9 @@ export default function OpportunitiesPage() {
         <span className="mx-1 h-5 w-px bg-border" aria-hidden />
 
         {[
-          { label: "Open", value: true },
-          { label: "Closed", value: false },
-          { label: "All", value: undefined },
+          { label: t("open"), value: true },
+          { label: t("closed"), value: false },
+          { label: t("all"), value: undefined },
         ].map((option) => (
           <button
             key={option.label}
@@ -178,13 +182,13 @@ export default function OpportunitiesPage() {
           value={stage ?? ""}
           onChange={(event) => setStage(event.target.value || undefined)}
           className="rounded-full border border-border bg-surface px-3 py-1 text-xs text-fg-muted"
-          aria-label="Filter by stage"
+          aria-label={t("filterStage")}
         >
-          <option value="">Any stage</option>
+          <option value="">{t("anyStage")}</option>
           {stages.map((item) => (
             <option key={item.id} value={item.id}>
               {item.name}
-              {item.counts_as_qualified ? " (qualified)" : ""}
+              {item.counts_as_qualified ? t("qualifiedSuffix") : ""}
             </option>
           ))}
         </select>
@@ -194,12 +198,8 @@ export default function OpportunitiesPage() {
         <div className="h-64 animate-pulse rounded-xl bg-bg-subtle" aria-busy />
       ) : total === 0 ? (
         <EmptyState
-          title={search || stage ? "Nothing matches that" : "No deals yet"}
-          description={
-            search || stage
-              ? "Clear the filters to see the rest."
-              : "A deal appears when somebody replies to a campaign, or when you add one by hand."
-          }
+          title={search || stage ? t("noMatch") : t("emptyTitle")}
+          description={search || stage ? t("clearFilters") : t("emptyBody")}
         />
       ) : (
         <Card>
@@ -207,11 +207,11 @@ export default function OpportunitiesPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs text-fg-subtle">
-                  <th className="px-4 py-2.5 font-medium">Deal</th>
-                  <th className="px-4 py-2.5 font-medium">Stage</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Value</th>
-                  <th className="px-4 py-2.5 font-medium">Owner</th>
-                  <th className="px-4 py-2.5 font-medium">Last activity</th>
+                  <th className="px-4 py-2.5 font-medium">{t("colDeal")}</th>
+                  <th className="px-4 py-2.5 font-medium">{t("colStage")}</th>
+                  <th className="px-4 py-2.5 text-right font-medium">{t("colValue")}</th>
+                  <th className="px-4 py-2.5 font-medium">{t("colOwner")}</th>
+                  <th className="px-4 py-2.5 font-medium">{t("colActivity")}</th>
                   <th className="px-4 py-2.5" />
                 </tr>
               </thead>
@@ -224,7 +224,7 @@ export default function OpportunitiesPage() {
                         <p className="text-xs text-fg-subtle">
                           {opportunity.person_name ||
                             opportunity.person_email ||
-                            "no contact"}
+                            t("noContact")}
                           {opportunity.campaign_name
                             ? ` · ${opportunity.campaign_name}`
                             : ""}
@@ -239,7 +239,9 @@ export default function OpportunitiesPage() {
                         !opportunity.is_qualified_now &&
                         opportunity.is_open ? (
                           <p className="mt-1 text-[11px] text-fg-subtle">
-                            was qualified {when(opportunity.qualified_at)}
+                            {t("wasQualified", {
+                              date: when(opportunity.qualified_at, locale),
+                            })}
                           </p>
                         ) : null}
                       </td>
@@ -249,13 +251,13 @@ export default function OpportunitiesPage() {
                           opportunity.value_minor === null ? "text-fg-subtle" : "text-fg",
                         )}
                       >
-                        {value(opportunity)}
+                        {value(opportunity, t("notSized"))}
                       </td>
                       <td className="px-4 py-3 text-xs text-fg-muted">
-                        {opportunity.owner_email ?? "unassigned"}
+                        {opportunity.owner_email ?? t("unassigned")}
                       </td>
                       <td className="px-4 py-3 text-xs text-fg-muted">
-                        {when(opportunity.last_activity_at)}
+                        {when(opportunity.last_activity_at, locale)}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <Button
@@ -268,7 +270,7 @@ export default function OpportunitiesPage() {
                           }
                         >
                           <History className="size-3.5" aria-hidden />
-                          History
+                          {t("history")}
                         </Button>
                       </td>
                     </tr>
@@ -278,12 +280,12 @@ export default function OpportunitiesPage() {
                           <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
                             <div>
                               <p className="mb-2 text-xs font-medium uppercase tracking-wider text-fg-subtle">
-                                How it got here
+                                {t("howItGotHere")}
                               </p>
                               <History_ id={opportunity.id} />
                               {opportunity.close_reason ? (
                                 <p className="mt-3 text-sm text-fg">
-                                  <span className="text-fg-subtle">Reason: </span>
+                                  <span className="text-fg-subtle">{t("reason")} </span>
                                   {opportunity.close_reason}
                                 </p>
                               ) : null}
@@ -299,7 +301,7 @@ export default function OpportunitiesPage() {
                                   }
                                 >
                                   <CheckCircle2 className="size-3.5" aria-hidden />
-                                  Won
+                                  {t("won")}
                                 </Button>
                                 <Button
                                   variant="ghost"
@@ -309,8 +311,7 @@ export default function OpportunitiesPage() {
                                     // Asked for rather than required. A
                                     // mandatory field here produces four
                                     // hundred rows reading "n/a".
-                                    const reason =
-                                      window.prompt("Why was it lost?") ?? "";
+                                    const reason = window.prompt(t("whyLost")) ?? "";
                                     closeDeal.mutate({
                                       id: opportunity.id,
                                       won: false,
@@ -319,7 +320,7 @@ export default function OpportunitiesPage() {
                                   }}
                                 >
                                   <CircleSlash className="size-3.5" aria-hidden />
-                                  Lost
+                                  {t("lost")}
                                 </Button>
                               </div>
                             ) : null}
@@ -337,26 +338,21 @@ export default function OpportunitiesPage() {
 
       <Card className="mt-5">
         <CardHeader>
-          <CardTitle>What counts as qualified</CardTitle>
+          <CardTitle>{t("qualifiedCardTitle")}</CardTitle>
         </CardHeader>
         <CardContent className="pt-0 text-sm text-fg-subtle">
           {pipeline.data?.qualifies_anywhere ? (
             <p>
-              Deals in{" "}
-              <span className="text-fg">
-                {stages
+              {t.rich("qualifiedStages", {
+                stages: stages
                   .filter((item) => item.counts_as_qualified)
                   .map((item) => item.name)
-                  .join(", ")}
-              </span>
-              . The stage decides, not its name - rename them freely and the count follows
-              the flag.
+                  .join(", "),
+                b: (chunks) => <span className="text-fg">{chunks}</span>,
+              })}
             </p>
           ) : (
-            <p>
-              No stage in this pipeline is marked as qualifying, so the qualified count
-              has no source and is reported as unavailable rather than as zero.
-            </p>
+            <p>{t("qualifiedNone")}</p>
           )}
         </CardContent>
       </Card>
