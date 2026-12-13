@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { RecordPayment } from "@/components/revenue/record-payment";
 import { StatTile } from "@/components/ui/stat-tile";
 import type { Deal } from "@/lib/api/types";
 import { useChurnCustomer, useCustomers, useDeals } from "@/lib/hooks/use-revenue";
@@ -40,22 +41,36 @@ function money(items: { currency: string; minor: number }[]): string {
 }
 
 function DealLine({ deal }: { deal: Deal }) {
+  const [adding, setAdding] = React.useState(false);
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-      <span className="text-fg-muted">
-        {deal.name}
-        <span className="text-fg-subtle"> · {deal.kind}</span>
-        {deal.campaign_name ? (
-          <span className="text-fg-subtle"> · {deal.campaign_name}</span>
-        ) : null}
-      </span>
-      <span className="tabular text-fg">
-        {formatMoneyMinor(deal.amount_minor, deal.currency)}
-        <span className="text-fg-subtle">
-          {" "}
-          contracted · {money(deal.recognised)} received
+    <li className="text-xs">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <span className="text-fg-muted">
+          {deal.name}
+          <span className="text-fg-subtle"> · {deal.kind}</span>
+          {deal.campaign_name ? (
+            <span className="text-fg-subtle"> · {deal.campaign_name}</span>
+          ) : null}
         </span>
-      </span>
+        <span className="tabular text-fg">
+          {formatMoneyMinor(deal.amount_minor, deal.currency)}
+          <span className="text-fg-subtle">
+            {" "}
+            contracted · {money(deal.recognised)} received
+          </span>
+          {!adding ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-2"
+              onClick={() => setAdding(true)}
+            >
+              Record payment
+            </Button>
+          ) : null}
+        </span>
+      </div>
+      {adding ? <RecordPayment deal={deal} onDone={() => setAdding(false)} /> : null}
     </li>
   );
 }
