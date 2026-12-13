@@ -1157,5 +1157,72 @@
     "connected": "Connected {message}.",
     "notSetUp": "Sign-in is not set up on this deployment yet. Until it is, use the “Any SMTP server” option with an app password.",
     "connect": "Connect {name}"
+  },
+  "agent": {
+    "mode": {
+      "manual": "Manual",
+      "copilot": "Copilot",
+      "autopilot": "Autopilot"
+    },
+    "short": {
+      "manual": "Advice only",
+      "copilot": "Drafts for you to approve",
+      "autopilot": "Not available yet"
+    },
+    "nextAction": {
+      "reply": "Reply",
+      "answer_question": "Answer their question",
+      "propose_time": "Suggest a time",
+      "reroute": "Pass to the right person",
+      "wait": "Wait",
+      "close": "Close it",
+      "needs_a_human": "Needs you"
+    },
+    "title": "AI Sales Agent",
+    "intro": "The agent reads each reply, says what the person wants, suggests what to do next, and writes a draft for you. You read it, change it and send it yourself. It never sends anything on its own.",
+    "modeAria": "Agent mode",
+    "inUse": "In use",
+    "locked": "Locked",
+    "manualTitle": "Manual: advice only",
+    "manualBody": "Every reply is read and labelled, and each thread gets a summary and a suggested next step. Nothing is drafted for you. This is what you get on any thread before you press “Write a brief” in the inbox.",
+    "copilotTitle": "Copilot: drafts for you to approve",
+    "copilotBody": "Open a thread in the inbox and ask for a brief. You get a summary, the next step and a draft reply. The draft is thrown away if it quotes a price, offers a time, mentions an attachment or promises a discount, because you never authorised those. There is no Send button: you copy the draft and send it from your own mailbox.",
+    "autopilotTitle": "Autopilot: not available yet",
+    "autopilotBody": "Autopilot would answer replies without you. We will not switch it on until all six things below exist, because an agent that talks to your customers unchecked can say things you never agreed to. None of them is built yet.",
+    "ready": "Ready",
+    "notBuilt": "Not built",
+    "loading": "Loading…",
+    "waiting": "Waiting for you",
+    "read": "Replies read",
+    "draftsReady": "Drafts ready",
+    "draftsRefused": "Drafts refused",
+    "unsafe": "Unsafe to send",
+    "queueTitle": "Replies waiting for you",
+    "queueEmpty": "No replies are waiting. When somebody answers one of your emails, it appears here.",
+    "noSummary": "No summary yet",
+    "noBrief": "No brief yet",
+    "draftRefused": "Draft refused",
+    "draftReady": "Draft ready",
+    "noDraft": "No draft"
+  },
+  "pitch": {
+    "fit": {
+      "strong": "Good fit",
+      "partial": "Partly a fit",
+      "weak": "Not a fit"
+    },
+    "title": "Pitch a job",
+    "intro": "Paste a job post or a request for help. You get a short reply written in your voice from your services and your own past results, and nothing else. You read it, change it and send it yourself.",
+    "post": "The post",
+    "placeholder": "Paste the whole post here.",
+    "write": "Write my pitch",
+    "uses": "Uses credits. About half a minute.",
+    "company": "Your company",
+    "refused": "A draft was written and thrown away, because it said something you did not tell us: {reason} Try again, or write this one yourself.",
+    "copied": "Copied",
+    "copy": "Copy",
+    "noGreeting": "No greeting or signature. Add your own.",
+    "proof": "Results quoted, as you wrote them: {results}",
+    "findOut": "Find out before you send"
   }
 }

@@ -1157,5 +1157,72 @@
     "connected": "{message} connecté.",
     "notSetUp": "La connexion n'est pas encore configurée sur ce déploiement. D'ici là, utilisez l'option « N'importe quel serveur SMTP » avec un mot de passe d'application.",
     "connect": "Connecter {name}"
+  },
+  "agent": {
+    "mode": {
+      "manual": "Manuel",
+      "copilot": "Copilote",
+      "autopilot": "Pilote automatique"
+    },
+    "short": {
+      "manual": "Conseils uniquement",
+      "copilot": "Brouillons que vous validez",
+      "autopilot": "Pas encore disponible"
+    },
+    "nextAction": {
+      "reply": "Répondre",
+      "answer_question": "Répondre à sa question",
+      "propose_time": "Proposer un créneau",
+      "reroute": "Transmettre à la bonne personne",
+      "wait": "Attendre",
+      "close": "Clore",
+      "needs_a_human": "Besoin de vous"
+    },
+    "title": "Agent commercial IA",
+    "intro": "L'agent lit chaque réponse, dit ce que la personne veut, suggère la suite à donner et rédige un brouillon pour vous. Vous le lisez, le modifiez et l'envoyez vous-même. Il n'envoie jamais rien de lui-même.",
+    "modeAria": "Mode de l'agent",
+    "inUse": "Utilisé",
+    "locked": "Verrouillé",
+    "manualTitle": "Manuel : conseils uniquement",
+    "manualBody": "Chaque réponse est lue et étiquetée, et chaque conversation reçoit un résumé et une suite suggérée. Aucun brouillon n'est rédigé. C'est ce que vous obtenez sur toute conversation avant d'appuyer sur « Rédiger une synthèse » dans la boîte de réception.",
+    "copilotTitle": "Copilote : brouillons que vous validez",
+    "copilotBody": "Ouvrez une conversation dans la boîte de réception et demandez une synthèse. Vous obtenez un résumé, la suite à donner et un brouillon de réponse. Le brouillon est écarté s'il cite un prix, propose un créneau, mentionne une pièce jointe ou promet une remise, car vous ne l'avez jamais autorisé. Il n'y a pas de bouton Envoyer : vous copiez le brouillon et l'envoyez depuis votre propre boîte.",
+    "autopilotTitle": "Pilote automatique : pas encore disponible",
+    "autopilotBody": "Le pilote automatique répondrait aux réponses sans vous. Nous ne l'activerons pas tant que les six éléments ci-dessous n'existent pas, car un agent qui parle à vos clients sans contrôle peut dire des choses que vous n'avez jamais acceptées. Aucun n'est encore construit.",
+    "ready": "Prêt",
+    "notBuilt": "Pas construit",
+    "loading": "Chargement…",
+    "waiting": "Vous attendent",
+    "read": "Réponses lues",
+    "draftsReady": "Brouillons prêts",
+    "draftsRefused": "Brouillons refusés",
+    "unsafe": "Dangereux à envoyer",
+    "queueTitle": "Réponses qui vous attendent",
+    "queueEmpty": "Aucune réponse n'attend. Quand quelqu'un répond à l'un de vos e-mails, elle apparaît ici.",
+    "noSummary": "Pas encore de résumé",
+    "noBrief": "Pas encore de synthèse",
+    "draftRefused": "Brouillon refusé",
+    "draftReady": "Brouillon prêt",
+    "noDraft": "Pas de brouillon"
+  },
+  "pitch": {
+    "fit": {
+      "strong": "Bonne adéquation",
+      "partial": "Adéquation partielle",
+      "weak": "Pas adapté"
+    },
+    "title": "Répondre à une offre",
+    "intro": "Collez une offre d'emploi ou une demande d'aide. Vous obtenez une courte réponse écrite dans votre style, à partir de vos services et de vos propres résultats passés, rien d'autre. Vous la lisez, la modifiez et l'envoyez vous-même.",
+    "post": "L'annonce",
+    "placeholder": "Collez ici toute l'annonce.",
+    "write": "Rédiger ma réponse",
+    "uses": "Consomme des crédits. Environ une demi-minute.",
+    "company": "Votre entreprise",
+    "refused": "Un brouillon a été rédigé puis écarté, car il disait quelque chose que vous ne nous aviez pas dit : {reason} Réessayez, ou écrivez celui-ci vous-même.",
+    "copied": "Copié",
+    "copy": "Copier",
+    "noGreeting": "Sans formule d'appel ni signature. Ajoutez les vôtres.",
+    "proof": "Résultats cités, tels que vous les avez écrits : {results}",
+    "findOut": "À vérifier avant d'envoyer"
   }
 }
