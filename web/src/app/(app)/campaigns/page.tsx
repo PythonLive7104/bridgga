@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, Mail, Pause, Send, Square } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";
 
@@ -35,15 +36,6 @@ const STATUS_TONE: Record<CampaignStatus, "hot" | "warm" | "cold" | "neutral"> =
   stopped: "cold",
 };
 
-const STATUS_LABEL: Record<CampaignStatus, string> = {
-  draft: "Draft",
-  scheduled: "Scheduled",
-  running: "Running",
-  paused: "Paused",
-  completed: "Finished",
-  stopped: "Stopped",
-};
-
 const STATUS_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   running: Send,
   paused: Pause,
@@ -51,6 +43,8 @@ const STATUS_ICON: Record<string, React.ComponentType<{ className?: string }>> =
 };
 
 function CampaignRow({ campaign }: { campaign: Campaign }) {
+  const t = useTranslations("campaigns");
+  const ts = useTranslations("campaignStatus");
   const Icon = STATUS_ICON[campaign.status] ?? Mail;
   const blocked = campaign.status === "draft" && campaign.problems.length > 0;
 
@@ -71,22 +65,16 @@ function CampaignRow({ campaign }: { campaign: Campaign }) {
           </div>
           <p className="mt-1 text-sm text-fg-subtle">
             {campaign.enrolled === 0
-              ? "Nobody enrolled yet"
-              : `${campaign.enrolled.toLocaleString()} ${
-                  campaign.enrolled === 1 ? "person" : "people"
-                }`}
+              ? t("nobody")
+              : t("people", { count: campaign.enrolled })}
             {campaign.steps.length > 0
-              ? ` · ${campaign.steps.length} ${
-                  campaign.steps.length === 1 ? "message" : "messages"
-                } in the sequence`
-              : " · no messages written"}
+              ? ` · ${t("messagesInSequence", { count: campaign.steps.length })}`
+              : ` · ${t("noMessages")}`}
           </p>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          <Badge tone={STATUS_TONE[campaign.status]}>
-            {STATUS_LABEL[campaign.status]}
-          </Badge>
+          <Badge tone={STATUS_TONE[campaign.status]}>{ts(campaign.status)}</Badge>
         </div>
       </div>
 
@@ -98,20 +86,23 @@ function CampaignRow({ campaign }: { campaign: Campaign }) {
       ) : null}
 
       {campaign.stop_reason ? (
-        <p className="mt-3 text-sm text-fg-subtle">Stopped: {campaign.stop_reason}</p>
+        <p className="mt-3 text-sm text-fg-subtle">
+          {t("stoppedReason", { reason: campaign.stop_reason })}
+        </p>
       ) : null}
     </Link>
   );
 }
 
 export default function CampaignsPage() {
+  const t = useTranslations("campaigns");
   const { campaigns, isLoading, isError } = useCampaigns();
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8">
       <header className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">Campaigns</h1>
-        <p className="mt-1 text-sm text-fg-subtle">Nothing sends until you approve it.</p>
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+        <p className="mt-1 text-sm text-fg-subtle">{t("subtitle")}</p>
       </header>
 
       {isLoading ? (
@@ -126,20 +117,11 @@ export default function CampaignsPage() {
       ) : isError ? (
         <Card>
           <CardContent>
-            <p className="text-sm text-negative">
-              Could not load campaigns. Refresh to try again.
-            </p>
+            <p className="text-sm text-negative">{t("loadFailed")}</p>
           </CardContent>
         </Card>
       ) : campaigns.length === 0 ? (
-        <EmptyState
-          title="No campaigns yet"
-          description={
-            "A campaign needs an audience, a mailbox to send from, and at " +
-            "least one message. You will see an estimate and any compliance " +
-            "warnings before anything goes out."
-          }
-        />
+        <EmptyState title={t("emptyTitle")} description={t("emptyBody")} />
       ) : (
         <div className="space-y-3">
           {campaigns.map((campaign) => (

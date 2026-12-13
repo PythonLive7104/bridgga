@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, Ban, Check, Clock, Eye, Pause, Send, Square } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import * as React from "react";
 
@@ -43,11 +44,13 @@ import { cn, formatMoneyMinor } from "@/lib/utils";
  * is being approved.
  */
 
-function money(microUsd: number): string {
-  if (microUsd <= 0) return "nothing";
+type Translate = ReturnType<typeof useTranslations>;
+
+function money(microUsd: number, t: Translate): string {
+  if (microUsd <= 0) return t("nothing");
   const dollars = microUsd / 1_000_000;
-  if (dollars < 0.01) return "under a cent";
-  return `about $${dollars.toFixed(2)}`;
+  if (dollars < 0.01) return t("underCent");
+  return t("about", { amount: dollars.toFixed(2) });
 }
 
 function Note({ note }: { note: PreLaunchNote }) {
@@ -76,22 +79,23 @@ function Note({ note }: { note: PreLaunchNote }) {
 }
 
 function Numbers({ panel }: { panel: PreLaunchPanel }) {
+  const t = useTranslations("campaignDetail");
   const rows: Array<[string, string]> = [
-    ["Audience", `${panel.active.toLocaleString()} people`],
-    ["Sequence", `${panel.steps} ${panel.steps === 1 ? "message" : "messages"}`],
-    ["Messages at most", `${panel.max_messages.toLocaleString()} if nobody replies`],
-    ["Sending capacity", `${panel.daily_capacity.toLocaleString()} a day`],
+    [t("audience"), t("audienceValue", { count: panel.active })],
+    [t("sequence"), t("sequenceValue", { count: panel.steps })],
+    [t("atMost"), t("atMostValue", { count: panel.max_messages.toLocaleString() })],
+    [t("capacity"), t("capacityValue", { count: panel.daily_capacity.toLocaleString() })],
     [
-      "Time to reach everybody once",
+      t("timeToReach"),
       panel.days_to_first_pass
-        ? `${panel.days_to_first_pass} ${panel.days_to_first_pass === 1 ? "day" : "days"}`
-        : "not yet known",
+        ? t("days", { count: panel.days_to_first_pass })
+        : t("notKnown"),
     ],
     [
-      "AI cost to write them",
+      t("aiCost"),
       panel.personalized_steps === 0
-        ? "nothing — using your template as written"
-        : money(panel.estimated_ai_cost_micro_usd),
+        ? t("asWritten")
+        : money(panel.estimated_ai_cost_micro_usd, t),
     ],
   ];
 
@@ -118,6 +122,9 @@ function Numbers({ panel }: { panel: PreLaunchPanel }) {
  * serve as diagnostics rather than targets.
  */
 function CampaignAnalytics({ id }: { id: string }) {
+  const t = useTranslations("campaignDetail");
+  const tm = useTranslations("metrics");
+  const label = (tile: AnalyticsTile) => (tm.has(tile.key) ? tm(tile.key) : tile.label);
   const analytics = useCampaignAnalytics(id);
   const data = analytics.data;
 
@@ -127,13 +134,13 @@ function CampaignAnalytics({ id }: { id: string }) {
   if (!data) return null;
 
   const show = (tile: AnalyticsTile) => {
-    if (tile.state === "unavailable") return "not measured";
+    if (tile.state === "unavailable") return t("notMeasured");
     if (tile.amounts.length > 0) {
       return tile.amounts
         .map((item) => formatMoneyMinor(item.minor, item.currency))
         .join(" + ");
     }
-    return tile.value === null ? "not measured" : String(tile.value);
+    return tile.value === null ? t("notMeasured") : String(tile.value);
   };
 
   return (
@@ -142,7 +149,7 @@ function CampaignAnalytics({ id }: { id: string }) {
         {data.headline.map((tile) => (
           <div key={tile.key} className="rounded-lg border border-border p-3">
             <p className="text-xs font-medium tracking-wider text-fg-subtle uppercase">
-              {tile.label}
+              {label(tile)}
             </p>
             <p className="tabular mt-1 text-2xl font-semibold text-fg">{show(tile)}</p>
           </div>
@@ -151,12 +158,12 @@ function CampaignAnalytics({ id }: { id: string }) {
 
       <div>
         <p className="mb-2 text-xs font-medium tracking-wider text-fg-subtle uppercase">
-          Diagnostics
+          {t("diagnostics")}
         </p>
         <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
           {data.diagnostics.map((tile) => (
             <div key={tile.key} className="flex items-baseline gap-1.5">
-              <dt className="text-fg-subtle">{tile.label}</dt>
+              <dt className="text-fg-subtle">{label(tile)}</dt>
               <dd className="tabular text-fg-muted" title={tile.note || undefined}>
                 {show(tile)}
               </dd>
@@ -171,7 +178,7 @@ function CampaignAnalytics({ id }: { id: string }) {
         <div className="space-y-1 border-t border-border pt-3">
           {data.unavailable.map((tile) => (
             <p key={tile.key} className="text-xs text-fg-subtle">
-              <span className="text-fg-muted">{tile.label}:</span> {tile.note}
+              <span className="text-fg-muted">{label(tile)}:</span> {tile.note}
             </p>
           ))}
         </div>
@@ -181,6 +188,8 @@ function CampaignAnalytics({ id }: { id: string }) {
 }
 
 export default function CampaignDetailPage() {
+  const t = useTranslations("campaignDetail");
+  const ts = useTranslations("campaignStatus");
   const params = useParams<{ id: string }>();
   const id = params?.id;
 
@@ -206,7 +215,7 @@ export default function CampaignDetailPage() {
       setError(
         exc instanceof ApiError
           ? exc.fieldErrors.detail?.[0] || exc.message
-          : "Something went wrong.",
+          : t("somethingWrong"),
       );
     }
   }
@@ -223,7 +232,7 @@ export default function CampaignDetailPage() {
   if (campaign.isError || !campaign.data) {
     return (
       <div className="mx-auto w-full max-w-3xl px-4 py-8">
-        <p className="text-sm text-negative">This campaign could not be loaded.</p>
+        <p className="text-sm text-negative">{t("loadFailed")}</p>
       </div>
     );
   }
@@ -241,19 +250,19 @@ export default function CampaignDetailPage() {
           </h1>
           <p className="mt-1 text-sm text-fg-subtle">
             {record.launched_at
-              ? `Launched by ${record.launched_by_email ?? "a teammate"}`
-              : "Not launched yet"}
+              ? t("launchedBy", { who: record.launched_by_email ?? t("teammate") })
+              : t("notLaunched")}
             {record.stop_reason ? ` · ${record.stop_reason}` : ""}
           </p>
         </div>
         <Badge tone={record.status === "running" ? "hot" : "neutral"}>
-          {record.status}
+          {ts.has(record.status) ? ts(record.status) : record.status}
         </Badge>
       </header>
 
       <Card>
         <CardHeader>
-          <CardTitle>Before you launch</CardTitle>
+          <CardTitle>{t("before")}</CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
           {panel.isLoading ? (
@@ -266,8 +275,8 @@ export default function CampaignDetailPage() {
                 <section className="mt-5">
                   <h4 className="mb-2 text-sm font-semibold text-negative">
                     {blocking.length === 1
-                      ? "One thing must be fixed first"
-                      : `${blocking.length} things must be fixed first`}
+                      ? t("fixOne")
+                      : t("fixMany", { count: blocking.length })}
                   </h4>
                   <ul className="space-y-2">
                     {blocking.map((note, index) => (
@@ -280,7 +289,7 @@ export default function CampaignDetailPage() {
               {warnings.length > 0 ? (
                 <section className="mt-5">
                   <h4 className="mb-2 text-sm font-semibold text-fg-muted">
-                    Worth knowing
+                    {t("worth")}
                   </h4>
                   <ul className="space-y-2">
                     {warnings.map((note, index) => (
@@ -293,36 +302,31 @@ export default function CampaignDetailPage() {
               {blocking.length === 0 && warnings.length === 0 ? (
                 <p className="mt-5 flex items-center gap-2 text-sm text-fg-subtle">
                   <Check className="size-4 text-positive" aria-hidden />
-                  Nothing is standing in the way.
+                  {t("clear")}
                 </p>
               ) : null}
             </>
           ) : (
-            <p className="text-sm text-negative">
-              The pre-launch checks could not be run.
-            </p>
+            <p className="text-sm text-negative">{t("checksFailed")}</p>
           )}
         </CardContent>
       </Card>
 
       <Card className="mt-4">
         <CardHeader>
-          <CardTitle>Sample messages</CardTitle>
+          <CardTitle>{t("samples")}</CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
           {!wantSamples ? (
             <div>
-              <p className="text-sm text-fg-subtle">
-                Written for real people on this list, so you can see whether the agent has
-                anything to say about them. Costs a fraction of a cent per sample.
-              </p>
+              <p className="text-sm text-fg-subtle">{t("samplesBody")}</p>
               <Button
                 variant="secondary"
                 className="mt-3"
                 onClick={() => setWantSamples(true)}
               >
                 <Eye className="size-4" aria-hidden />
-                Write three samples
+                {t("writeSamples")}
               </Button>
             </div>
           ) : panel.isFetching ? (
@@ -335,7 +339,7 @@ export default function CampaignDetailPage() {
                   className="rounded-lg border border-border bg-bg-subtle p-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs text-fg-subtle">To {sample.to}</p>
+                    <p className="text-xs text-fg-subtle">{t("to", { to: sample.to })}</p>
                     {sample.variant ? (
                       <Badge tone="neutral">{sample.variant}</Badge>
                     ) : null}
@@ -353,9 +357,7 @@ export default function CampaignDetailPage() {
               ))}
             </ul>
           ) : (
-            <p className="text-sm text-fg-subtle">
-              Nobody is enrolled yet, so there is nothing to write.
-            </p>
+            <p className="text-sm text-fg-subtle">{t("noEnrolled")}</p>
           )}
         </CardContent>
       </Card>
@@ -363,7 +365,7 @@ export default function CampaignDetailPage() {
       {(running || finished) && id ? (
         <Card className="mt-5">
           <CardHeader>
-            <CardTitle>How it is doing</CardTitle>
+            <CardTitle>{t("doing")}</CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
             <CampaignAnalytics id={id} />
@@ -385,7 +387,7 @@ export default function CampaignDetailPage() {
             disabled={!data?.can_launch || launch.isPending}
           >
             <Send className="size-4" aria-hidden />
-            Launch this campaign
+            {t("launch")}
           </Button>
         ) : null}
 
@@ -396,7 +398,7 @@ export default function CampaignDetailPage() {
             loading={pause.isPending}
           >
             <Pause className="size-4" aria-hidden />
-            Pause
+            {t("pause")}
           </Button>
         ) : null}
 
@@ -407,7 +409,7 @@ export default function CampaignDetailPage() {
             loading={stop.isPending}
           >
             <Square className="size-4" aria-hidden />
-            Stop for good
+            {t("stop")}
           </Button>
         ) : null}
       </div>
@@ -415,7 +417,7 @@ export default function CampaignDetailPage() {
       {!running && !finished && data && !data.can_launch ? (
         <p className="mt-3 flex items-start gap-2 text-sm text-fg-subtle">
           <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Launching stays unavailable until the items above are resolved.
+          {t("blockedHint")}
         </p>
       ) : null}
     </div>
