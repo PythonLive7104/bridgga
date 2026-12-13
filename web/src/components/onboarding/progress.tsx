@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import type { OnboardingStep } from "@/lib/api/types";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,9 @@ import { cn } from "@/lib/utils";
  * the minute the customer is deciding whether this works, and an unfinished
  * circle would be the wrong thing to show them.
  */
+
+/** Steps the rail has a translation for; any other falls back to the server's label. */
+const STEP_KEYS = new Set(["website", "analysis", "confirm", "icp", "markets"]);
 
 function Mark({ state }: { state: string }) {
   if (state === "done") {
@@ -65,12 +69,13 @@ export function OnboardingProgress({
   steps: OnboardingStep[];
   current: string;
 }) {
+  const t = useTranslations("onboarding");
   const done = steps.filter((step) => step.state === "done").length;
 
   return (
-    <nav aria-label="Setup progress" className="space-y-3">
+    <nav aria-label={t("rail.label")} className="space-y-3">
       <p className="text-xs font-medium uppercase tracking-[0.12em] text-accent">
-        Step {Math.min(done + 1, steps.length)} of {steps.length}
+        {t("stepOf", { n: Math.min(done + 1, steps.length), total: steps.length })}
       </p>
       <ol className="space-y-2">
         {steps.map((step) => (
@@ -84,7 +89,7 @@ export function OnboardingProgress({
                 )}
                 aria-current={step.key === current ? "step" : undefined}
               >
-                {step.label}
+                {STEP_KEYS.has(step.key) ? t(`rail.${step.key}`) : step.label}
               </p>
               {step.detail ? (
                 <p className="truncate text-xs text-fg-subtle">{step.detail}</p>

@@ -1,21 +1,15 @@
 import type { Metadata } from "next";
-import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages } from "next-intl/server";
 
-import { HtmlLang } from "@/components/layout/html-lang";
+import { IntlShell } from "@/components/layout/intl-shell";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppTopbar } from "@/components/layout/app-topbar";
 
 /** The product is behind a sign-in: nothing here belongs in a search index. */
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default async function AppLayout({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
-  const [locale, messages] = await Promise.all([getLocale(), getMessages()]);
+export default function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <NextIntlClientProvider locale={locale} messages={messages}>
-      <HtmlLang />
+    <IntlShell>
       <div className="flex h-dvh overflow-hidden">
         <div className="hidden lg:block">
           <AppSidebar />
@@ -27,6 +21,6 @@ export default async function AppLayout({
           </main>
         </div>
       </div>
-    </NextIntlClientProvider>
+    </IntlShell>
   );
 }

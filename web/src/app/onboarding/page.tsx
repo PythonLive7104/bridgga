@@ -1,10 +1,12 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as React from "react";
 
 import { Wordmark } from "@/components/brand";
+import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { CreateOrganizationStep } from "@/components/onboarding/create-organization";
 import { OnboardingProgress } from "@/components/onboarding/progress";
 import {
@@ -39,6 +41,7 @@ import { useSession } from "@/lib/hooks/use-session";
  */
 
 export default function OnboardingPage() {
+  const t = useTranslations("onboarding");
   const router = useRouter();
   const { me, isLoading } = useSession();
   const hasOrganization = Boolean(me && me.memberships.length > 0);
@@ -52,7 +55,7 @@ export default function OnboardingPage() {
   }, [state?.completed_at, router]);
 
   if (isLoading) {
-    return <div className="p-10 text-sm text-fg-subtle">Loading…</div>;
+    return <div className="p-10 text-sm text-fg-subtle">{t("loading")}</div>;
   }
 
   async function leave() {
@@ -70,7 +73,10 @@ export default function OnboardingPage() {
 
   return (
     <div className="mx-auto min-h-dvh max-w-5xl px-6 py-12">
-      <Wordmark height={28} priority className="mb-10" />
+      <div className="mb-10 flex items-center justify-between">
+        <Wordmark height={28} priority />
+        <LocaleSwitcher />
+      </div>
 
       <div className="grid gap-10 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <aside>
@@ -78,12 +84,12 @@ export default function OnboardingPage() {
             <OnboardingProgress steps={state.steps} current={current ?? state.current} />
           ) : (
             <p className="text-xs font-medium uppercase tracking-[0.12em] text-accent">
-              Step 1 of 5
+              {t("stepOf", { n: 1, total: 5 })}
             </p>
           )}
           {hasOrganization ? (
             <Button variant="ghost" size="sm" className="mt-6" onClick={leave}>
-              Skip setup
+              {t("skip")}
             </Button>
           ) : null}
         </aside>
@@ -102,15 +108,11 @@ export default function OnboardingPage() {
           ) : (
             <div className="space-y-4">
               <h1 className="text-2xl font-semibold tracking-tight text-fg">
-                That is the setup done
+                {t("done.title")}
               </h1>
-              <p className="text-sm text-fg-muted">
-                Your business is described, your ideal customer is defined and your
-                markets are chosen. Next: the companies that match, and why each one is
-                worth a conversation.
-              </p>
+              <p className="text-sm text-fg-muted">{t("done.body")}</p>
               <Button onClick={leave} loading={finish.isPending}>
-                Go to my dashboard
+                {t("done.go")}
                 <ArrowRight aria-hidden className="size-4" />
               </Button>
             </div>

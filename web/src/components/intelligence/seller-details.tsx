@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -12,41 +13,39 @@ import { cn } from "@/lib/utils";
 
 type Kind = CompanyProfile["seller_kind"];
 
-const KINDS: { id: Kind; name: string; hint: string }[] = [
-  { id: "business", name: "A business", hint: "A company or team" },
-  { id: "freelancer", name: "A freelancer", hint: "One person selling their own work" },
-];
+const KINDS: Kind[] = ["business", "freelancer"];
 
 /** Choose who is selling. Saves straight away. */
 export function SellerKindToggle({ disabled }: { disabled?: boolean }) {
+  const t = useTranslations("seller");
   const { profile, save } = useCompanyProfile();
   if (!profile) return null;
 
   return (
     <div
       role="radiogroup"
-      aria-label="I am selling as"
+      aria-label={t("kindLabel")}
       className="grid gap-2 sm:grid-cols-2"
     >
       {KINDS.map((kind) => (
         <button
-          key={kind.id}
+          key={kind}
           type="button"
           role="radio"
-          aria-checked={profile.seller_kind === kind.id}
+          aria-checked={profile.seller_kind === kind}
           disabled={disabled || save.isPending}
           onClick={() => {
-            if (profile.seller_kind !== kind.id) save.mutate({ seller_kind: kind.id });
+            if (profile.seller_kind !== kind) save.mutate({ seller_kind: kind });
           }}
           className={cn(
             "rounded-lg border p-3 text-left transition-colors",
-            profile.seller_kind === kind.id
+            profile.seller_kind === kind
               ? "border-accent bg-accent-subtle"
               : "border-border bg-bg hover:bg-bg-subtle",
           )}
         >
-          <span className="block text-sm font-medium text-fg">{kind.name}</span>
-          <span className="text-xs text-fg-muted">{kind.hint}</span>
+          <span className="block text-sm font-medium text-fg">{t(kind)}</span>
+          <span className="text-xs text-fg-muted">{t(`${kind}Hint`)}</span>
         </button>
       ))}
     </div>
@@ -62,6 +61,7 @@ export function SellerKindToggle({ disabled }: { disabled?: boolean }) {
  * that claim none.
  */
 export function SellerDetails({ canManage }: { canManage: boolean }) {
+  const t = useTranslations("seller");
   const { profile, save } = useCompanyProfile();
 
   const [services, setServices] = React.useState("");
@@ -95,7 +95,7 @@ export function SellerDetails({ canManage }: { canManage: boolean }) {
         freelancer_proof: proof.filter((entry) => entry.result.trim()),
       },
       {
-        onError: (e) => setError(e instanceof Error ? e.message : "Could not save."),
+        onError: (e) => setError(e instanceof Error ? e.message : t("saveFailed")),
       },
     );
   };
@@ -103,63 +103,53 @@ export function SellerDetails({ canManage }: { canManage: boolean }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Who is selling</CardTitle>
+        <CardTitle>{t("title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
         <SellerKindToggle disabled={!canManage} />
 
         {freelancer ? (
           <form onSubmit={submit} className="space-y-4">
-            <p className="text-sm text-fg-muted">
-              We use this to pick clients who hire freelancers and to write in the first
-              person. Only what you write here is ever quoted.
-            </p>
+            <p className="text-sm text-fg-muted">{t("intro")}</p>
 
             <label className="block space-y-1.5">
-              <span className="text-sm font-medium text-fg">Services you offer</span>
+              <span className="text-sm font-medium text-fg">{t("services")}</span>
               <textarea
                 value={services}
                 onChange={(e) => setServices(e.target.value)}
                 disabled={!canManage}
                 rows={4}
-                placeholder={
-                  "Django development\nAPI integrations\nWebsite performance fixes"
-                }
+                placeholder={t("servicesPlaceholder")}
                 className="w-full rounded-[var(--radius-control)] border border-border bg-bg p-2 text-sm text-fg"
               />
-              <span className="text-xs text-fg-muted">One per line, up to 10.</span>
+              <span className="text-xs text-fg-muted">{t("servicesHint")}</span>
             </label>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <Input
-                label="Your rates"
+                label={t("rates")}
                 value={rate}
                 onChange={(e) => setRate(e.target.value)}
                 disabled={!canManage}
-                placeholder="From $40 an hour, or fixed-price projects"
-                hint="Optional. Quoted as you write it."
+                placeholder={t("ratesPlaceholder")}
+                hint={t("ratesHint")}
               />
               <Input
-                label="Availability"
+                label={t("availability")}
                 value={availability}
                 onChange={(e) => setAvailability(e.target.value)}
                 disabled={!canManage}
-                placeholder="Taking new clients from January"
+                placeholder={t("availabilityPlaceholder")}
               />
             </div>
 
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-fg">
-                Results you can point to
-              </legend>
-              <p className="text-xs text-fg-muted">
-                Real results only, with a link if there is one. Emails will cite these
-                exactly as written and nothing else. Add none, and emails claim none.
-              </p>
+              <legend className="text-sm font-medium text-fg">{t("results")}</legend>
+              <p className="text-xs text-fg-muted">{t("resultsHint")}</p>
               {proof.map((entry, index) => (
                 <div key={index} className="flex flex-wrap items-start gap-2">
                   <input
-                    aria-label={`Result ${index + 1}`}
+                    aria-label={t("result", { n: index + 1 })}
                     value={entry.result}
                     onChange={(e) =>
                       setProof(
@@ -169,11 +159,11 @@ export function SellerDetails({ canManage }: { canManage: boolean }) {
                       )
                     }
                     disabled={!canManage}
-                    placeholder="Cut an invoice parser's runtime from 40s to 6s"
+                    placeholder={t("resultPlaceholder")}
                     className="h-9 min-w-64 flex-1 rounded-[var(--radius-control)] border border-border bg-bg px-2 text-sm text-fg"
                   />
                   <input
-                    aria-label={`Link for result ${index + 1}`}
+                    aria-label={t("resultLink", { n: index + 1 })}
                     value={entry.link}
                     onChange={(e) =>
                       setProof(
@@ -183,13 +173,13 @@ export function SellerDetails({ canManage }: { canManage: boolean }) {
                       )
                     }
                     disabled={!canManage}
-                    placeholder="https:// link (optional)"
+                    placeholder={t("linkPlaceholder")}
                     className="h-9 w-56 rounded-[var(--radius-control)] border border-border bg-bg px-2 text-sm text-fg"
                   />
                   {canManage ? (
                     <button
                       type="button"
-                      aria-label={`Remove result ${index + 1}`}
+                      aria-label={t("removeResult", { n: index + 1 })}
                       onClick={() => setProof(proof.filter((_, i) => i !== index))}
                       className="grid size-9 place-items-center rounded text-fg-muted hover:bg-bg-subtle hover:text-negative"
                     >
@@ -205,7 +195,7 @@ export function SellerDetails({ canManage }: { canManage: boolean }) {
                   size="sm"
                   onClick={() => setProof([...proof, { result: "", link: "" }])}
                 >
-                  <Plus aria-hidden className="size-4" /> Add a result
+                  <Plus aria-hidden className="size-4" /> {t("add")}
                 </Button>
               ) : null}
             </fieldset>
@@ -217,7 +207,7 @@ export function SellerDetails({ canManage }: { canManage: boolean }) {
             ) : null}
             {canManage ? (
               <Button type="submit" loading={save.isPending}>
-                Save
+                {t("save")}
               </Button>
             ) : null}
           </form>

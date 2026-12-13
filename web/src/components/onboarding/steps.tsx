@@ -8,6 +8,7 @@ import {
   Loader2,
   Sparkles,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { SellerKindToggle } from "@/components/intelligence/seller-details";
@@ -66,21 +67,17 @@ export function StepShell({
 /* --------------------------------------------------------------- analysis */
 
 export function AnalysisStep({ onSkip }: { onSkip: () => void }) {
+  const t = useTranslations("onboarding.analysis");
   const { profile, isAnalyzing, analyze } = useCompanyProfile();
   const failed = profile?.status === "failed";
 
   return (
-    <StepShell
-      title="Read my website"
-      description="Bridgga reads your homepage and a few key pages, then describes the business behind them. Everything it concludes is editable on the next screen."
-    >
+    <StepShell title={t("title")} description={t("description")}>
       <div className="space-y-2">
-        <p className="text-sm font-medium text-fg">I am selling as</p>
+        <p className="text-sm font-medium text-fg">{t("sellingAs")}</p>
         <SellerKindToggle />
         {profile?.seller_kind === "freelancer" ? (
-          <p className="text-xs text-fg-muted">
-            Add your services, rates and past results on the Your company page after this step.
-          </p>
+          <p className="text-xs text-fg-muted">{t("freelancerNote")}</p>
         ) : null}
       </div>
 
@@ -88,14 +85,13 @@ export function AnalysisStep({ onSkip }: { onSkip: () => void }) {
         <CardContent className="space-y-3 p-5">
           <p className="flex items-center gap-2 text-sm text-fg">
             <Globe2 aria-hidden className="size-4 text-accent" />
-            {profile?.website || "No website on file"}
+            {profile?.website || t("noWebsite")}
           </p>
 
           {isAnalyzing ? (
             <p className="flex items-center gap-2 text-sm text-fg-muted">
               <Loader2 aria-hidden className="size-4 animate-spin" />
-              Reading the site. This takes up to a minute — it fetches several pages and
-              reads them properly.
+              {t("reading")}
             </p>
           ) : null}
 
@@ -104,25 +100,22 @@ export function AnalysisStep({ onSkip }: { onSkip: () => void }) {
               <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
               {/* The reason, not a generic failure: a refused fetch and an
                   unreachable host call for different things from the reader. */}
-              {profile?.analysis_error || "The site could not be read."}
+              {profile?.analysis_error || t("unreadable")}
             </p>
           ) : null}
 
           {/* Stated before it is spent, every time. */}
-          <p className="text-xs text-fg-subtle">
-            Uses credits. It is the one call everything downstream is built on, so it runs
-            on the strongest model.
-          </p>
+          <p className="text-xs text-fg-subtle">{t("credits")}</p>
         </CardContent>
       </Card>
 
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={() => analyze.mutate(undefined)} loading={isAnalyzing}>
           <Sparkles aria-hidden className="size-4" />
-          {failed ? "Try again" : "Read my website"}
+          {failed ? t("retry") : t("read")}
         </Button>
         <Button variant="ghost" onClick={onSkip}>
-          Skip for now
+          {t("skip")}
         </Button>
       </div>
     </StepShell>
@@ -131,26 +124,21 @@ export function AnalysisStep({ onSkip }: { onSkip: () => void }) {
 
 /* ---------------------------------------------------------------- confirm */
 
-/** The five things section 25 step 3 asks a customer to confirm. */
+/** The five things section 25 step 3 asks a customer to confirm. `id` is the message key. */
 const CONFIRM_FIELDS: {
   key: keyof CompanyProfile;
-  label: string;
-  hint: string;
+  id: "product" | "industry" | "target" | "pricing" | "model";
   list?: boolean;
 }[] = [
-  { key: "products", label: "Product", hint: "What you sell", list: true },
-  { key: "industry", label: "Industry", hint: "The business you are in" },
-  {
-    key: "target_customers",
-    label: "Target market",
-    hint: "The kinds of organisation you serve",
-    list: true,
-  },
-  { key: "pricing_summary", label: "Pricing", hint: "Blank if you do not publish it" },
-  { key: "business_model", label: "Business model", hint: "How you make money" },
+  { key: "products", id: "product", list: true },
+  { key: "industry", id: "industry" },
+  { key: "target_customers", id: "target", list: true },
+  { key: "pricing_summary", id: "pricing" },
+  { key: "business_model", id: "model" },
 ];
 
 export function ConfirmStep({ onSkip }: { onSkip: () => void }) {
+  const t = useTranslations("onboarding.confirm");
   const { profile, save, confirm } = useCompanyProfile();
   const [draft, setDraft] = React.useState<Record<string, string>>({});
 
@@ -183,28 +171,23 @@ export function ConfirmStep({ onSkip }: { onSkip: () => void }) {
   }
 
   return (
-    <StepShell
-      title="Does this describe your business?"
-      description="This is what the site said. Correct anything that is wrong — your version is kept, and re-reading the site later will not overwrite it."
-    >
+    <StepShell title={t("title")} description={t("description")}>
       <Card>
         <CardContent className="space-y-4 p-5">
           {CONFIRM_FIELDS.map((field) => (
             <div key={field.key}>
               <Input
-                label={field.label}
+                label={t(field.id)}
                 value={valueOf(field.key, field.list)}
                 onChange={(event) =>
                   setDraft((current) => ({ ...current, [field.key]: event.target.value }))
                 }
-                placeholder={field.hint}
+                placeholder={t(`${field.id}Hint`)}
               />
               {/* An empty field is a finding, not a gap to fill in. The site
                   publishing no pricing is worth knowing. */}
               {!valueOf(field.key, field.list) ? (
-                <p className="mt-1 text-xs text-fg-subtle">
-                  The site did not say. Leave it blank if that is right.
-                </p>
+                <p className="mt-1 text-xs text-fg-subtle">{t("didNotSay")}</p>
               ) : null}
             </div>
           ))}
@@ -214,10 +197,10 @@ export function ConfirmStep({ onSkip }: { onSkip: () => void }) {
       <div className="flex flex-wrap items-center gap-3">
         <Button onClick={saveAndConfirm} loading={save.isPending || confirm.isPending}>
           <Check aria-hidden className="size-4" />
-          {edited ? "Save and confirm" : "This is right"}
+          {edited ? t("saveConfirm") : t("right")}
         </Button>
         <Button variant="ghost" onClick={onSkip}>
-          Skip for now
+          {t("skip")}
         </Button>
       </div>
     </StepShell>
@@ -227,11 +210,12 @@ export function ConfirmStep({ onSkip }: { onSkip: () => void }) {
 /* -------------------------------------------------------------------- icp */
 
 function IcpSummary({ icp }: { icp: ICP }) {
+  const t = useTranslations("onboarding.icp");
   const rows: [string, string][] = [
-    ["Industries", icp.industries.join(", ")],
-    ["Countries", icp.countries.join(", ")],
-    ["Size", icp.employee_range || icp.business_size],
-    ["Buyer", icp.job_titles.join(", ")],
+    [t("industries"), icp.industries.join(", ")],
+    [t("countries"), icp.countries.join(", ")],
+    [t("size"), icp.employee_range || icp.business_size],
+    [t("buyer"), icp.job_titles.join(", ")],
   ];
 
   return (
@@ -252,7 +236,9 @@ function IcpSummary({ icp }: { icp: ICP }) {
         </dl>
         {icp.pain_signals.length ? (
           <div>
-            <p className="text-xs uppercase tracking-wide text-fg-subtle">Watches for</p>
+            <p className="text-xs uppercase tracking-wide text-fg-subtle">
+              {t("watches")}
+            </p>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {/* The closed vocabulary is the point: each of these is
                   something the signal engine actually detects. */}
@@ -271,33 +257,31 @@ function IcpSummary({ icp }: { icp: ICP }) {
 }
 
 export function IcpStep({ onSkip }: { onSkip: () => void }) {
+  const t = useTranslations("onboarding.icp");
   const { icps, active, generate, activate } = useICPs();
   const draft = active ?? icps[0] ?? null;
 
   return (
-    <StepShell
-      title="Who should you be selling to?"
-      description="Drawn from what your site says you do. Edit it any time on the ICP page — it decides which companies the product goes looking for."
-    >
+    <StepShell title={t("title")} description={t("description")}>
       {draft ? <IcpSummary icp={draft} /> : null}
 
       <div className="flex flex-wrap items-center gap-3">
         {draft && !draft.is_active ? (
           <Button onClick={() => activate.mutate(draft.id)} loading={activate.isPending}>
             <Check aria-hidden className="size-4" />
-            Use this profile
+            {t("use")}
           </Button>
         ) : (
           <Button onClick={() => generate.mutate()} loading={generate.isPending}>
             <Sparkles aria-hidden className="size-4" />
-            {draft ? "Draft another" : "Draft my ideal customer"}
+            {draft ? t("another") : t("draft")}
           </Button>
         )}
         <Button variant="ghost" onClick={onSkip}>
-          Skip for now
+          {t("skip")}
         </Button>
       </div>
-      {!draft ? <p className="text-xs text-fg-subtle">Uses credits.</p> : null}
+      {!draft ? <p className="text-xs text-fg-subtle">{t("credits")}</p> : null}
     </StepShell>
   );
 }
@@ -345,6 +329,7 @@ function MarketRow({
 }
 
 export function MarketsStep({ onFinish }: { onFinish: () => void }) {
+  const t = useTranslations("onboarding.markets");
   const { markets, selected, recommend, select } = useMarkets();
   const [chosen, setChosen] = React.useState<string[] | null>(null);
   const codes = chosen ?? selected.map((market) => market.country.code);
@@ -355,10 +340,7 @@ export function MarketsStep({ onFinish }: { onFinish: () => void }) {
     );
 
   return (
-    <StepShell
-      title="Where should you sell?"
-      description="Ranked for your business against what is known about each market. Pick the ones you want to work — prospect search uses them."
-    >
+    <StepShell title={t("title")} description={t("description")}>
       {markets.length ? (
         <ul className="grid gap-2 sm:grid-cols-2">
           {markets.slice(0, 8).map((market) => (
@@ -373,9 +355,7 @@ export function MarketsStep({ onFinish }: { onFinish: () => void }) {
       ) : (
         <Card>
           <CardContent className="space-y-2 p-5">
-            <p className="text-sm text-fg-muted">
-              Rank the ten launch markets for what you sell. Uses credits.
-            </p>
+            <p className="text-sm text-fg-muted">{t("rankHint")}</p>
           </CardContent>
         </Card>
       )}
@@ -391,16 +371,16 @@ export function MarketsStep({ onFinish }: { onFinish: () => void }) {
             disabled={!codes.length}
           >
             <Check aria-hidden className="size-4" />
-            Use {codes.length} market{codes.length === 1 ? "" : "s"}
+            {t("use", { count: codes.length })}
           </Button>
         ) : (
           <Button onClick={() => recommend.mutate(false)} loading={recommend.isPending}>
             <Sparkles aria-hidden className="size-4" />
-            Rank my markets
+            {t("rank")}
           </Button>
         )}
         <Button variant="ghost" onClick={onFinish}>
-          {markets.length ? "Finish without choosing" : "Skip for now"}
+          {markets.length ? t("finishWithout") : t("skip")}
           <ArrowRight aria-hidden className="size-4" />
         </Button>
       </div>

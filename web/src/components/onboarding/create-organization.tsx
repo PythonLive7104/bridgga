@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRight, Building2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,17 @@ const MARKETS: { code: string; name: string; currency: string }[] = [
 
 const OTHER_CURRENCIES = ["USD", "EUR", "GBP"];
 
+/**
+ * "acme.com" becomes "https://acme.com". The field says to type a bare address
+ * and the server only accepts a full one, so a person following the hint was
+ * turned away with "Enter a valid URL".
+ */
+function withScheme(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed || /^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 /** "https://acme-logistics.com/about" becomes "Acme Logistics". */
 function nameFromWebsite(website: string): string {
   const host = website
@@ -55,6 +67,7 @@ function nameFromWebsite(website: string): string {
 }
 
 export function CreateOrganizationStep({ onCreated }: { onCreated: () => void }) {
+  const t = useTranslations("onboarding.org");
   const createOrganization = useCreateOrganization();
 
   const [website, setWebsite] = React.useState("");
@@ -79,7 +92,7 @@ export function CreateOrganizationStep({ onCreated }: { onCreated: () => void })
         name: effectiveName.trim(),
         country,
         default_currency: currency,
-        website: website.trim(),
+        website: withScheme(website),
       });
       // The wizard moves on to reading the site, where the cost is visible
       // before it is spent.
@@ -95,13 +108,8 @@ export function CreateOrganizationStep({ onCreated }: { onCreated: () => void })
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">
-          Set up your organization
-        </h1>
-        <p className="mt-1 text-sm text-fg-muted">
-          Everything in Bridgga lives inside an organization: your prospects, campaigns,
-          pipeline and billing. You can rename it or add teammates later.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+        <p className="mt-1 text-sm text-fg-muted">{t("intro")}</p>
       </div>
 
       {error ? (
@@ -109,26 +117,26 @@ export function CreateOrganizationStep({ onCreated }: { onCreated: () => void })
           role="alert"
           className="mb-5 rounded-[var(--radius-control)] bg-negative/10 px-3 py-2 text-sm text-negative"
         >
-          {error instanceof Error ? error.message : "That did not work. Try again."}
+          {error instanceof Error ? error.message : t("failed")}
         </p>
       ) : null}
 
       <form className="space-y-5" onSubmit={handleSubmit} noValidate>
         <Input
-          label="Your website"
+          label={t("website")}
           type="url"
           name="website"
           inputMode="url"
           autoFocus
           placeholder="yourcompany.com"
-          hint="We read this to work out what you sell and who buys it."
+          hint={t("websiteHint")}
           value={website}
           error={fieldErrors.website?.[0]}
           onChange={(event) => setWebsite(event.target.value)}
         />
 
         <Input
-          label="Organization name"
+          label={t("name")}
           name="name"
           required
           placeholder="Acme Logistics"
@@ -143,7 +151,7 @@ export function CreateOrganizationStep({ onCreated }: { onCreated: () => void })
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="country" className="text-sm font-medium text-fg">
-              Primary market
+              {t("market")}
             </label>
             <select
               id="country"
@@ -156,16 +164,14 @@ export function CreateOrganizationStep({ onCreated }: { onCreated: () => void })
                   {market.name}
                 </option>
               ))}
-              <option value="">Somewhere else</option>
+              <option value="">{t("elsewhere")}</option>
             </select>
-            <p className="text-xs text-fg-subtle">
-              Where you sell today. We recommend others later.
-            </p>
+            <p className="text-xs text-fg-subtle">{t("marketHint")}</p>
           </div>
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor="currency" className="text-sm font-medium text-fg">
-              Currency
+              {t("currency")}
             </label>
             <select
               id="currency"
@@ -181,7 +187,7 @@ export function CreateOrganizationStep({ onCreated }: { onCreated: () => void })
                 ),
               )}
             </select>
-            <p className="text-xs text-fg-subtle">What you report revenue in.</p>
+            <p className="text-xs text-fg-subtle">{t("currencyHint")}</p>
           </div>
         </div>
 
@@ -192,15 +198,12 @@ export function CreateOrganizationStep({ onCreated }: { onCreated: () => void })
           disabled={!effectiveName.trim()}
         >
           <Building2 aria-hidden className="size-4" />
-          Create organization
+          {t("create")}
           <ArrowRight aria-hidden className="size-4" />
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-xs text-fg-subtle">
-        Next: we read your website and show you what we found, before anything is sent to
-        anyone.
-      </p>
+      <p className="mt-6 text-center text-xs text-fg-subtle">{t("next")}</p>
     </div>
   );
 }

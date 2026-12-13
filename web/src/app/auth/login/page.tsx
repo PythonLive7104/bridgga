@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -22,6 +23,7 @@ import {
 type Stage = "password" | "mfa" | "code-sent";
 
 export default function LoginPage() {
+  const t = useTranslations("auth");
   const router = useRouter();
 
   const [stage, setStage] = React.useState<Stage>("password");
@@ -68,14 +70,14 @@ export default function LoginPage() {
         return;
       }
       if (caught.needsEmailVerification) {
-        setError("Confirm your email address first. Check your inbox for the link.");
+        setError(t("login.verifyFirst"));
         return;
       }
       setFieldErrors(caught.fieldErrors);
       setError(caught.message);
       return;
     }
-    setError("Something went wrong. Please try again.");
+    setError(t("somethingWrong"));
   }
 
   async function run(action: () => Promise<unknown>, onDone?: () => void) {
@@ -95,10 +97,10 @@ export default function LoginPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-fg">Sign in</h1>
-        <p className="mt-1.5 text-sm text-fg-muted">
-          Welcome back. Pick up where your pipeline left off.
-        </p>
+        <h1 className="text-3xl font-semibold tracking-tight text-fg">
+          {t("login.title")}
+        </h1>
+        <p className="mt-1.5 text-sm text-fg-muted">{t("login.subtitle")}</p>
       </div>
 
       <Card>
@@ -121,7 +123,7 @@ export default function LoginPage() {
               }}
             >
               <Input
-                label="Email"
+                label={t("login.email")}
                 type="email"
                 name="email"
                 autoComplete="email"
@@ -131,7 +133,7 @@ export default function LoginPage() {
                 onChange={(event) => setEmail(event.target.value)}
               />
               <PasswordField
-                label="Password"
+                label={t("login.password")}
                 name="password"
                 autoComplete="current-password"
                 required
@@ -140,7 +142,7 @@ export default function LoginPage() {
                 onChange={(event) => setPassword(event.target.value)}
               />
               <Button type="submit" loading={busy} className="w-full">
-                Sign in
+                {t("login.submit")}
               </Button>
             </form>
           ) : null}
@@ -154,18 +156,18 @@ export default function LoginPage() {
               }}
             >
               <Input
-                label="Authentication code"
+                label={t("login.mfaLabel")}
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 autoFocus
                 required
-                hint="Six digits from your authenticator app, or a recovery code."
+                hint={t("login.mfaHint")}
                 value={code}
                 error={fieldErrors.code}
                 onChange={(event) => setCode(event.target.value)}
               />
               <Button type="submit" loading={busy} className="w-full">
-                Verify
+                {t("login.verify")}
               </Button>
             </form>
           ) : null}
@@ -179,18 +181,18 @@ export default function LoginPage() {
               }}
             >
               <Input
-                label="Sign-in code"
+                label={t("login.codeLabel")}
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 autoFocus
                 required
-                hint={`We emailed a code to ${email}.`}
+                hint={t("login.codeHint", { email })}
                 value={code}
                 error={fieldErrors.code}
                 onChange={(event) => setCode(event.target.value)}
               />
               <Button type="submit" loading={busy} className="w-full">
-                Continue
+                {t("login.continue")}
               </Button>
             </form>
           ) : null}
@@ -199,7 +201,7 @@ export default function LoginPage() {
             <>
               <div className="flex items-center gap-3">
                 <span className="h-px flex-1 bg-border" />
-                <span className="text-xs text-fg-subtle">or</span>
+                <span className="text-xs text-fg-subtle">{t("or")}</span>
                 <span className="h-px flex-1 bg-border" />
               </div>
 
@@ -217,7 +219,7 @@ export default function LoginPage() {
                   )
                 }
               >
-                Email me a sign-in code instead
+                {t("login.emailCode")}
               </Button>
             </>
           ) : null}
@@ -226,14 +228,14 @@ export default function LoginPage() {
 
       <div className="space-y-2 text-center text-sm">
         <p className="text-fg-muted">
-          No account?{" "}
+          {t("login.noAccount")}{" "}
           <Link href="/auth/signup" className="font-medium text-accent hover:underline">
-            Create one
+            {t("login.create")}
           </Link>
         </p>
         <p>
           <Link href="/auth/reset-password" className="text-fg-subtle hover:text-fg">
-            Forgot your password?
+            {t("login.forgot")}
           </Link>
         </p>
       </div>

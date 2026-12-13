@@ -3,6 +3,7 @@
 import { Check, MailCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { SocialAuthButtons } from "@/components/layout/social-auth-buttons";
@@ -30,6 +31,7 @@ import { AuthError, primeCsrf, signup } from "@/lib/api/auth";
  */
 
 export default function SignupPage() {
+  const t = useTranslations("auth");
   const router = useRouter();
 
   const [firstName, setFirstName] = React.useState("");
@@ -90,7 +92,7 @@ export default function SignupPage() {
         setError(caught.message);
         return;
       }
-      setError("Something went wrong. Please try again.");
+      setError(t("somethingWrong"));
     } finally {
       setBusy(false);
     }
@@ -103,15 +105,15 @@ export default function SignupPage() {
           <MailCheck aria-hidden className="size-5 text-accent" />
         </div>
         <h1 className="text-xl font-semibold tracking-tight text-fg">
-          Confirm your email
+          {t("signup.confirmTitle")}
         </h1>
         <p className="text-sm text-fg-muted">
-          We sent a confirmation link to <span className="text-fg">{email}</span>. Open it
-          to finish setting up your account.
+          {t.rich("signup.confirmBody", {
+            email,
+            b: (chunks) => <span className="text-fg">{chunks}</span>,
+          })}
         </p>
-        <p className="text-xs text-fg-subtle">
-          Check spam if it has not arrived in a minute or two.
-        </p>
+        <p className="text-xs text-fg-subtle">{t("signup.confirmSpam")}</p>
       </div>
     );
   }
@@ -120,11 +122,9 @@ export default function SignupPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight text-fg">
-          Create your account
+          {t("signup.title")}
         </h1>
-        <p className="mt-1.5 text-sm text-fg-muted">
-          Start with your website. There is no list to upload.
-        </p>
+        <p className="mt-1.5 text-sm text-fg-muted">{t("signup.subtitle")}</p>
       </div>
 
       {error ? (
@@ -143,14 +143,14 @@ export default function SignupPage() {
 
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-border" />
-        <span className="text-xs text-fg-subtle">or use your email</span>
+        <span className="text-xs text-fg-subtle">{t("orEmail")}</span>
         <span className="h-px flex-1 bg-border" />
       </div>
 
       <form className="space-y-4" onSubmit={handleSubmit} noValidate>
         <div className="grid gap-4 sm:grid-cols-2">
           <Input
-            label="First name"
+            label={t("signup.firstName")}
             name="first_name"
             autoComplete="given-name"
             placeholder="Ada"
@@ -158,7 +158,7 @@ export default function SignupPage() {
             onChange={(event) => setFirstName(event.target.value)}
           />
           <Input
-            label="Last name"
+            label={t("signup.lastName")}
             name="last_name"
             autoComplete="family-name"
             placeholder="Lovelace"
@@ -168,7 +168,7 @@ export default function SignupPage() {
         </div>
 
         <Input
-          label="Work email"
+          label={t("signup.email")}
           type="email"
           name="email"
           autoComplete="email"
@@ -180,10 +180,10 @@ export default function SignupPage() {
         />
 
         <PasswordField
-          label="Password"
+          label={t("signup.password")}
           name="password"
           autoComplete="new-password"
-          placeholder="At least 10 characters"
+          placeholder={t("signup.passwordPlaceholder")}
           required
           value={password}
           error={fieldErrors.password}
@@ -192,20 +192,20 @@ export default function SignupPage() {
         />
 
         <PasswordField
-          label="Confirm password"
+          label={t("signup.confirm")}
           name="password_confirmation"
           autoComplete="new-password"
-          placeholder="Re-enter password"
+          placeholder={t("signup.confirmPlaceholder")}
           required
           value={confirmation}
           onBlur={() => setConfirmationTouched(true)}
-          error={mismatch ? "The two passwords do not match." : undefined}
+          error={mismatch ? t("signup.mismatch") : undefined}
           onChange={(event) => setConfirmation(event.target.value)}
           footer={
             confirmation.length > 0 && matches ? (
               <p className="flex items-center gap-1 text-xs text-positive">
                 <Check aria-hidden className="size-3.5" />
-                Passwords match
+                {t("signup.match")}
               </p>
             ) : undefined
           }
@@ -223,27 +223,30 @@ export default function SignupPage() {
             className="mt-0.5 size-4 shrink-0 rounded border-border accent-[var(--accent)]"
           />
           <span>
-            I agree to the{" "}
-            <Link href="/terms" className="text-accent hover:underline">
-              terms
-            </Link>{" "}
-            and{" "}
-            <Link href="/acceptable-use" className="text-accent hover:underline">
-              acceptable use policy
-            </Link>
-            , which prohibit unsolicited bulk messaging.
+            {t.rich("signup.agree", {
+              terms: (chunks) => (
+                <Link href="/terms" className="text-accent hover:underline">
+                  {chunks}
+                </Link>
+              ),
+              aup: (chunks) => (
+                <Link href="/acceptable-use" className="text-accent hover:underline">
+                  {chunks}
+                </Link>
+              ),
+            })}
           </span>
         </label>
 
         <Button type="submit" loading={busy} disabled={!canSubmit} className="w-full">
-          Create account
+          {t("signup.submit")}
         </Button>
       </form>
 
       <p className="text-center text-sm text-fg-muted">
-        Already have an account?{" "}
+        {t("signup.haveAccount")}{" "}
         <Link href="/auth/login" className="font-medium text-accent hover:underline">
-          Sign in
+          {t("signup.signIn")}
         </Link>
       </p>
     </div>
