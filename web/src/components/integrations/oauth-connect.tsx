@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ const NAMES: Record<string, string> = { gmail: "Gmail", microsoft: "Microsoft 36
  * than leaving a gap in the list.
  */
 export function OAuthConnect() {
+  const t = useTranslations("oauthConnect");
   const available = useMailboxOAuth().data;
   const start = useStartMailboxOAuth();
   const [outcome, setOutcome] = useState<{ kind: string; message: string } | null>(null);
@@ -35,22 +37,19 @@ export function OAuthConnect() {
   return (
     <Card>
       <CardContent className="space-y-3 p-4 text-xs text-fg-subtle">
-        <p className="font-medium text-fg-muted">Gmail and Microsoft 365</p>
+        <p className="font-medium text-fg-muted">{t("title")}</p>
         {outcome ? (
           <p
             role={outcome.kind === "error" ? "alert" : "status"}
             className={outcome.kind === "error" ? "text-negative" : "text-positive"}
           >
             {outcome.kind === "error"
-              ? `Could not connect: ${outcome.message}`
-              : `Connected ${outcome.message}.`}
+              ? t("couldNot", { message: outcome.message })
+              : t("connected", { message: outcome.message })}
           </p>
         ) : null}
         {providers.length === 0 ? (
-          <p>
-            Sign-in is not set up on this deployment yet. Until it is, use the
-            &ldquo;Any SMTP server&rdquo; option with an app password.
-          </p>
+          <p>{t("notSetUp")}</p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {providers.map((key) => (
@@ -60,7 +59,7 @@ export function OAuthConnect() {
                 loading={start.isPending}
                 onClick={() => start.mutate(key)}
               >
-                Connect {NAMES[key]}
+                {t("connect", { name: NAMES[key] ?? key })}
               </Button>
             ))}
           </div>

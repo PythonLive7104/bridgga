@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   Wallet,
 } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 
 import { OAuthConnect } from "@/components/integrations/oauth-connect";
@@ -58,13 +59,6 @@ import { cn, formatMoneyMinor } from "@/lib/utils";
  * nobody opens.
  */
 
-const STATUS_LABEL: Record<MailboxStatusName, string> = {
-  pending: "Not verified yet",
-  connected: "Connected",
-  error: "Not working",
-  paused: "Paused",
-};
-
 const STATUS_TONE: Record<
   MailboxStatusName,
   "neutral" | "positive" | "negative" | "cold"
@@ -77,12 +71,12 @@ const STATUS_TONE: Record<
 
 /** Providers that connect with a pasted key. The OAuth two have their own card. */
 const PROVIDERS = [
-  { value: "resend", label: "Resend", hint: "Paste an API key beginning re_" },
-  { value: "sendgrid", label: "SendGrid", hint: "Paste an API key beginning SG." },
-  { value: "postmark", label: "Postmark", hint: "Paste a server token" },
-  { value: "mailgun", label: "Mailgun", hint: "Paste an SMTP password" },
-  { value: "ses", label: "Amazon SES", hint: "Paste SMTP credentials" },
-  { value: "smtp", label: "Any SMTP server", hint: "Host, port, username and password" },
+  { value: "resend", label: "Resend" },
+  { value: "sendgrid", label: "SendGrid" },
+  { value: "postmark", label: "Postmark" },
+  { value: "mailgun", label: "Mailgun" },
+  { value: "ses", label: "Amazon SES" },
+  { value: "smtp", label: "" },
 ];
 
 function DomainRow({ finding }: { finding: DomainFinding }) {
@@ -122,6 +116,7 @@ function DomainRow({ finding }: { finding: DomainFinding }) {
 }
 
 function MailboxCard({ mailbox }: { mailbox: Mailbox }) {
+  const t = useTranslations("integrations");
   const verify = useVerifyMailbox();
   const checkDomain = useCheckDomain();
   const [copied, setCopied] = React.useState(false);
@@ -156,7 +151,9 @@ function MailboxCard({ mailbox }: { mailbox: Mailbox }) {
               {mailbox.send_window_end.slice(0, 5)}
             </p>
           </div>
-          <Badge tone={STATUS_TONE[mailbox.status]}>{STATUS_LABEL[mailbox.status]}</Badge>
+          <Badge tone={STATUS_TONE[mailbox.status]}>
+            {t(`status.${mailbox.status}`)}
+          </Badge>
         </div>
 
         {mailbox.last_error ? (
@@ -167,27 +164,26 @@ function MailboxCard({ mailbox }: { mailbox: Mailbox }) {
             it works, and until it has, the row says so. */}
         {mailbox.status !== "connected" ? (
           <p className="mt-3 flex items-start gap-2 rounded-lg border border-border bg-bg-subtle p-2.5 text-xs text-fg-muted">
-            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />A stored
-            credential is not a working one. Verify it before launching anything —
-            campaigns will not send from a mailbox nothing has proved.
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            {t("notWorking")}
           </p>
         ) : null}
 
         <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs">
           <div className="flex gap-1.5">
-            <dt className="text-fg-subtle">Today</dt>
+            <dt className="text-fg-subtle">{t("today")}</dt>
             <dd className="tabular text-fg-muted">
-              {mailbox.allowance_today} left of {mailbox.daily_limit}
-              {mailbox.is_warming_up ? " (warming up)" : ""}
+              {t("leftOf", { left: mailbox.allowance_today, limit: mailbox.daily_limit })}
+              {mailbox.is_warming_up ? t("warmingUp") : ""}
             </dd>
           </div>
           <div className="flex gap-1.5">
-            <dt className="text-fg-subtle">Sent</dt>
+            <dt className="text-fg-subtle">{t("sent")}</dt>
             <dd className="tabular text-fg-muted">{mailbox.sent_total}</dd>
           </div>
           {mailbox.sent_total > 0 ? (
             <div className="flex gap-1.5">
-              <dt className="text-fg-subtle">Bounced</dt>
+              <dt className="text-fg-subtle">{t("bounced")}</dt>
               <dd className="tabular text-fg-muted">
                 {(mailbox.bounce_rate * 100).toFixed(1)}%
               </dd>
@@ -205,7 +201,7 @@ function MailboxCard({ mailbox }: { mailbox: Mailbox }) {
         {findings.length > 0 ? (
           <div className="mt-3 border-t border-border pt-3">
             <p className="mb-1 text-xs font-medium tracking-wider text-fg-subtle uppercase">
-              Sending domain
+              {t("sendingDomain")}
             </p>
             <ul>
               {findings.map((finding) => (
@@ -218,7 +214,7 @@ function MailboxCard({ mailbox }: { mailbox: Mailbox }) {
         {mailbox.webhook_url ? (
           <div className="mt-3 border-t border-border pt-3">
             <p className="mb-1 text-xs font-medium tracking-wider text-fg-subtle uppercase">
-              Webhook
+              {t("webhook")}
             </p>
             <div className="flex items-center gap-2">
               <code className="min-w-0 flex-1 truncate rounded bg-bg-subtle px-2 py-1 text-[11px] text-fg-muted">
@@ -230,14 +226,12 @@ function MailboxCard({ mailbox }: { mailbox: Mailbox }) {
                 ) : (
                   <Copy className="size-3.5" aria-hidden />
                 )}
-                {copied ? "Copied" : "Copy"}
+                {copied ? t("copied") : t("copy")}
               </Button>
             </div>
             <p className="mt-1 text-xs text-fg-subtle">
-              Paste this into your provider so replies and bounces reach the inbox.
-              {!mailbox.has_webhook_secret
-                ? " Add the signing secret the provider shows you — an unsigned webhook is refused."
-                : ""}
+              {t("webhookHint")}
+              {!mailbox.has_webhook_secret ? t("webhookSecret") : ""}
             </p>
           </div>
         ) : null}
@@ -250,7 +244,7 @@ function MailboxCard({ mailbox }: { mailbox: Mailbox }) {
             onClick={() => verify.mutate(mailbox.id)}
           >
             <RefreshCw className="size-3.5" aria-hidden />
-            {mailbox.status === "connected" ? "Verify again" : "Verify"}
+            {mailbox.status === "connected" ? t("verifyAgain") : t("verify")}
           </Button>
           <Button
             variant="ghost"
@@ -258,14 +252,12 @@ function MailboxCard({ mailbox }: { mailbox: Mailbox }) {
             loading={checkDomain.isPending}
             onClick={() => checkDomain.mutate(mailbox.id)}
           >
-            Check the domain
+            {t("checkDomain")}
           </Button>
         </div>
 
         {verify.isError ? (
-          <p className="mt-2 text-xs text-negative">
-            That did not work. The credential or the host is wrong — nothing was changed.
-          </p>
+          <p className="mt-2 text-xs text-negative">{t("verifyFailed")}</p>
         ) : null}
       </CardContent>
     </Card>
@@ -273,6 +265,7 @@ function MailboxCard({ mailbox }: { mailbox: Mailbox }) {
 }
 
 function ConnectForm({ onDone }: { onDone: () => void }) {
+  const t = useTranslations("integrations");
   const connect = useConnectMailbox();
   const [provider, setProvider] = React.useState("resend");
   const [email, setEmail] = React.useState("");
@@ -286,12 +279,12 @@ function ConnectForm({ onDone }: { onDone: () => void }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Connect a mailbox</CardTitle>
+        <CardTitle>{t("connectTitle")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 pt-0">
         <div>
           <label className="mb-1 block text-xs text-fg-subtle" htmlFor="provider">
-            Provider
+            {t("provider")}
           </label>
           <select
             id="provider"
@@ -301,21 +294,23 @@ function ConnectForm({ onDone }: { onDone: () => void }) {
           >
             {PROVIDERS.map((item) => (
               <option key={item.value} value={item.value}>
-                {item.label}
+                {item.label || t("anySmtp")}
               </option>
             ))}
           </select>
           {/* Gmail and Microsoft are absent on purpose, and the reason is
               stated below rather than left as a gap in the list. */}
-          <p className="mt-1 text-xs text-fg-subtle">{chosen?.hint}</p>
+          <p className="mt-1 text-xs text-fg-subtle">
+            {chosen ? t(`hint.${chosen.value}`) : null}
+          </p>
         </div>
 
         <Input
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          placeholder="you@yourcompany.com"
+          placeholder={t("emailPlaceholder")}
           type="email"
-          aria-label="The address campaigns send from"
+          aria-label={t("emailAria")}
         />
         {needsHost ? (
           <>
@@ -323,28 +318,25 @@ function ConnectForm({ onDone }: { onDone: () => void }) {
               value={host}
               onChange={(event) => setHost(event.target.value)}
               placeholder="smtp.yourhost.com"
-              aria-label="SMTP host"
+              aria-label={t("smtpHost")}
             />
             <Input
               value={username}
               onChange={(event) => setUsername(event.target.value)}
-              placeholder="SMTP username"
-              aria-label="SMTP username"
+              placeholder={t("smtpUser")}
+              aria-label={t("smtpUser")}
             />
           </>
         ) : null}
         <Input
           value={secret}
           onChange={(event) => setSecret(event.target.value)}
-          placeholder="API key or password"
+          placeholder={t("credPlaceholder")}
           type="password"
-          aria-label="Credential"
+          aria-label={t("credAria")}
         />
 
-        <p className="text-xs text-fg-subtle">
-          Stored encrypted and never shown again. Saving it does not connect the mailbox —
-          the next step proves it works.
-        </p>
+        <p className="text-xs text-fg-subtle">{t("stored")}</p>
 
         <div className="flex gap-2">
           <Button
@@ -362,17 +354,15 @@ function ConnectForm({ onDone }: { onDone: () => void }) {
               )
             }
           >
-            Save and continue
+            {t("saveContinue")}
           </Button>
           <Button variant="ghost" onClick={onDone}>
-            Cancel
+            {t("cancel")}
           </Button>
         </div>
 
         {connect.isError ? (
-          <p className="text-sm text-negative">
-            That could not be saved. Check the address and the credential.
-          </p>
+          <p className="text-sm text-negative">{t("saveFailed")}</p>
         ) : null}
       </CardContent>
     </Card>
@@ -380,6 +370,8 @@ function ConnectForm({ onDone }: { onDone: () => void }) {
 }
 
 function Budget() {
+  const t = useTranslations("integrations");
+  const locale = useLocale();
   const budget = useAIBudget();
   const setBudget = useSetAIBudget();
   const [editing, setEditing] = React.useState(false);
@@ -395,7 +387,7 @@ function Budget() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Wallet className="size-4 text-fg-subtle" aria-hidden />
-          AI budget
+          {t("aiBudget")}
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 pt-0">
@@ -404,8 +396,7 @@ function Budget() {
             <p className="tabular text-2xl font-semibold text-fg">
               {formatMoneyMinor(data.spent_minor, "USD")}
               <span className="text-base font-normal text-fg-subtle">
-                {" "}
-                of {formatMoneyMinor(data.cap_minor ?? 0, "USD")}
+                {t("budgetOf", { cap: formatMoneyMinor(data.cap_minor ?? 0, "USD") })}
               </span>
             </p>
             <div
@@ -424,14 +415,14 @@ function Budget() {
               />
             </div>
             <p className="text-xs text-fg-subtle">
-              Resets{" "}
-              {data.period_end
-                ? new Date(data.period_end).toLocaleDateString(undefined, {
-                    day: "numeric",
-                    month: "long",
-                  })
-                : "next period"}
-              .{" "}
+              {t("resets", {
+                date: data.period_end
+                  ? new Date(data.period_end).toLocaleDateString(locale, {
+                      day: "numeric",
+                      month: "long",
+                    })
+                  : t("nextPeriod"),
+              })}{" "}
               {/* Stated, not hidden: claiming an exact ceiling would be
                      false and the first person to see it exceeded would stop
                      trusting the rest of the page. */}
@@ -439,10 +430,7 @@ function Budget() {
             </p>
           </>
         ) : (
-          <p className="text-sm text-fg-muted">
-            No cap. Every AI feature will run for as long as the bill allows, which is
-            nobody watching it.
-          </p>
+          <p className="text-sm text-fg-muted">{t("noCap")}</p>
         )}
 
         {editing ? (
@@ -451,7 +439,7 @@ function Budget() {
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               placeholder="50.00"
-              aria-label="Budget in dollars"
+              aria-label={t("budgetAria")}
               className="w-28"
             />
             <Button
@@ -464,7 +452,7 @@ function Budget() {
                 )
               }
             >
-              Set
+              {t("set")}
             </Button>
             <Button
               variant="ghost"
@@ -476,23 +464,20 @@ function Budget() {
                 )
               }
             >
-              Remove the cap
+              {t("removeCap")}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setEditing(false)}>
-              Cancel
+              {t("cancel")}
             </Button>
           </div>
         ) : (
           <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-            Change
+            {t("change")}
           </Button>
         )}
 
         {setBudget.isError ? (
-          <p className="text-xs text-negative">
-            That was refused. A budget of zero would stop every AI feature — remove the
-            cap instead if that is what you meant.
-          </p>
+          <p className="text-xs text-negative">{t("budgetRefused")}</p>
         ) : null}
       </CardContent>
     </Card>
@@ -500,6 +485,7 @@ function Budget() {
 }
 
 export default function IntegrationsPage() {
+  const t = useTranslations("integrations");
   const { mailboxes, isLoading } = useMailboxes();
   const [connecting, setConnecting] = React.useState(false);
 
@@ -507,15 +493,13 @@ export default function IntegrationsPage() {
     <div className="mx-auto w-full max-w-4xl px-4 py-8">
       <header className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-fg">Integrations</h1>
-          <p className="mt-1 text-sm text-fg-subtle">
-            The mailbox campaigns send from, and what this workspace may spend on AI.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+          <p className="mt-1 text-sm text-fg-subtle">{t("intro")}</p>
         </div>
         {!connecting ? (
           <Button size="sm" onClick={() => setConnecting(true)}>
             <Plus className="size-4" aria-hidden />
-            Connect a mailbox
+            {t("connectTitle")}
           </Button>
         ) : null}
       </header>
@@ -528,14 +512,10 @@ export default function IntegrationsPage() {
             <div className="h-40 animate-pulse rounded-xl bg-bg-subtle" aria-busy />
           ) : mailboxes.length === 0 && !connecting ? (
             <EmptyState
-              title="No mailbox connected"
-              description={
-                "Campaigns send from your own mailbox, through your own provider, " +
-                "under your own domain. Nothing can be launched until one is " +
-                "connected and verified."
-              }
+              title={t("emptyTitle")}
+              description={t("emptyBody")}
               action={
-                <Button onClick={() => setConnecting(true)}>Connect a mailbox</Button>
+                <Button onClick={() => setConnecting(true)}>{t("connectTitle")}</Button>
               }
             />
           ) : (
