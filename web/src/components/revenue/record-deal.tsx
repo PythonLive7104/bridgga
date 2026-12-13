@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { useSession } from "@/lib/hooks/use-session";
  * conversion this screen makes.
  */
 export function RecordDeal({ opportunity }: { opportunity: Opportunity }) {
+  const t = useTranslations("recordDeal");
   const { organization } = useSession();
   const sign = useSignDeal();
 
@@ -49,7 +51,7 @@ export function RecordDeal({ opportunity }: { opportunity: Opportunity }) {
     >
       <div className="w-36">
         <Input
-          label="Agreed amount"
+          label={t("amount")}
           inputMode="decimal"
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
@@ -58,7 +60,7 @@ export function RecordDeal({ opportunity }: { opportunity: Opportunity }) {
       </div>
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`cur-${opportunity.id}`} className="text-sm font-medium text-fg">
-          Currency
+          {t("currency")}
         </label>
         <select
           id={`cur-${opportunity.id}`}
@@ -74,7 +76,7 @@ export function RecordDeal({ opportunity }: { opportunity: Opportunity }) {
         </select>
       </div>
       <Button type="submit" size="sm" disabled={!valid} loading={sign.isPending}>
-        Record deal
+        {t("submit")}
       </Button>
       {sign.isError ? (
         <p role="alert" className="w-full text-xs text-negative">

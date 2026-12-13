@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircle, HelpCircle, Info, TrendingUp } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +44,7 @@ function money(items: Money[]): string {
 }
 
 function Row({ row, muted }: { row: CampaignRevenue; muted?: boolean }) {
+  const t = useTranslations("revenue");
   return (
     <tr className={cn("border-b border-border last:border-0", muted && "bg-bg-subtle")}>
       <td className="px-4 py-3">
@@ -55,8 +57,7 @@ function Row({ row, muted }: { row: CampaignRevenue; muted?: boolean }) {
           {row.campaign_name}
         </p>
         <p className="text-xs text-fg-subtle">
-          {row.deals} deal{row.deals === 1 ? "" : "s"} · {row.customers} customer
-          {row.customers === 1 ? "" : "s"}
+          {t("dealCount", { deals: row.deals, customers: row.customers })}
         </p>
       </td>
       <td className="tabular px-4 py-3 text-right text-sm font-medium text-fg">
@@ -70,6 +71,7 @@ function Row({ row, muted }: { row: CampaignRevenue; muted?: boolean }) {
 }
 
 export default function RevenuePage() {
+  const t = useTranslations("revenue");
   const report = useRevenueReport();
   const awaiting = useDealsAwaiting();
 
@@ -84,7 +86,7 @@ export default function RevenuePage() {
   if (report.isError || !report.data) {
     return (
       <div className="mx-auto w-full max-w-5xl px-4 py-8">
-        <p className="text-sm text-negative">The revenue report could not be loaded.</p>
+        <p className="text-sm text-negative">{t("loadFailed")}</p>
       </div>
     );
   }
@@ -97,31 +99,29 @@ export default function RevenuePage() {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8">
       <header className="mb-5">
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">Revenue</h1>
-        <p className="mt-1 text-sm text-fg-subtle">
-          Which campaigns are generating money, and which money cannot be traced to one.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+        <p className="mt-1 text-sm text-fg-subtle">{t("subtitle")}</p>
       </header>
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         {/* Money that moved leads. Contract value follows, labelled. */}
         <StatTile
-          label="Money received"
+          label={t("received")}
           value={money(data.totals.recognised)}
-          hint="Payments less refunds"
+          hint={t("receivedHint")}
         />
         <StatTile
-          label="Contracted"
+          label={t("contracted")}
           value={money(data.totals.booked)}
-          hint="Signed, not yet all received — these two are never added"
+          hint={t("contractedHint")}
         />
         <StatTile
-          label="Customers"
+          label={t("customers")}
           value={String(data.customers.active)}
           hint={
             data.customers.churned > 0
-              ? `${data.customers.churned} churned`
-              : "Companies with a signed deal"
+              ? t("churnedHint", { count: data.customers.churned })
+              : t("customersHint")
           }
         />
       </div>
@@ -135,10 +135,7 @@ export default function RevenuePage() {
                 aria-hidden
               />
               <span>
-                {owed.length} won{" "}
-                {owed.length === 1 ? "opportunity has" : "opportunities have"} no deal
-                recorded. Until somebody enters the agreed amount, that revenue is missing
-                from everything on this page.
+                {t(owed.length === 1 ? "owedOne" : "owedMany", { count: owed.length })}
               </span>
             </p>
             <ul className="mt-3 divide-y divide-border">
@@ -159,18 +156,12 @@ export default function RevenuePage() {
       ) : null}
 
       {!hasAnything ? (
-        <EmptyState
-          title="No deals yet"
-          description={
-            "When a won opportunity gets an agreed amount, it appears here attached to " +
-            "the campaign that started the conversation."
-          }
-        />
+        <EmptyState title={t("noDealsTitle")} description={t("noDealsBody")} />
       ) : (
         <Card className="mb-5">
           <CardHeader className="flex-row items-start justify-between gap-3">
             <div>
-              <CardTitle>By campaign</CardTitle>
+              <CardTitle>{t("byCampaign")}</CardTitle>
               {/* Printed, not implied. */}
               <p className="mt-1 text-xs text-fg-subtle">{data.model}</p>
             </div>
@@ -179,9 +170,13 @@ export default function RevenuePage() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-border text-left text-xs text-fg-subtle">
-                  <th className="px-4 py-2.5 font-medium">Campaign</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Received</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Contracted</th>
+                  <th className="px-4 py-2.5 font-medium">{t("campaign")}</th>
+                  <th className="px-4 py-2.5 text-right font-medium">
+                    {t("receivedCol")}
+                  </th>
+                  <th className="px-4 py-2.5 text-right font-medium">
+                    {t("contractedCol")}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -200,9 +195,7 @@ export default function RevenuePage() {
             {!data.accounts_for_everything ? (
               <p className="flex items-start gap-2 border-t border-border px-4 py-3 text-xs text-fg-subtle">
                 <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                Not all of this revenue reaches a campaign. The rest is on its own row
-                above — it is real money and it is not attributable, which is different
-                from being worth nothing.
+                {t("notAllReaches")}
               </p>
             ) : null}
           </CardContent>
@@ -212,10 +205,10 @@ export default function RevenuePage() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            Cost
+            {t("cost")}
             <Badge tone="neutral">
               <HelpCircle className="size-3" aria-hidden />
-              not CAC
+              {t("notCac")}
             </Badge>
           </CardTitle>
         </CardHeader>
@@ -231,7 +224,7 @@ export default function RevenuePage() {
           <dl className="grid gap-4 sm:grid-cols-3">
             <div>
               <dt className="text-xs font-medium uppercase tracking-wider text-fg-subtle">
-                Platform spend
+                {t("platformSpend")}
               </dt>
               <dd className="tabular mt-1 text-xl font-semibold text-fg">
                 {money(data.cost.platform_spend)}
@@ -239,7 +232,7 @@ export default function RevenuePage() {
             </div>
             <div>
               <dt className="text-xs font-medium uppercase tracking-wider text-fg-subtle">
-                Per customer
+                {t("perCustomer")}
               </dt>
               <dd className="tabular mt-1 text-xl font-semibold text-fg">
                 {data.cost.spend_per_customer.length > 0
@@ -247,24 +240,24 @@ export default function RevenuePage() {
                   : // Dividing by zero customers is undefined, and showing
                     // the whole spend as the cost of acquiring nobody is a
                     // number that means nothing.
-                    "no customers yet"}
+                    t("noCustomersYet")}
               </dd>
             </div>
             <div>
               <dt className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-fg-subtle">
                 <TrendingUp className="size-3" aria-hidden />
-                Return on it
+                {t("returnOnIt")}
               </dt>
               <dd className="tabular mt-1 text-xl font-semibold text-fg">
                 {ratios.length > 0
                   ? ratios.map(([code, value]) => `${value}× (${code})`).join(", ")
-                  : "nothing to divide"}
+                  : t("nothingToDivide")}
               </dd>
             </div>
           </dl>
 
           <div>
-            <p className="text-xs font-medium text-fg-muted">What this excludes</p>
+            <p className="text-xs font-medium text-fg-muted">{t("excludes")}</p>
             <ul className="mt-1 list-inside list-disc text-xs text-fg-subtle">
               {data.cost.basis.excludes.map((item) => (
                 <li key={item}>{item}</li>

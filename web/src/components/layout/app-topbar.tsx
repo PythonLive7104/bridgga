@@ -1,7 +1,9 @@
 "use client";
 
 import { Search } from "lucide-react";
+import { useTranslations } from "next-intl";
 
+import { LocaleSwitcher } from "@/components/layout/locale-switcher";
 import { WebsiteSwitcher } from "@/components/layout/website-switcher";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -16,6 +18,7 @@ import { useSession } from "@/lib/hooks/use-session";
  * own, since the server re-verifies membership every time.
  */
 export function AppTopbar() {
+  const t = useTranslations("topbar");
   const { me, organization, role, isLoading } = useSession();
 
   return (
@@ -31,7 +34,7 @@ export function AppTopbar() {
             {role ? <Badge>{role.replace("_", " ")}</Badge> : null}
           </>
         ) : (
-          <span className="text-sm text-fg-muted">No organization selected</span>
+          <span className="text-sm text-fg-muted">{t("noOrganization")}</span>
         )}
       </div>
 
@@ -40,11 +43,12 @@ export function AppTopbar() {
       <div className="ml-auto flex items-center gap-1">
         <button
           type="button"
-          aria-label="Search"
+          aria-label={t("search")}
           className="grid size-9 place-items-center rounded-[var(--radius-control)] text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg"
         >
           <Search className="size-4" />
         </button>
+        <LocaleSwitcher />
         <NotificationBell />
         <ThemeToggle />
         <div

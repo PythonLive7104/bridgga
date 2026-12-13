@@ -19,6 +19,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 
 import { WordmarkLink } from "@/components/brand";
@@ -57,47 +58,47 @@ interface NavGroup {
 const NAV: NavGroup[] = [
   {
     heading: null,
-    items: [{ href: "/dashboard", label: "Overview", icon: LayoutDashboard }],
+    items: [{ href: "/dashboard", label: "overview", icon: LayoutDashboard }],
   },
   {
-    heading: "Find Customers",
+    heading: "findCustomers",
     items: [
       {
         href: "/company-profile",
-        label: "Your company",
+        label: "yourCompany",
         icon: Building2,
         capability: "company_profile.view",
       },
       {
         href: "/prospects",
-        label: "Prospects",
+        label: "prospects",
         icon: Target,
         capability: "prospect.view",
       },
-      { href: "/signals", label: "Signals", icon: Radar, capability: "prospect.view" },
-      { href: "/icp", label: "ICP", icon: Sparkles, capability: "prospect.view" },
-      { href: "/markets", label: "Markets", icon: Globe2, capability: "prospect.view" },
+      { href: "/signals", label: "signals", icon: Radar, capability: "prospect.view" },
+      { href: "/icp", label: "icp", icon: Sparkles, capability: "prospect.view" },
+      { href: "/markets", label: "markets", icon: Globe2, capability: "prospect.view" },
     ],
   },
   {
-    heading: "Engage",
+    heading: "engage",
     items: [
       {
         href: "/campaigns",
-        label: "Campaigns",
+        label: "campaigns",
         icon: Sparkles,
         capability: "campaign.view",
       },
-      { href: "/inbox", label: "Inbox", icon: Inbox, capability: "conversation.view" },
+      { href: "/inbox", label: "inbox", icon: Inbox, capability: "conversation.view" },
       {
         href: "/agent",
-        label: "AI Sales Agent",
+        label: "agent",
         icon: Bot,
         capability: "conversation.view",
       },
       {
         href: "/pitch",
-        label: "Pitch a job",
+        label: "pitch",
         icon: FileText,
         capability: "campaign.manage",
         freelancerOnly: true,
@@ -105,39 +106,39 @@ const NAV: NavGroup[] = [
     ],
   },
   {
-    heading: "Sell",
+    heading: "sell",
     items: [
       {
         href: "/pipeline",
-        label: "Pipeline",
+        label: "pipeline",
         icon: BarChart3,
         capability: "pipeline.view",
       },
       {
         href: "/meetings",
-        label: "Meetings",
+        label: "meetings",
         icon: CalendarCheck,
         capability: "pipeline.view",
       },
       {
         href: "/opportunities",
-        label: "Opportunities",
+        label: "opportunities",
         icon: Trophy,
         capability: "pipeline.view",
       },
       {
         href: "/customers",
-        label: "Customers",
+        label: "customers",
         icon: Users,
         capability: "pipeline.view",
       },
     ],
   },
   {
-    heading: "Analyze",
+    heading: "analyze",
     items: [
-      { href: "/revenue", label: "Revenue", icon: Wallet, capability: "analytics.view" },
-      { href: "/advisor", label: "AI Advisor", icon: Bot, capability: "analytics.view" },
+      { href: "/revenue", label: "revenue", icon: Wallet, capability: "analytics.view" },
+      { href: "/advisor", label: "advisor", icon: Bot, capability: "analytics.view" },
     ],
   },
   {
@@ -145,22 +146,23 @@ const NAV: NavGroup[] = [
     items: [
       {
         href: "/integrations",
-        label: "Integrations",
+        label: "integrations",
         icon: Plug,
         capability: "integration.manage",
       },
       {
         href: "/billing",
-        label: "Billing",
+        label: "billing",
         icon: CreditCard,
         capability: "billing.view",
       },
-      { href: "/settings", label: "Settings", icon: Settings },
+      { href: "/settings", label: "settings", icon: Settings },
     ],
   },
 ];
 
 export function AppSidebar() {
+  const t = useTranslations("nav");
   const pathname = usePathname();
   const { can, isLoading } = useSession();
   // Read, not the hook with its onboarding side effects: this runs on every page.
@@ -173,7 +175,7 @@ export function AppSidebar() {
 
   return (
     <nav
-      aria-label="Main"
+      aria-label={t("main")}
       className="flex h-full w-60 shrink-0 flex-col gap-5 overflow-y-auto border-r border-border bg-bg-subtle px-3 py-4"
     >
       <WordmarkLink href="/dashboard" height={26} className="px-2" />
@@ -199,7 +201,7 @@ export function AppSidebar() {
           >
             {group.heading ? (
               <h2 className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
-                {group.heading}
+                {t(group.heading)}
               </h2>
             ) : null}
 
@@ -220,7 +222,7 @@ export function AppSidebar() {
                   )}
                 >
                   <Icon className="size-4 shrink-0" />
-                  {item.label}
+                  {t(item.label)}
                 </Link>
               );
             })}

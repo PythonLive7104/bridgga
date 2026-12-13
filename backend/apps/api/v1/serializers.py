@@ -83,6 +83,13 @@ class UserSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["id", "email", "date_joined"]
 
+    def validate_locale(self, value: str) -> str:
+        """Only a language the platform is configured for (``LANGUAGES``)."""
+        allowed = {code for code, _ in settings.LANGUAGES}
+        if value not in allowed:
+            raise serializers.ValidationError(f"Choose one of: {', '.join(sorted(allowed))}.")
+        return value
+
 
 class OrganizationSerializer(serializers.ModelSerializer):
     id = serializers.UUIDField(source="public_id", read_only=True)

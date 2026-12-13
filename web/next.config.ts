@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
 
 // Where the Next server forwards /api and /auth-api. Server-side only, and so
 // deliberately not a NEXT_PUBLIC_ variable: in a container this is an internal
@@ -67,4 +68,6 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
+
+export default withNextIntl(nextConfig);

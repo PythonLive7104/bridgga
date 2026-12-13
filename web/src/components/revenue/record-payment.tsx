@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -9,11 +10,7 @@ import { useRecordRevenue } from "@/lib/hooks/use-revenue";
 
 type Kind = "payment" | "invoiced" | "refund";
 
-const KINDS: { value: Kind; label: string }[] = [
-  { value: "payment", label: "Money received" },
-  { value: "invoiced", label: "Invoiced, not yet paid" },
-  { value: "refund", label: "Refund" },
-];
+const KINDS: Kind[] = ["payment", "invoiced", "refund"];
 
 /**
  * Add one line to a deal's ledger.
@@ -27,6 +24,7 @@ const KINDS: { value: Kind; label: string }[] = [
  * deal would never add up to anything, so the form does not offer it.
  */
 export function RecordPayment({ deal, onDone }: { deal: Deal; onDone: () => void }) {
+  const t = useTranslations("recordPayment");
   const record = useRecordRevenue(deal.id);
   const [amount, setAmount] = React.useState("");
   const [kind, setKind] = React.useState<Kind>("payment");
@@ -54,7 +52,7 @@ export function RecordPayment({ deal, onDone }: { deal: Deal; onDone: () => void
     >
       <div className="flex flex-col gap-1.5">
         <label htmlFor={`kind-${deal.id}`} className="text-sm font-medium text-fg">
-          What happened
+          {t("whatHappened")}
         </label>
         <select
           id={`kind-${deal.id}`}
@@ -63,15 +61,15 @@ export function RecordPayment({ deal, onDone }: { deal: Deal; onDone: () => void
           className="h-9 rounded-md border border-border bg-bg px-2 text-sm text-fg"
         >
           {KINDS.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
+            <option key={item} value={item}>
+              {t(item)}
             </option>
           ))}
         </select>
       </div>
       <div className="w-36">
         <Input
-          label={`Amount (${deal.currency})`}
+          label={t("amount", { currency: deal.currency })}
           inputMode="decimal"
           value={amount}
           onChange={(event) => setAmount(event.target.value)}
@@ -79,17 +77,17 @@ export function RecordPayment({ deal, onDone }: { deal: Deal; onDone: () => void
       </div>
       <div className="w-44">
         <Input
-          label="Reference (optional)"
+          label={t("reference")}
           value={reference}
           onChange={(event) => setReference(event.target.value)}
-          placeholder="Invoice or transfer no."
+          placeholder={t("referencePlaceholder")}
         />
       </div>
       <Button type="submit" size="sm" disabled={!valid} loading={record.isPending}>
-        Save
+        {t("save")}
       </Button>
       <Button type="button" size="sm" variant="ghost" onClick={onDone}>
-        Cancel
+        {t("cancel")}
       </Button>
       {record.isError ? (
         <p role="alert" className="w-full text-xs text-negative">

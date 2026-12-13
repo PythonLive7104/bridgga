@@ -1,6 +1,7 @@
 "use client";
 
 import { UserMinus, UserRoundCheck } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,9 +27,9 @@ import { cn, formatMoneyMinor } from "@/lib/utils";
  * both would report a year of hoped-for payments as takings.
  */
 
-function when(value: string | null): string {
+function when(value: string | null, locale: string): string {
   if (!value) return "—";
-  return new Date(value).toLocaleDateString(undefined, {
+  return new Date(value).toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -41,6 +42,8 @@ function money(items: { currency: string; minor: number }[]): string {
 }
 
 function DealLine({ deal }: { deal: Deal }) {
+  const t = useTranslations("customers");
+  const tp = useTranslations("recordPayment");
   const [adding, setAdding] = React.useState(false);
   return (
     <li className="text-xs">
@@ -56,7 +59,7 @@ function DealLine({ deal }: { deal: Deal }) {
           {formatMoneyMinor(deal.amount_minor, deal.currency)}
           <span className="text-fg-subtle">
             {" "}
-            contracted · {money(deal.recognised)} received
+            {t("contractedReceived", { received: money(deal.recognised) })}
           </span>
           {!adding ? (
             <Button
@@ -65,7 +68,7 @@ function DealLine({ deal }: { deal: Deal }) {
               className="ml-2"
               onClick={() => setAdding(true)}
             >
-              Record payment
+              {tp("open")}
             </Button>
           ) : null}
         </span>
@@ -76,6 +79,8 @@ function DealLine({ deal }: { deal: Deal }) {
 }
 
 export default function CustomersPage() {
+  const t = useTranslations("customers");
+  const locale = useLocale();
   const [status, setStatus] = React.useState<string>();
   const { customers, total, isLoading } = useCustomers(status);
   const { deals } = useDeals();
@@ -94,26 +99,20 @@ export default function CustomersPage() {
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8">
       <header className="mb-5">
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">Customers</h1>
-        <p className="mt-1 text-sm text-fg-subtle">
-          Companies that have signed at least one deal. Churned ones stay on the list.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+        <p className="mt-1 text-sm text-fg-subtle">{t("subtitle")}</p>
       </header>
 
       <div className="mb-5 grid gap-3 sm:grid-cols-2">
-        <StatTile label="Active" value={String(active)} hint="Still paying" />
-        <StatTile
-          label="Churned"
-          value={String(churned)}
-          hint="Kept, with the date and the reason — that is what makes retention measurable"
-        />
+        <StatTile label={t("active")} value={String(active)} hint={t("activeHint")} />
+        <StatTile label={t("churned")} value={String(churned)} hint={t("churnedHint")} />
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
         {[
-          { label: "All", value: undefined },
-          { label: "Active", value: "active" },
-          { label: "Churned", value: "churned" },
+          { label: t("all"), value: undefined },
+          { label: t("active"), value: "active" },
+          { label: t("churned"), value: "churned" },
         ].map((option) => (
           <button
             key={option.label}
@@ -134,13 +133,7 @@ export default function CustomersPage() {
       {isLoading ? (
         <div className="h-48 animate-pulse rounded-xl bg-bg-subtle" aria-busy />
       ) : total === 0 ? (
-        <EmptyState
-          title="No customers yet"
-          description={
-            "A company becomes a customer when a deal is signed against it — not when " +
-            "it lands on the board. That is what keeps this list useful for retention."
-          }
-        />
+        <EmptyState title={t("emptyTitle")} description={t("emptyBody")} />
       ) : (
         <ul className="space-y-3">
           {customers.map((customer) => (
@@ -153,9 +146,9 @@ export default function CustomersPage() {
                         {customer.company_name}
                       </p>
                       <p className="mt-0.5 text-xs text-fg-subtle">
-                        Customer since {when(customer.became_customer_on)}
+                        {t("since", { date: when(customer.became_customer_on, locale) })}
                         {customer.churned_on
-                          ? ` · left ${when(customer.churned_on)}`
+                          ? t("left", { date: when(customer.churned_on, locale) })
                           : ""}
                       </p>
                     </div>
@@ -166,7 +159,7 @@ export default function CustomersPage() {
                         ) : (
                           <UserMinus className="size-3" aria-hidden />
                         )}
-                        {customer.is_active ? "Active" : "Churned"}
+                        {customer.is_active ? t("active") : t("churned")}
                       </Badge>
                       {customer.is_active ? (
                         <Button
@@ -174,11 +167,11 @@ export default function CustomersPage() {
                           size="sm"
                           loading={churn.isPending}
                           onClick={() => {
-                            const reason = window.prompt("Why did they leave?") ?? "";
+                            const reason = window.prompt(t("whyLeft")) ?? "";
                             churn.mutate({ id: customer.id, reason });
                           }}
                         >
-                          Mark churned
+                          {t("markChurned")}
                         </Button>
                       ) : null}
                     </div>
@@ -186,7 +179,7 @@ export default function CustomersPage() {
 
                   {customer.churn_reason ? (
                     <p className="mt-2 text-xs text-fg-muted">
-                      Reason: {customer.churn_reason}
+                      {t("reason", { reason: customer.churn_reason })}
                     </p>
                   ) : null}
 
