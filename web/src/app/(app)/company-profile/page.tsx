@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, Globe, Loader2, RefreshCw, ShieldCheck } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 
 import {
@@ -33,41 +34,29 @@ import { useSession } from "@/lib/hooks/use-session";
  *   is the product's actual claim to be trusted (section 58).
  */
 
-const TEXT_FIELDS: {
-  field: CompanyProfileField;
-  label: string;
-  multiline?: boolean;
-  emptyHint?: string;
-}[] = [
-  { field: "company_name", label: "Company name" },
-  { field: "one_line_summary", label: "In one line", multiline: true },
-  { field: "industry", label: "Industry" },
-  { field: "business_model", label: "Business model" },
-  { field: "value_proposition", label: "Value proposition", multiline: true },
-  {
-    field: "pricing_summary",
-    label: "Pricing",
-    multiline: true,
-    emptyHint: "The website publishes no pricing. That is a finding, not a gap.",
-  },
-];
+const TEXT_FIELDS: { field: CompanyProfileField; multiline?: boolean; hint?: boolean }[] =
+  [
+    { field: "company_name" },
+    { field: "one_line_summary", multiline: true },
+    { field: "industry" },
+    { field: "business_model" },
+    { field: "value_proposition", multiline: true },
+    { field: "pricing_summary", multiline: true, hint: true },
+  ];
 
-const LIST_FIELDS: { field: CompanyProfileField; label: string; emptyHint?: string }[] = [
-  { field: "products", label: "Products" },
-  { field: "target_customers", label: "Target customers" },
-  { field: "use_cases", label: "Use cases" },
-  { field: "pain_points_solved", label: "Pain points solved" },
-  { field: "geographies", label: "Geographies" },
-  { field: "buyer_personas", label: "Buyer personas" },
-  {
-    field: "competitors",
-    label: "Competitors",
-    emptyHint:
-      "The website names no competitors. We do not add any from general knowledge.",
-  },
+const LIST_FIELDS: { field: CompanyProfileField; hint?: boolean }[] = [
+  { field: "products" },
+  { field: "target_customers" },
+  { field: "use_cases" },
+  { field: "pain_points_solved" },
+  { field: "geographies" },
+  { field: "buyer_personas" },
+  { field: "competitors", hint: true },
 ];
 
 export default function CompanyProfilePage() {
+  const t = useTranslations("company");
+  const locale = useLocale();
   const { can } = useSession();
   const { profile, isLoading, isAnalyzing, analyze, save, reset, confirm } =
     useCompanyProfile();
@@ -94,16 +83,13 @@ export default function CompanyProfilePage() {
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-fg">Your company</h1>
-          <p className="mt-1 max-w-2xl text-sm text-fg-muted">
-            What we understood from your website. Everything here is editable, and your
-            edits survive the next analysis.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-fg-muted">{t("intro")}</p>
         </div>
         {profile.status === "confirmed" ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-positive/15 px-3 py-1 text-sm text-positive">
             <ShieldCheck aria-hidden className="size-4" />
-            Confirmed
+            {t("confirmed")}
           </span>
         ) : null}
       </header>
@@ -113,14 +99,14 @@ export default function CompanyProfilePage() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Globe aria-hidden className="size-4 text-fg-subtle" />
-            Website
+            {t("website")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-64 flex-1">
               <Input
-                label="Address we read"
+                label={t("address")}
                 value={website}
                 onChange={(event) => setWebsite(event.target.value)}
                 placeholder="yourcompany.com"
@@ -133,7 +119,7 @@ export default function CompanyProfilePage() {
               loading={isAnalyzing}
             >
               <RefreshCw aria-hidden className="size-4" />
-              {profile.last_analyzed_at ? "Re-analyse" : "Analyse"}
+              {profile.last_analyzed_at ? t("reanalyse") : t("analyse")}
             </Button>
           </div>
 
@@ -145,7 +131,7 @@ export default function CompanyProfilePage() {
               className="flex items-center gap-2 text-sm text-fg-muted"
             >
               <Loader2 aria-hidden className="size-4 animate-spin" />
-              Reading your website and the pages it links to. This takes a moment.
+              {t("reading")}
             </p>
           ) : null}
 
@@ -161,14 +147,12 @@ export default function CompanyProfilePage() {
 
           {profile.last_analyzed_at ? (
             <p className="text-xs text-fg-subtle">
-              Last analysed{" "}
+              {t("lastAnalysed")}{" "}
               <time dateTime={profile.last_analyzed_at}>
-                {new Date(profile.last_analyzed_at).toLocaleString()}
+                {new Date(profile.last_analyzed_at).toLocaleString(locale)}
               </time>
               {profile.prompt_pin ? ` · ${profile.prompt_pin}` : null}
-              {editedCount
-                ? ` · ${editedCount} field${editedCount === 1 ? "" : "s"} you edited`
-                : null}
+              {editedCount ? ` · ${t("fieldsEdited", { count: editedCount })}` : null}
             </p>
           ) : null}
         </CardContent>
@@ -180,17 +164,17 @@ export default function CompanyProfilePage() {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>The business</CardTitle>
+              <CardTitle>{t("business")}</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
-              {TEXT_FIELDS.map(({ field, label, multiline, emptyHint }) => (
+              {TEXT_FIELDS.map(({ field, multiline, hint }) => (
                 <EditableText
                   key={field}
-                  label={label}
+                  label={t(`fields.${field}`)}
                   value={profile[field] as string}
                   meta={profile.fields_meta[field]}
                   multiline={multiline}
-                  emptyHint={emptyHint}
+                  emptyHint={hint ? t(`hints.${field}`) : undefined}
                   readOnly={!canManage}
                   isSaving={save.isPending}
                   onSave={(value) => save.mutate({ [field]: value })}
@@ -202,16 +186,16 @@ export default function CompanyProfilePage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Market and offering</CardTitle>
+              <CardTitle>{t("market")}</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
-              {LIST_FIELDS.map(({ field, label, emptyHint }) => (
+              {LIST_FIELDS.map(({ field, hint }) => (
                 <EditableList
                   key={field}
-                  label={label}
+                  label={t(`fields.${field}`)}
                   value={profile[field] as string[]}
                   meta={profile.fields_meta[field]}
-                  emptyHint={emptyHint}
+                  emptyHint={hint ? t(`hints.${field}`) : undefined}
                   readOnly={!canManage}
                   isSaving={save.isPending}
                   onSave={(value) => save.mutate({ [field]: value })}
@@ -225,7 +209,7 @@ export default function CompanyProfilePage() {
         <aside className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Evidence</CardTitle>
+              <CardTitle>{t("evidence")}</CardTitle>
             </CardHeader>
             <CardContent>
               {profile.evidence.length ? (
@@ -241,9 +225,7 @@ export default function CompanyProfilePage() {
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-fg-subtle">
-                  Nothing yet. Every claim above will arrive with the page it came from.
-                </p>
+                <p className="text-sm text-fg-subtle">{t("noEvidence")}</p>
               )}
             </CardContent>
           </Card>
@@ -251,7 +233,7 @@ export default function CompanyProfilePage() {
           {profile.unknowns.length ? (
             <Card>
               <CardHeader>
-                <CardTitle>What the site did not say</CardTitle>
+                <CardTitle>{t("didNotSay")}</CardTitle>
               </CardHeader>
               <CardContent>
                 {/* Shown as prominently as the findings: a gap the customer can
@@ -273,7 +255,7 @@ export default function CompanyProfilePage() {
           {profile.sources.length ? (
             <Card>
               <CardHeader>
-                <CardTitle>Pages read</CardTitle>
+                <CardTitle>{t("pagesRead")}</CardTitle>
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2 text-sm">
@@ -300,16 +282,11 @@ export default function CompanyProfilePage() {
         <Card>
           <CardContent className="flex flex-wrap items-center justify-between gap-4 py-5">
             <div>
-              <p className="text-sm font-medium text-fg">
-                Does this describe your business?
-              </p>
-              <p className="text-sm text-fg-muted">
-                Confirming moves you on to your ideal customer profile. You can keep
-                editing afterwards.
-              </p>
+              <p className="text-sm font-medium text-fg">{t("confirmTitle")}</p>
+              <p className="text-sm text-fg-muted">{t("confirmBody")}</p>
             </div>
             <Button onClick={() => confirm.mutate()} loading={confirm.isPending}>
-              Confirm and continue
+              {t("confirmButton")}
             </Button>
           </CardContent>
         </Card>

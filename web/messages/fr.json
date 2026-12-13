@@ -335,5 +335,58 @@
     "spam": "Spam",
     "angry": "En colère",
     "unclear": "Pas clair"
+  },
+  "company": {
+    "title": "Votre entreprise",
+    "intro": "Ce que nous avons compris de votre site web. Tout ici est modifiable, et vos modifications sont conservées lors de la prochaine analyse.",
+    "confirmed": "Confirmé",
+    "website": "Site web",
+    "address": "Adresse que nous lisons",
+    "reanalyse": "Analyser à nouveau",
+    "analyse": "Analyser",
+    "reading": "Lecture de votre site web et des pages vers lesquelles il renvoie. Cela prend un instant.",
+    "lastAnalysed": "Dernière analyse",
+    "fieldsEdited": "{count, plural, one {# champ modifié par vous} other {# champs modifiés par vous}}",
+    "business": "L’entreprise",
+    "market": "Marché et offre",
+    "evidence": "Preuves",
+    "noEvidence": "Rien pour l’instant. Chaque affirmation ci-dessus arrivera avec la page dont elle provient.",
+    "didNotSay": "Ce que le site ne dit pas",
+    "pagesRead": "Pages lues",
+    "confirmTitle": "Est-ce que cela décrit votre activité ?",
+    "confirmBody": "En confirmant, vous passez à votre profil de client idéal. Vous pourrez continuer à modifier ensuite.",
+    "confirmButton": "Confirmer et continuer",
+    "fields": {
+      "company_name": "Nom de l’entreprise",
+      "one_line_summary": "En une ligne",
+      "industry": "Secteur",
+      "business_model": "Modèle économique",
+      "value_proposition": "Proposition de valeur",
+      "pricing_summary": "Tarifs",
+      "products": "Produits",
+      "target_customers": "Clients cibles",
+      "use_cases": "Cas d’usage",
+      "pain_points_solved": "Problèmes résolus",
+      "geographies": "Zones géographiques",
+      "buyer_personas": "Profils d’acheteurs",
+      "competitors": "Concurrents"
+    },
+    "hints": {
+      "pricing_summary": "Le site web ne publie aucun tarif. C’est un constat, pas une lacune.",
+      "competitors": "Le site web ne cite aucun concurrent. Nous n’en ajoutons aucun à partir de connaissances générales."
+    }
+  },
+  "field": {
+    "edited": "Modifié",
+    "revert": "Rétablir la version IA",
+    "revertTitle": "Annuler cette modification et rétablir ce qu’a produit l’IA",
+    "edit": "Modifier",
+    "editLabel": "Modifier {label}",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "onePerLine": "Un par ligne.",
+    "perLineLabel": "{label}, un par ligne",
+    "empty": "Le site web ne le dit pas.",
+    "confidence": "Confiance {level}"
   }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Pencil, Undo2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -60,6 +61,7 @@ function FieldFrame({
   onRevert?: () => void;
   children: React.ReactNode;
 }) {
+  const t = useTranslations("field");
   const edited = meta?.edited ?? false;
 
   return (
@@ -68,7 +70,7 @@ function FieldFrame({
         <h3 className="text-sm font-medium text-fg">{label}</h3>
         {edited ? (
           <span className="rounded-full bg-bg-subtle px-2 py-0.5 text-[11px] font-medium text-fg-muted">
-            Edited
+            {t("edited")}
           </span>
         ) : null}
         <div className="ml-auto flex items-center gap-1">
@@ -80,10 +82,10 @@ function FieldFrame({
               // Spelled out because "Revert" alone does not say what it
               // reverts to, and the agent's value may be one the customer
               // deliberately replaced.
-              title="Discard this edit and restore what the AI produced"
+              title={t("revertTitle")}
             >
               <Undo2 aria-hidden className="size-3.5" />
-              Revert to AI
+              {t("revert")}
             </Button>
           ) : null}
           {!isEditing && !readOnly ? (
@@ -91,10 +93,10 @@ function FieldFrame({
               variant="ghost"
               size="sm"
               onClick={onEdit}
-              aria-label={`Edit ${label}`}
+              aria-label={t("editLabel", { label })}
             >
               <Pencil aria-hidden className="size-3.5" />
-              Edit
+              {t("edit")}
             </Button>
           ) : null}
         </div>
@@ -105,9 +107,8 @@ function FieldFrame({
 }
 
 function EmptyValue({ hint }: { hint?: string }) {
-  return (
-    <p className="text-sm italic text-fg-subtle">{hint ?? "The website did not say."}</p>
-  );
+  const t = useTranslations("field");
+  return <p className="text-sm italic text-fg-subtle">{hint ?? t("empty")}</p>;
 }
 
 export function EditableText({
@@ -121,6 +122,7 @@ export function EditableText({
   onRevert,
   isSaving,
 }: TextFieldProps) {
+  const t = useTranslations("field");
   const [isEditing, setEditing] = React.useState(false);
   const [draft, setDraft] = React.useState(value);
 
@@ -178,10 +180,10 @@ export function EditableText({
           <div className="flex gap-2">
             <Button size="sm" onClick={commit} disabled={isSaving}>
               <Check aria-hidden className="size-3.5" />
-              Save
+              {t("save")}
             </Button>
             <Button size="sm" variant="ghost" onClick={cancel}>
-              Cancel
+              {t("cancel")}
             </Button>
           </div>
         </div>
@@ -204,6 +206,7 @@ export function EditableList({
   onRevert,
   isSaving,
 }: ListFieldProps) {
+  const t = useTranslations("field");
   const [isEditing, setEditing] = React.useState(false);
   // Edited as lines of text rather than as a tag widget: people paste lists,
   // and a line-per-item box accepts a paste that a chip input mangles.
@@ -246,17 +249,17 @@ export function EditableList({
             onKeyDown={(event) => {
               if (event.key === "Escape") cancel();
             }}
-            aria-label={`${label}, one per line`}
+            aria-label={t("perLineLabel", { label })}
             className="w-full rounded-[var(--radius-control)] border border-border bg-surface p-3 text-sm text-fg focus:outline-none focus:ring-2 focus:ring-accent"
           />
-          <p className="text-xs text-fg-subtle">One per line.</p>
+          <p className="text-xs text-fg-subtle">{t("onePerLine")}</p>
           <div className="flex gap-2">
             <Button size="sm" onClick={commit} disabled={isSaving}>
               <Check aria-hidden className="size-3.5" />
-              Save
+              {t("save")}
             </Button>
             <Button size="sm" variant="ghost" onClick={cancel}>
-              Cancel
+              {t("cancel")}
             </Button>
           </div>
         </div>
@@ -290,6 +293,7 @@ export function EvidenceRow({
   sourceUrl: string;
   confidence: string;
 }) {
+  const t = useTranslations("field");
   return (
     <li className="border-l-2 border-border py-2 pl-3">
       <p className="text-sm text-fg">{claim}</p>
@@ -318,7 +322,7 @@ export function EvidenceRow({
                 : "bg-bg-subtle",
             )}
           >
-            {confidence} confidence
+            {t("confidence", { level: confidence })}
           </span>
         ) : null}
       </div>

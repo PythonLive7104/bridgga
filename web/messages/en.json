@@ -335,5 +335,58 @@
     "spam": "Spam",
     "angry": "Angry",
     "unclear": "Unclear"
+  },
+  "company": {
+    "title": "Your company",
+    "intro": "What we understood from your website. Everything here is editable, and your edits survive the next analysis.",
+    "confirmed": "Confirmed",
+    "website": "Website",
+    "address": "Address we read",
+    "reanalyse": "Re-analyse",
+    "analyse": "Analyse",
+    "reading": "Reading your website and the pages it links to. This takes a moment.",
+    "lastAnalysed": "Last analysed",
+    "fieldsEdited": "{count, plural, one {# field you edited} other {# fields you edited}}",
+    "business": "The business",
+    "market": "Market and offering",
+    "evidence": "Evidence",
+    "noEvidence": "Nothing yet. Every claim above will arrive with the page it came from.",
+    "didNotSay": "What the site did not say",
+    "pagesRead": "Pages read",
+    "confirmTitle": "Does this describe your business?",
+    "confirmBody": "Confirming moves you on to your ideal customer profile. You can keep editing afterwards.",
+    "confirmButton": "Confirm and continue",
+    "fields": {
+      "company_name": "Company name",
+      "one_line_summary": "In one line",
+      "industry": "Industry",
+      "business_model": "Business model",
+      "value_proposition": "Value proposition",
+      "pricing_summary": "Pricing",
+      "products": "Products",
+      "target_customers": "Target customers",
+      "use_cases": "Use cases",
+      "pain_points_solved": "Pain points solved",
+      "geographies": "Geographies",
+      "buyer_personas": "Buyer personas",
+      "competitors": "Competitors"
+    },
+    "hints": {
+      "pricing_summary": "The website publishes no pricing. That is a finding, not a gap.",
+      "competitors": "The website names no competitors. We do not add any from general knowledge."
+    }
+  },
+  "field": {
+    "edited": "Edited",
+    "revert": "Revert to AI",
+    "revertTitle": "Discard this edit and restore what the AI produced",
+    "edit": "Edit",
+    "editLabel": "Edit {label}",
+    "save": "Save",
+    "cancel": "Cancel",
+    "onePerLine": "One per line.",
+    "perLineLabel": "{label}, one per line",
+    "empty": "The website did not say.",
+    "confidence": "{level} confidence"
   }
 }
