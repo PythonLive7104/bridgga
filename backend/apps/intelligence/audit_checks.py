@@ -31,6 +31,7 @@ from typing import Any
 from urllib.parse import urljoin, urlsplit
 
 from bs4 import BeautifulSoup, Comment
+from django.utils.translation import gettext as _
 
 #: Section 49's dimensions. The first three are judgement, the rest measured.
 VALUE_PROPOSITION = "value_proposition"
@@ -390,86 +391,94 @@ def seo_checks(facts: PageFacts) -> list[Check]:
             SEO,
             15 <= title_length <= 65,
             3,
-            f"Title is {title_length} characters: {facts.title!r}"
+            _("Title is %(count)d characters: %(title)r")
+            % {"count": title_length, "title": facts.title}
             if facts.title
-            else "No <title>.",
-            "Write a 15-65 character title naming what you do, not just the brand.",
+            else _("No <title>."),
+            _("Write a 15-65 character title naming what you do, not just the brand."),
         ),
         _check(
             "meta_description",
             SEO,
             50 <= len(facts.description) <= 165,
             3,
-            f"Meta description is {len(facts.description)} characters."
+            _("Meta description is %(count)d characters.") % {"count": len(facts.description)}
             if facts.description
-            else "No meta description.",
-            "Add a 50-165 character description; without one the search engine writes its own.",
+            else _("No meta description."),
+            _("Add a 50-165 character description; without one the search engine writes its own."),
         ),
         _check(
             "single_h1",
             SEO,
             len(facts.h1s) == 1,
             2,
-            f"{len(facts.h1s)} h1 heading(s): {facts.h1s[:2]}",
-            "Use exactly one h1 that states the page's subject.",
+            _("%(count)d h1 heading(s): %(headings)s")
+            % {"count": len(facts.h1s), "headings": facts.h1s[:2]},
+            _("Use exactly one h1 that states the page's subject."),
         ),
         _check(
             "canonical",
             SEO,
             bool(facts.canonical),
             1,
-            facts.canonical or "No canonical link.",
-            "Add a canonical link so duplicate URLs do not split your ranking.",
+            facts.canonical or _("No canonical link."),
+            _("Add a canonical link so duplicate URLs do not split your ranking."),
         ),
         _check(
             "language",
             SEO,
             bool(facts.language),
             1,
-            facts.language or "No lang attribute on <html>.",
-            'Set <html lang="..."> so search engines and screen readers know the language.',
+            facts.language or _("No lang attribute on <html>."),
+            _('Set <html lang="..."> so search engines and screen readers know the language.'),
         ),
         _check(
             "viewport",
             SEO,
             facts.has_viewport,
             2,
-            "Mobile viewport declared." if facts.has_viewport else "No viewport meta tag.",
-            "Add a viewport meta tag; without it the page renders desktop-width on phones.",
+            _("Mobile viewport declared.") if facts.has_viewport else _("No viewport meta tag."),
+            _("Add a viewport meta tag; without it the page renders desktop-width on phones."),
         ),
         _check(
             "image_alt",
             SEO,
             facts.alt_coverage >= 0.8,
             2,
-            f"{facts.images_with_alt} of {facts.images} images have alt text."
+            _("%(with_alt)d of %(total)d images have alt text.")
+            % {"with_alt": facts.images_with_alt, "total": facts.images}
             if facts.images
-            else "No images.",
-            "Describe images in alt text: it is both accessibility and indexable content.",
+            else _("No images."),
+            _("Describe images in alt text: it is both accessibility and indexable content."),
         ),
         _check(
             "indexable",
             SEO,
             "noindex" not in facts.robots,
             3,
-            f"robots: {facts.robots}" if facts.robots else "No robots restriction.",
-            "This page tells search engines not to index it. Remove noindex if that is unintended.",
+            _("robots: %(value)s") % {"value": facts.robots}
+            if facts.robots
+            else _("No robots restriction."),
+            _(
+                "This page tells search engines not to index it. Remove noindex if "
+                "that is unintended."
+            ),
         ),
         _check(
             "open_graph",
             SEO,
             len(facts.open_graph) >= 2,
             1,
-            f"Open Graph tags: {', '.join(facts.open_graph) or 'none'}",
-            "Add og:title and og:description so shared links show a preview.",
+            _("Open Graph tags: %(tags)s") % {"tags": ", ".join(facts.open_graph) or _("none")},
+            _("Add og:title and og:description so shared links show a preview."),
         ),
         _check(
             "internal_links",
             SEO,
             facts.internal_links >= 3,
             1,
-            f"{facts.internal_links} internal links.",
-            "Link to your other pages so crawlers and readers can go deeper.",
+            _("%(count)d internal links.") % {"count": facts.internal_links},
+            _("Link to your other pages so crawlers and readers can go deeper."),
         ),
     ]
 
@@ -487,44 +496,46 @@ def aeo_checks(facts: PageFacts) -> list[Check]:
             AEO,
             bool(facts.json_ld_types),
             3,
-            f"Structured data: {', '.join(facts.json_ld_types) or 'none'}",
-            "Add JSON-LD structured data; answer engines read it in preference to prose.",
+            _("Structured data: %(types)s")
+            % {"types": ", ".join(facts.json_ld_types) or _("none")},
+            _("Add JSON-LD structured data; answer engines read it in preference to prose."),
         ),
         _check(
             "organization_schema",
             AEO,
             bool(types & {"organization", "website", "localbusiness", "corporation"}),
             2,
-            "Organization or WebSite schema present."
+            _("Organization or WebSite schema present.")
             if types & {"organization", "website", "localbusiness", "corporation"}
-            else "No Organization or WebSite schema.",
-            "Describe the business itself in Organization schema so it can be cited by name.",
+            else _("No Organization or WebSite schema."),
+            _("Describe the business itself in Organization schema so it can be cited by name."),
         ),
         _check(
             "faq_schema",
             AEO,
             bool(types & {"faqpage", "qapage", "howto"}),
             2,
-            "FAQ or HowTo schema present."
+            _("FAQ or HowTo schema present.")
             if types & {"faqpage", "qapage", "howto"}
-            else "No FAQ or HowTo schema.",
-            "Mark your FAQ up as FAQPage; it is the format answer engines quote most readily.",
+            else _("No FAQ or HowTo schema."),
+            _("Mark your FAQ up as FAQPage; it is the format answer engines quote most readily."),
         ),
         _check(
             "question_headings",
             AEO,
             bool(facts.question_headings),
             2,
-            f"Question-shaped headings: {len(facts.question_headings)}",
-            "Phrase some headings as the questions buyers actually ask, and answer them below.",
+            _("Question-shaped headings: %(count)d") % {"count": len(facts.question_headings)},
+            _("Phrase some headings as the questions buyers actually ask, and answer them below."),
         ),
         _check(
             "direct_answer",
             AEO,
             80 <= len(facts.first_screen_text) and bool(facts.h1s),
             1,
-            f"First screen carries {len(facts.first_screen_text)} characters of text.",
-            "Say what this is in a sentence near the top; a machine cannot quote a slogan.",
+            _("First screen carries %(count)d characters of text.")
+            % {"count": len(facts.first_screen_text)},
+            _("Say what this is in a sentence near the top; a machine cannot quote a slogan."),
         ),
     ]
 
@@ -536,44 +547,49 @@ def cta_checks(facts: PageFacts) -> list[Check]:
             CTA,
             bool(facts.cta_texts),
             4,
-            f"Calls to action found: {', '.join(facts.cta_texts[:3]) or 'none'}",
-            "Add one clear action you want a visitor to take.",
+            _("Calls to action found: %(list)s")
+            % {"list": ", ".join(facts.cta_texts[:3]) or _("none")},
+            _("Add one clear action you want a visitor to take."),
         ),
         _check(
             "cta_above_fold",
             CTA,
             bool(facts.first_screen_ctas),
             3,
-            f"In the first screen: {', '.join(facts.first_screen_ctas[:2]) or 'none'}",
-            "Put the main action where it is visible without scrolling.",
+            _("In the first screen: %(list)s")
+            % {"list": ", ".join(facts.first_screen_ctas[:2]) or _("none")},
+            _("Put the main action where it is visible without scrolling."),
         ),
         _check(
             "cta_repeated",
             CTA,
             len(facts.cta_texts) >= 2,
             1,
-            f"{len(facts.cta_texts)} distinct calls to action.",
-            "Repeat the action further down. A reader convinced at the end should not "
-            "have to scroll back to act on it.",
+            _("%(count)d distinct calls to action.") % {"count": len(facts.cta_texts)},
+            _(
+                "Repeat the action further down. A reader convinced at the end should not "
+                "have to scroll back to act on it."
+            ),
         ),
         _check(
             "cta_specific",
             CTA,
             not facts.vague_ctas or bool(facts.cta_texts),
             2,
-            f"Vague labels: {', '.join(facts.vague_ctas[:3])}"
+            _("Vague labels: %(list)s") % {"list": ", ".join(facts.vague_ctas[:3])}
             if facts.vague_ctas
-            else "No vague call-to-action labels.",
-            'Replace "Learn more" and "Submit" with what happens next: "Book a 20-minute demo".',
+            else _("No vague call-to-action labels."),
+            _('Replace "Learn more" and "Submit" with what happens next: "Book a 20-minute demo".'),
         ),
         _check(
             "capture_path",
             CTA,
             facts.forms > 0 or facts.has_contact_details,
             2,
-            f"{facts.forms} form(s); contact details "
-            f"{'present' if facts.has_contact_details else 'absent'}.",
-            "Give visitors a way to respond: a form, an email address or a booking link.",
+            _("%(forms)d form(s); contact details present.") % {"forms": facts.forms}
+            if facts.has_contact_details
+            else _("%(forms)d form(s); contact details absent.") % {"forms": facts.forms},
+            _("Give visitors a way to respond: a form, an email address or a booking link."),
         ),
     ]
 
@@ -586,43 +602,48 @@ def trust_checks(facts: PageFacts) -> list[Check]:
             TRUST,
             bool(markers & {"testimonial", "case study", "review", "numbers"}),
             4,
-            f"Trust markers: {', '.join(facts.trust_markers) or 'none found'}",
-            "Show evidence other people use this: a named testimonial, a case study, a number.",
+            _("Trust markers: %(list)s")
+            % {"list": ", ".join(facts.trust_markers) or _("none found")},
+            _("Show evidence other people use this: a named testimonial, a case study, a number."),
         ),
         _check(
             "contact_details",
             TRUST,
             facts.has_contact_details,
             3,
-            "Contact details present." if facts.has_contact_details else "No email, phone or form.",
-            "Publish a way to reach a human. Anonymity reads as risk to a first-time buyer.",
+            _("Contact details present.")
+            if facts.has_contact_details
+            else _("No email, phone or form."),
+            _("Publish a way to reach a human. Anonymity reads as risk to a first-time buyer."),
         ),
         _check(
             "privacy_policy",
             TRUST,
             facts.has_privacy_link,
             2,
-            "Privacy policy linked." if facts.has_privacy_link else "No privacy policy link.",
-            "Link a privacy policy: it is both a trust marker and a legal requirement "
-            "in most markets.",
+            _("Privacy policy linked.") if facts.has_privacy_link else _("No privacy policy link."),
+            _(
+                "Link a privacy policy: it is both a trust marker and a legal requirement "
+                "in most markets."
+            ),
         ),
         _check(
             "about",
             TRUST,
             facts.has_about_link,
             1,
-            "About page linked." if facts.has_about_link else "No about page link.",
-            "Say who is behind this. Buyers check.",
+            _("About page linked.") if facts.has_about_link else _("No about page link."),
+            _("Say who is behind this. Buyers check."),
         ),
         _check(
             "security_claims",
             TRUST,
             "security" in markers,
             1,
-            "Security or compliance mentioned."
+            _("Security or compliance mentioned.")
             if "security" in markers
-            else "No security or compliance mention.",
-            "If you handle customer data, say how you protect it.",
+            else _("No security or compliance mention."),
+            _("If you handle customer data, say how you protect it."),
         ),
     ]
 
@@ -635,11 +656,13 @@ def pricing_checks(facts: PageFacts) -> list[Check]:
             PRICING_CLARITY,
             has_prices,
             5,
-            f"Prices on this page: {', '.join(facts.prices[:4])}"
+            _("Prices on this page: %(list)s") % {"list": ", ".join(facts.prices[:4])}
             if has_prices
-            else "No prices on this page.",
-            "Publish a price, or a starting price. Buyers who cannot find one assume "
-            "it is too much.",
+            else _("No prices on this page."),
+            _(
+                "Publish a price, or a starting price. Buyers who cannot find one assume "
+                "it is too much."
+            ),
         ),
         _check(
             "pricing_page",
@@ -647,18 +670,18 @@ def pricing_checks(facts: PageFacts) -> list[Check]:
             bool(facts.pricing_link) or has_prices,
             3,
             facts.pricing_link
-            or ("Prices shown inline." if has_prices else "No pricing page linked."),
-            "Give pricing its own page and link it from the navigation.",
+            or (_("Prices shown inline.") if has_prices else _("No pricing page linked.")),
+            _("Give pricing its own page and link it from the navigation."),
         ),
         _check(
             "no_price_wall",
             PRICING_CLARITY,
             not (facts.price_wall_phrases and not has_prices),
             2,
-            f"Found: {', '.join(facts.price_wall_phrases)}"
+            _("Found: %(list)s") % {"list": ", ".join(facts.price_wall_phrases)}
             if facts.price_wall_phrases
-            else "No pricing gate.",
-            '"Contact us for pricing" costs you the visitors who will not ask. Publish a range.',
+            else _("No pricing gate."),
+            _('"Contact us for pricing" costs you the visitors who will not ask. Publish a range.'),
         ),
     ]
 
@@ -694,40 +717,44 @@ def performance_observations(facts: PageFacts) -> list[dict[str, Any]]:
     """
     observations = [
         {
-            "label": "Page weight",
-            "value": f"{facts.bytes / 1024:.0f} KB of HTML",
-            "note": "Over 150 KB of HTML alone is heavy before images and scripts."
+            "label": _("Page weight"),
+            "value": _("%(kb)d KB of HTML") % {"kb": round(facts.bytes / 1024)},
+            "note": _("Over 150 KB of HTML alone is heavy before images and scripts.")
             if facts.bytes > 150 * 1024
             else "",
         },
         {
-            "label": "Scripts",
-            "value": f"{facts.scripts} external, {facts.inline_scripts} inline",
-            "note": "Each external script is a round trip before the page can finish."
+            "label": _("Scripts"),
+            "value": _("%(external)d external, %(inline)d inline")
+            % {"external": facts.scripts, "inline": facts.inline_scripts},
+            "note": _("Each external script is a round trip before the page can finish.")
             if facts.scripts > 10
             else "",
         },
         {
-            "label": "Stylesheets",
+            "label": _("Stylesheets"),
             "value": str(facts.stylesheets),
-            "note": "Several stylesheets block the first paint." if facts.stylesheets > 3 else "",
+            "note": _("Several stylesheets block the first paint.")
+            if facts.stylesheets > 3
+            else "",
         },
         {
-            "label": "Images",
-            "value": f"{facts.images} ({facts.images_with_alt} with alt text)",
+            "label": _("Images"),
+            "value": _("%(total)d (%(with_alt)d with alt text)")
+            % {"total": facts.images, "with_alt": facts.images_with_alt},
             "note": "",
         },
         {
-            "label": "Server response",
-            "value": f"{facts.elapsed_ms:.0f} ms to fetch the HTML",
-            "note": "Slow enough that visitors on mobile data will feel it."
+            "label": _("Server response"),
+            "value": _("%(ms)d ms to fetch the HTML") % {"ms": round(facts.elapsed_ms)},
+            "note": _("Slow enough that visitors on mobile data will feel it.")
             if facts.elapsed_ms > 1_500
             else "",
         },
         {
-            "label": "Words on the page",
+            "label": _("Words on the page"),
             "value": str(facts.word_count),
-            "note": "Very little copy for a search engine or a buyer to work with."
+            "note": _("Very little copy for a search engine or a buyer to work with.")
             if facts.word_count < 150
             else "",
         },

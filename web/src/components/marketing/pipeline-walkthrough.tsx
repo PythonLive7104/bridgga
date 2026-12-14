@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Badge, ScoreBadge } from "@/components/ui/badge";
@@ -72,196 +73,167 @@ function Field({ label, value }: { label: string; value: string }) {
   );
 }
 
-const STEPS: Step[] = [
-  {
-    id: "understand",
-    label: "Read the website",
-    caption: "One URL in. The product, the buyer and the pitch come back editable.",
-    panel: (
-      <Panel
-        title="What we understood"
-        hint="Every field is a draft you can correct before anything is built on it."
-      >
-        <dl className="grid gap-2 sm:grid-cols-2">
-          <Field label="Product" value="Fleet telematics for logistics operators" />
-          <Field label="Business model" value="B2B SaaS, per-vehicle monthly" />
-          <Field label="Sells to" value="Operations and fleet directors" />
-          <Field label="Solves" value="Fuel loss, idle time, delivery SLA misses" />
-        </dl>
-      </Panel>
-    ),
-  },
-  {
-    id: "icp",
-    label: "Build the ICP",
-    caption: "Who to sell to, as a profile you own rather than a filter you guess at.",
-    panel: (
-      <Panel title="Ideal customer profile" hint="Draft generated, then edited by you.">
-        <div className="space-y-2">
-          <Row>
-            <span className="text-sm text-fg-muted">Industry</span>
-            <span className="text-sm text-fg">Logistics, distribution, haulage</span>
-          </Row>
-          <Row>
-            <span className="text-sm text-fg-muted">Size</span>
-            <span className="text-sm text-fg">25&ndash;250 staff, 20+ vehicles</span>
-          </Row>
-          <Row>
-            <span className="text-sm text-fg-muted">Buyer</span>
-            <span className="text-sm text-fg">Head of Operations, Fleet Manager</span>
-          </Row>
-          <Row>
-            <span className="text-sm text-fg-muted">Pain signals</span>
-            <span className="flex gap-1">
-              <Badge tone="accent">Hiring drivers</Badge>
-              <Badge tone="accent">New depot</Badge>
-            </span>
-          </Row>
-        </div>
-      </Panel>
-    ),
-  },
-  {
-    id: "markets",
-    label: "Pick the markets",
-    caption: "Ranked by fit, with the reasoning attached to each one.",
-    panel: (
-      <Panel title="Recommended markets" hint="Each score carries its reasoning.">
-        <div className="space-y-2">
-          {[
-            {
-              market: "Nigeria",
-              fit: "High fit",
-              reason: "Dense haulage sector, email + WhatsApp reach",
-            },
-            {
-              market: "Kenya",
-              fit: "High fit",
-              reason: "Regional distribution hub, strong SaaS adoption",
-            },
-            { market: "Ghana", fit: "Medium fit", reason: "Smaller fleet operator base" },
-          ].map((row) => (
-            <Row
-              key={row.market}
-              className="flex-col items-start sm:flex-row sm:items-center"
-            >
-              <div>
-                <div className="text-sm font-medium text-fg">{row.market}</div>
-                <div className="text-xs text-fg-muted">{row.reason}</div>
-              </div>
-              <Badge tone={row.fit === "High fit" ? "positive" : "warm"}>{row.fit}</Badge>
+type Translate = ReturnType<typeof useTranslations>;
+
+function buildSteps(t: Translate, tp: Translate): Step[] {
+  return [
+    {
+      id: "understand",
+      label: t("s1Label"),
+      caption: t("s1Caption"),
+      panel: (
+        <Panel title={t("s1Title")} hint={t("s1Hint")}>
+          <dl className="grid gap-2 sm:grid-cols-2">
+            <Field label={t("fProduct")} value={t("vProduct")} />
+            <Field label={t("fModel")} value={t("vModel")} />
+            <Field label={t("fSellsTo")} value={t("vSellsTo")} />
+            <Field label={t("fSolves")} value={t("vSolves")} />
+          </dl>
+        </Panel>
+      ),
+    },
+    {
+      id: "icp",
+      label: t("s2Label"),
+      caption: t("s2Caption"),
+      panel: (
+        <Panel title={t("s2Title")} hint={t("s2Hint")}>
+          <div className="space-y-2">
+            <Row>
+              <span className="text-sm text-fg-muted">{t("rIndustry")}</span>
+              <span className="text-sm text-fg">{t("rIndustryV")}</span>
             </Row>
-          ))}
-        </div>
-      </Panel>
-    ),
-  },
-  {
-    id: "prospects",
-    label: "Score the prospects",
-    caption: "A ranked shortlist, not a list of everyone who happens to have an email.",
-    panel: (
-      <Panel
-        title="Prospects, ranked"
-        hint="Scored on fit, intent and evidence. Weights are yours to change."
-      >
-        <div className="space-y-2">
-          {[
-            { company: "Harmattan Haulage", place: "Lagos, NG", score: 91 },
-            { company: "Rift Valley Freight", place: "Nairobi, KE", score: 84 },
-            { company: "Volta Distribution", place: "Tema, GH", score: 62 },
-            { company: "Sahel Cold Chain", place: "Kano, NG", score: 38 },
-          ].map((row) => (
-            <Row key={row.company}>
-              <div className="min-w-0">
-                <div className="truncate text-sm font-medium text-fg">{row.company}</div>
-                <div className="text-xs text-fg-muted">{row.place}</div>
-              </div>
-              <ScoreBadge score={row.score} />
+            <Row>
+              <span className="text-sm text-fg-muted">{t("rSize")}</span>
+              <span className="text-sm text-fg">{t("rSizeV")}</span>
             </Row>
-          ))}
-        </div>
-      </Panel>
-    ),
-  },
-  {
-    id: "signals",
-    label: "Show the evidence",
-    caption: "Why this company, and why now — with the source behind every claim.",
-    panel: (
-      <Panel
-        title="Why contact Harmattan Haulage?"
-        hint="Confidence 87%. Every line below links to where it came from."
-      >
-        <div className="space-y-2">
-          {[
-            {
-              signal: "Opened a second depot in Ibadan",
-              source: "Company announcement",
-              age: "6 days ago",
-            },
-            {
-              signal: "Hiring 12 drivers and a fleet supervisor",
-              source: "Careers page",
-              age: "2 days ago",
-            },
-            {
-              signal: "No telematics vendor detected",
-              source: "Website technology scan",
-              age: "Today",
-            },
-          ].map((row) => (
-            <Row
-              key={row.signal}
-              className="flex-col items-start gap-1 sm:flex-row sm:items-center"
-            >
-              <div className="min-w-0">
-                <div className="text-sm text-fg">{row.signal}</div>
-                <div className="text-xs text-fg-subtle">
-                  {row.source} &middot; {row.age}
+            <Row>
+              <span className="text-sm text-fg-muted">{t("rBuyer")}</span>
+              <span className="text-sm text-fg">{t("rBuyerV")}</span>
+            </Row>
+            <Row>
+              <span className="text-sm text-fg-muted">{t("rPain")}</span>
+              <span className="flex gap-1">
+                <Badge tone="accent">{t("pain1")}</Badge>
+                <Badge tone="accent">{t("pain2")}</Badge>
+              </span>
+            </Row>
+          </div>
+        </Panel>
+      ),
+    },
+    {
+      id: "markets",
+      label: t("s3Label"),
+      caption: t("s3Caption"),
+      panel: (
+        <Panel title={t("s3Title")} hint={t("s3Hint")}>
+          <div className="space-y-2">
+            {[
+              { market: "mNigeria", fit: "highFit" },
+              { market: "mKenya", fit: "highFit" },
+              { market: "mGhana", fit: "mediumFit" },
+            ].map((row) => (
+              <Row
+                key={row.market}
+                className="flex-col items-start sm:flex-row sm:items-center"
+              >
+                <div>
+                  <div className="text-sm font-medium text-fg">{t(row.market)}</div>
+                  <div className="text-xs text-fg-muted">{t(`${row.market}R`)}</div>
                 </div>
+                <Badge tone={row.fit === "highFit" ? "positive" : "warm"}>
+                  {t(row.fit)}
+                </Badge>
+              </Row>
+            ))}
+          </div>
+        </Panel>
+      ),
+    },
+    {
+      id: "prospects",
+      label: t("s4Label"),
+      caption: t("s4Caption"),
+      panel: (
+        <Panel title={t("s4Title")} hint={t("s4Hint")}>
+          <div className="space-y-2">
+            {[
+              { company: "Harmattan Haulage", place: "Lagos, NG", score: 91 },
+              { company: "Rift Valley Freight", place: "Nairobi, KE", score: 84 },
+              { company: "Volta Distribution", place: "Tema, GH", score: 62 },
+              { company: "Sahel Cold Chain", place: "Kano, NG", score: 38 },
+            ].map((row) => (
+              <Row key={row.company}>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium text-fg">{row.company}</div>
+                  <div className="text-xs text-fg-muted">{row.place}</div>
+                </div>
+                <ScoreBadge score={row.score} />
+              </Row>
+            ))}
+          </div>
+        </Panel>
+      ),
+    },
+    {
+      id: "signals",
+      label: t("s5Label"),
+      caption: t("s5Caption"),
+      panel: (
+        <Panel title={t("s5Title")} hint={t("s5Hint")}>
+          <div className="space-y-2">
+            {[1, 2, 3].map((n) => (
+              <Row
+                key={n}
+                className="flex-col items-start gap-1 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0">
+                  <div className="text-sm text-fg">{t(`e${n}`)}</div>
+                  <div className="text-xs text-fg-subtle">
+                    {t(`e${n}s`)} &middot; {t(`e${n}a`)}
+                  </div>
+                </div>
+                <Badge tone="hot">{t("signal")}</Badge>
+              </Row>
+            ))}
+          </div>
+        </Panel>
+      ),
+    },
+    {
+      id: "revenue",
+      label: t("s6Label"),
+      caption: t("s6Caption"),
+      panel: (
+        <Panel title={t("s6Title")} hint={t("s6Hint")}>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: tp("statQualified"), value: "38" },
+              { label: tp("statMeetings"), value: "17" },
+              { label: tp("statCustomers"), value: "6" },
+              { label: tp("statPipeline"), value: tp("pipelineValue") },
+            ].map((stat) => (
+              <div
+                key={stat.label}
+                className="rounded-lg border border-border bg-bg px-3 py-3 text-center"
+              >
+                <div className="tabular text-xl font-semibold text-fg">{stat.value}</div>
+                <div className="mt-0.5 text-xs text-fg-muted">{stat.label}</div>
               </div>
-              <Badge tone="hot">Signal</Badge>
-            </Row>
-          ))}
-        </div>
-      </Panel>
-    ),
-  },
-  {
-    id: "revenue",
-    label: "Tie it to revenue",
-    caption: "Which campaigns produced customers, not which produced activity.",
-    panel: (
-      <Panel
-        title="Campaign contribution"
-        hint="The only question that settles whether any of this worked."
-      >
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {[
-            { label: "Qualified", value: "38" },
-            { label: "Meetings", value: "17" },
-            { label: "Customers", value: "6" },
-            { label: "Pipeline", value: "$124K" },
-          ].map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-lg border border-border bg-bg px-3 py-3 text-center"
-            >
-              <div className="tabular text-xl font-semibold text-fg">{stat.value}</div>
-              <div className="mt-0.5 text-xs text-fg-muted">{stat.label}</div>
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 text-xs text-fg-subtle">
-          Illustrative figures from a demo workspace, not a customer result.
-        </p>
-      </Panel>
-    ),
-  },
-];
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-fg-subtle">{t("illustrative")}</p>
+        </Panel>
+      ),
+    },
+  ];
+}
 
 export function PipelineWalkthrough() {
+  const t = useTranslations("walkthrough");
+  const tp = useTranslations("panels");
+  const STEPS = React.useMemo(() => buildSteps(t, tp), [t, tp]);
   const [active, setActive] = React.useState(0);
   const [paused, setPaused] = React.useState(false);
 
@@ -280,7 +252,7 @@ export function PipelineWalkthrough() {
       ADVANCE_MS,
     );
     return () => window.clearTimeout(timer);
-  }, [active, paused]);
+  }, [active, paused, STEPS.length]);
 
   const activeStep = STEPS[active] ?? STEPS[0]!;
 
@@ -295,21 +267,18 @@ export function PipelineWalkthrough() {
     >
       <div className="mx-auto max-w-6xl px-4 py-20 sm:py-28">
         <div className="mx-auto max-w-2xl text-center">
-          <Badge tone="accent">How it works</Badge>
+          <Badge tone="accent">{t("eyebrow")}</Badge>
           <h2 id="walkthrough-heading" className="text-headline mt-4 text-fg">
-            From a URL to attributed revenue
+            {t("title")}
           </h2>
-          <p className="mt-4 text-fg-muted">
-            Nine steps run between a website and a closed deal. Here are the six that
-            decide whether the other three are worth anyone&apos;s time.
-          </p>
+          <p className="mt-4 text-fg-muted">{t("description")}</p>
         </div>
 
         <div className="mt-12 grid gap-6 lg:grid-cols-[18rem_1fr]">
           {/* Step list doubles as the tab list. */}
           <div
             role="tablist"
-            aria-label="Pipeline steps"
+            aria-label={t("stepsLabel")}
             aria-orientation="vertical"
             className="flex gap-2 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible lg:pb-0"
           >

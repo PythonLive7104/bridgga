@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Badge, ScoreBadge } from "@/components/ui/badge";
@@ -63,69 +64,38 @@ function Td({ children, className }: { children?: React.ReactNode; className?: s
   return <td className={cn("px-4 py-3 align-middle text-sm", className)}>{children}</td>;
 }
 
-const PROSPECTS = [
-  {
-    company: "Harmattan Haulage",
-    contact: "Ops Director",
-    place: "Lagos, NG",
-    industry: "Logistics",
-    score: 91,
-    signals: 3,
-    status: "Ready",
-  },
-  {
-    company: "Rift Valley Freight",
-    contact: "Fleet Manager",
-    place: "Nairobi, KE",
-    industry: "Distribution",
-    score: 84,
-    signals: 2,
-    status: "Ready",
-  },
-  {
-    company: "Volta Distribution",
-    contact: "Head of Ops",
-    place: "Tema, GH",
-    industry: "Distribution",
-    score: 62,
-    signals: 1,
-    status: "Review",
-  },
-  {
-    company: "Sahel Cold Chain",
-    contact: "—",
-    place: "Kano, NG",
-    industry: "Cold storage",
-    score: 38,
-    signals: 0,
-    status: "Low fit",
-  },
-];
+const PROSPECT_ROWS = [
+  { n: 1, score: 91, signals: 3, status: "ready" },
+  { n: 2, score: 84, signals: 2, status: "ready" },
+  { n: 3, score: 62, signals: 1, status: "review" },
+  { n: 4, score: 38, signals: 0, status: "lowFit" },
+] as const;
 
 /** The prospect table from PRD section 117. */
 export function ProspectTablePanel() {
+  const t = useTranslations("panels");
   return (
-    <AppFrame label="Prospects — Nigeria + Kenya · ICP: Fleet operators">
+    <AppFrame label={t("prospectsFrame")}>
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
           <thead className="border-b border-border bg-bg">
             <tr>
-              <Th>Company</Th>
-              <Th className="hidden sm:table-cell">Buyer</Th>
-              <Th className="hidden md:table-cell">Location</Th>
-              <Th className="hidden lg:table-cell">Industry</Th>
-              <Th>Score</Th>
-              <Th className="hidden sm:table-cell">Signals</Th>
-              <Th>Status</Th>
+              <Th>{t("company")}</Th>
+              <Th className="hidden sm:table-cell">{t("buyer")}</Th>
+              <Th className="hidden md:table-cell">{t("location")}</Th>
+              <Th className="hidden lg:table-cell">{t("industry")}</Th>
+              <Th>{t("score")}</Th>
+              <Th className="hidden sm:table-cell">{t("signals")}</Th>
+              <Th>{t("status")}</Th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {PROSPECTS.map((row) => (
-              <tr key={row.company} className="transition-colors hover:bg-bg-subtle">
-                <Td className="font-medium text-fg">{row.company}</Td>
-                <Td className="hidden text-fg-muted sm:table-cell">{row.contact}</Td>
-                <Td className="hidden text-fg-muted md:table-cell">{row.place}</Td>
-                <Td className="hidden text-fg-muted lg:table-cell">{row.industry}</Td>
+            {PROSPECT_ROWS.map((row) => (
+              <tr key={row.n} className="transition-colors hover:bg-bg-subtle">
+                <Td className="font-medium text-fg">{t(`c${row.n}`)}</Td>
+                <Td className="hidden text-fg-muted sm:table-cell">{t(`k${row.n}`)}</Td>
+                <Td className="hidden text-fg-muted md:table-cell">{t(`p${row.n}`)}</Td>
+                <Td className="hidden text-fg-muted lg:table-cell">{t(`i${row.n}`)}</Td>
                 <Td>
                   <ScoreBadge score={row.score} />
                 </Td>
@@ -135,14 +105,14 @@ export function ProspectTablePanel() {
                 <Td>
                   <Badge
                     tone={
-                      row.status === "Ready"
+                      row.status === "ready"
                         ? "positive"
-                        : row.status === "Review"
+                        : row.status === "review"
                           ? "warm"
                           : "neutral"
                     }
                   >
-                    {row.status}
+                    {t(row.status)}
                   </Badge>
                 </Td>
               </tr>
@@ -151,50 +121,27 @@ export function ProspectTablePanel() {
         </table>
       </div>
       <p className="border-t border-border px-4 py-2.5 text-xs text-fg-subtle">
-        Ranked by opportunity score. Weights are configurable per workspace.
+        {t("tableNote")}
       </p>
     </AppFrame>
   );
 }
 
-const SIGNALS = [
-  {
-    headline: "Opened a second depot in Ibadan",
-    source: "Company announcement",
-    age: "6 days ago",
-    confidence: 92,
-    tone: "hot" as const,
-  },
-  {
-    headline: "Hiring 12 drivers and a fleet supervisor",
-    source: "Careers page",
-    age: "2 days ago",
-    confidence: 88,
-    tone: "hot" as const,
-  },
-  {
-    headline: "No telematics vendor detected on site",
-    source: "Technology scan",
-    age: "Today",
-    confidence: 74,
-    tone: "warm" as const,
-  },
-  {
-    headline: "Published a delivery-SLA commitment",
-    source: "Pricing page diff",
-    age: "3 weeks ago",
-    confidence: 61,
-    tone: "cold" as const,
-  },
+const SIGNAL_ROWS = [
+  { n: 1, confidence: 92, tone: "hot" as const },
+  { n: 2, confidence: 88, tone: "hot" as const },
+  { n: 3, confidence: 74, tone: "warm" as const },
+  { n: 4, confidence: 61, tone: "cold" as const },
 ];
 
 /** Signals always carry source, time and confidence (PRD section 33). */
 export function SignalEvidencePanel() {
+  const t = useTranslations("panels");
   return (
-    <AppFrame label="Buying signals — Harmattan Haulage">
+    <AppFrame label={t("signalsFrame")}>
       <ul className="divide-y divide-border">
-        {SIGNALS.map((signal) => (
-          <li key={signal.headline} className="flex items-start gap-3 px-4 py-3.5">
+        {SIGNAL_ROWS.map((signal) => (
+          <li key={signal.n} className="flex items-start gap-3 px-4 py-3.5">
             <span
               aria-hidden
               className={cn(
@@ -207,9 +154,9 @@ export function SignalEvidencePanel() {
               )}
             />
             <div className="min-w-0 flex-1">
-              <p className="text-sm text-fg">{signal.headline}</p>
+              <p className="text-sm text-fg">{t(`sig${signal.n}`)}</p>
               <p className="mt-0.5 text-xs text-fg-subtle">
-                {signal.source} &middot; {signal.age}
+                {t(`src${signal.n}`)} &middot; {t(`age${signal.n}`)}
               </p>
             </div>
             <Badge tone={signal.tone} className="tabular shrink-0">
@@ -219,7 +166,7 @@ export function SignalEvidencePanel() {
         ))}
       </ul>
       <p className="border-t border-border px-4 py-2.5 text-xs text-fg-subtle">
-        Signals expire. A stale signal stops counting toward the score.
+        {t("signalsNote")}
       </p>
     </AppFrame>
   );
@@ -227,45 +174,36 @@ export function SignalEvidencePanel() {
 
 /** The explainability format from PRD section 119. */
 export function WhyContactPanel() {
+  const t = useTranslations("panels");
   return (
-    <AppFrame label="Why contact this company?">
+    <AppFrame label={t("whyFrame")}>
       <div className="space-y-4 p-5">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="hot">High opportunity</Badge>
-          <span className="tabular text-xs text-fg-subtle">Confidence 87%</span>
+          <Badge tone="hot">{t("highOpportunity")}</Badge>
+          <span className="tabular text-xs text-fg-subtle">{t("confidence")}</span>
         </div>
 
-        <p className="text-sm text-fg">
-          Harmattan Haulage opened a second depot in Ibadan and is hiring drivers and a
-          fleet supervisor. No telematics vendor is detected on their site, so fuel loss
-          and SLA tracking across the new route is likely to be manual right now.
-        </p>
+        <p className="text-sm text-fg">{t("whyText")}</p>
 
         <div>
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
-            Evidence
+            {t("evidenceHeading")}
           </p>
           <ul className="space-y-1.5">
-            {[
-              "Depot expansion — company announcement, 6 days ago",
-              "Hiring 12 drivers — careers page, 2 days ago",
-              "No telematics detected — technology scan, today",
-              "Geography matches target market — Nigeria",
-            ].map((item) => (
-              <li key={item} className="flex gap-2 text-sm text-fg-muted">
+            {["ev1", "ev2", "ev3", "ev4"].map((key) => (
+              <li key={key} className="flex gap-2 text-sm text-fg-muted">
                 <span
                   aria-hidden
                   className="mt-2 size-1 shrink-0 rounded-full bg-accent"
                 />
-                {item}
+                {t(key)}
               </li>
             ))}
           </ul>
         </div>
 
         <p className="rounded-lg border border-border bg-bg px-3 py-2 text-xs text-fg-subtle">
-          Each line links to its source. Where there is no evidence, the system says so
-          rather than filling the gap.
+          {t("whyNote")}
         </p>
       </div>
     </AppFrame>
@@ -274,66 +212,40 @@ export function WhyContactPanel() {
 
 /** Generic versus researched outreach, side by side. */
 export function OutreachComparePanel() {
+  const t = useTranslations("panels");
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <AppFrame label="Generic template" className="shadow-[var(--shadow-card)]">
+      <AppFrame label={t("genericFrame")} className="shadow-[var(--shadow-card)]">
         <div className="space-y-2 p-5">
-          <Badge tone="negative">Mass send</Badge>
+          <Badge tone="negative">{t("massSend")}</Badge>
           <p className="text-sm text-fg-muted">
-            Hi {"{{first_name}}"}, I hope this email finds you well. We help companies
-            like {"{{company}}"} improve efficiency with our best-in-class platform. Do
-            you have 15 minutes this week for a quick call?
+            {t("genericText", { firstName: "{{first_name}}", company: "{{company}}" })}
           </p>
-          <p className="pt-1 text-xs text-fg-subtle">
-            No reason to contact. No evidence. Indistinguishable from spam.
-          </p>
+          <p className="pt-1 text-xs text-fg-subtle">{t("genericNote")}</p>
         </div>
       </AppFrame>
 
-      <AppFrame label="Researched — drafted from signals">
+      <AppFrame label={t("researchedFrame")}>
         <div className="space-y-2 p-5">
-          <Badge tone="positive">Evidence-backed</Badge>
-          <p className="text-sm text-fg">
-            Hi Adaeze — saw the Ibadan depot opening and the driver hiring push. Teams
-            adding a second route usually lose visibility on fuel and SLA first. We cut
-            idle time for two Lagos fleets of a similar size. Worth 15 minutes?
-          </p>
-          <p className="pt-1 text-xs text-fg-subtle">
-            Drafted from stored signals. You approve before anything sends.
-          </p>
+          <Badge tone="positive">{t("evidenceBacked")}</Badge>
+          <p className="text-sm text-fg">{t("researchedText")}</p>
+          <p className="pt-1 text-xs text-fg-subtle">{t("researchedNote")}</p>
         </div>
       </AppFrame>
     </div>
   );
 }
 
-const AGENT_MODES = [
-  {
-    mode: "Manual",
-    summary: "AI recommends. You write and send everything.",
-    detail: "Suggestions and research only. No outbound action is ever taken for you.",
-  },
-  {
-    mode: "Copilot",
-    summary: "AI drafts. You approve every message.",
-    detail:
-      "Replies are classified and answers drafted, but nothing leaves without a click.",
-  },
-  {
-    mode: "Autopilot",
-    summary: "AI acts inside limits you define.",
-    detail:
-      "Requires an approved knowledge base, prohibited topics, escalation rules and rate limits. Every action is audit-logged.",
-  },
-];
+const AGENT_MODES = ["Manual", "Copilot", "Autopilot"] as const;
 
 /** The three agent modes from PRD section 41, with Autopilot's gating stated. */
 export function AgentModesPanel() {
+  const t = useTranslations("panels");
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      {AGENT_MODES.map((item, index) => (
+      {AGENT_MODES.map((mode, index) => (
         <div
-          key={item.mode}
+          key={mode}
           className={cn(
             "flex flex-col gap-2 rounded-[var(--radius-card)] border bg-surface p-5",
             index === 1
@@ -342,11 +254,11 @@ export function AgentModesPanel() {
           )}
         >
           <div className="flex items-center gap-2">
-            <h3 className="text-sm font-semibold text-fg">{item.mode}</h3>
-            {index === 1 ? <Badge tone="accent">Default</Badge> : null}
+            <h3 className="text-sm font-semibold text-fg">{t(`mode${mode}`)}</h3>
+            {index === 1 ? <Badge tone="accent">{t("default")}</Badge> : null}
           </div>
-          <p className="text-sm text-fg">{item.summary}</p>
-          <p className="text-xs text-fg-subtle">{item.detail}</p>
+          <p className="text-sm text-fg">{t(`mode${mode}Summary`)}</p>
+          <p className="text-xs text-fg-subtle">{t(`mode${mode}Detail`)}</p>
         </div>
       ))}
     </div>
@@ -354,21 +266,22 @@ export function AgentModesPanel() {
 }
 
 const PIPELINE = [
-  { stage: "Engaged", count: 24, tone: "cold" as const },
-  { stage: "Qualified", count: 11, tone: "warm" as const },
-  { stage: "Meeting", count: 6, tone: "warm" as const },
-  { stage: "Won", count: 2, tone: "hot" as const },
-];
+  { stage: "stageEngaged", count: 24 },
+  { stage: "stageQualified", count: 11 },
+  { stage: "stageMeeting", count: 6 },
+  { stage: "stageWon", count: 2 },
+] as const;
 
 export function PipelineBoardPanel() {
+  const t = useTranslations("panels");
   return (
-    <AppFrame label="Pipeline — Q4 Nigeria">
+    <AppFrame label={t("pipelineFrame")}>
       <div className="grid grid-cols-2 gap-px bg-border lg:grid-cols-4">
         {PIPELINE.map((column) => (
           <div key={column.stage} className="bg-surface p-3">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wide text-fg-subtle">
-                {column.stage}
+                {t(column.stage)}
               </span>
               <span className="tabular text-xs text-fg-muted">{column.count}</span>
             </div>
@@ -391,18 +304,26 @@ export function PipelineBoardPanel() {
   );
 }
 
+const CAMPAIGN_ROWS = [
+  { n: 1, won: 4, roi: "6.1x" },
+  { n: 2, won: 2, roi: "3.4x" },
+  { n: 3, won: 0, roi: "0.0x" },
+] as const;
+
 /** Revenue attribution — the differentiator, so it gets the most weight. */
 export function RevenuePanel() {
+  const t = useTranslations("panels");
+  const stats = [
+    { label: t("statQualified"), value: "38" },
+    { label: t("statMeetings"), value: "17" },
+    { label: t("statCustomers"), value: "6" },
+    { label: t("statPipeline"), value: t("pipelineValue") },
+  ];
   return (
-    <AppFrame label="Revenue attribution — by campaign">
+    <AppFrame label={t("revenueFrame")}>
       <div className="divide-y divide-border">
         <div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4">
-          {[
-            { label: "Qualified", value: "38" },
-            { label: "Meetings", value: "17" },
-            { label: "Customers", value: "6" },
-            { label: "Pipeline", value: "$124K" },
-          ].map((stat) => (
+          {stats.map((stat) => (
             <div key={stat.label} className="bg-surface px-4 py-5 text-center">
               <div className="tabular text-2xl font-semibold text-fg">{stat.value}</div>
               <div className="mt-0.5 text-xs text-fg-muted">{stat.label}</div>
@@ -411,18 +332,16 @@ export function RevenuePanel() {
         </div>
 
         <div className="space-y-2 p-4">
-          {[
-            { campaign: "Lagos fleet operators — expansion signal", won: 4, roi: "6.1x" },
-            { campaign: "Nairobi distribution — hiring signal", won: 2, roi: "3.4x" },
-            { campaign: "Ghana cold chain — broad ICP", won: 0, roi: "0.0x" },
-          ].map((row) => (
+          {CAMPAIGN_ROWS.map((row) => (
             <div
-              key={row.campaign}
+              key={row.n}
               className="flex items-center justify-between gap-3 rounded-lg border border-border bg-bg px-3 py-2.5"
             >
-              <span className="min-w-0 truncate text-sm text-fg">{row.campaign}</span>
+              <span className="min-w-0 truncate text-sm text-fg">{t(`camp${row.n}`)}</span>
               <span className="flex shrink-0 items-center gap-2">
-                <span className="tabular text-xs text-fg-muted">{row.won} won</span>
+                <span className="tabular text-xs text-fg-muted">
+                  {t("won", { count: row.won })}
+                </span>
                 <Badge tone={row.won > 0 ? "positive" : "neutral"} className="tabular">
                   {row.roi}
                 </Badge>
@@ -432,7 +351,7 @@ export function RevenuePanel() {
         </div>
       </div>
       <p className="border-t border-border px-4 py-2.5 text-xs text-fg-subtle">
-        The third campaign is losing money. That is the point of measuring it.
+        {t("revenueNote")}
       </p>
     </AppFrame>
   );

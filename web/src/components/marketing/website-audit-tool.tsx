@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, ArrowRight, Check, Loader2, Search, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";
 
@@ -32,28 +33,36 @@ import { cn, scoreBand } from "@/lib/utils";
  * is on the page rather than in a footnote.
  */
 
-const DIMENSION_LABELS: Record<string, string> = {
-  value_proposition: "Value proposition",
-  icp_clarity: "ICP clarity",
-  conversion: "Conversion",
-  cta: "Calls to action",
-  trust: "Trust",
-  pricing_clarity: "Pricing clarity",
-  seo: "SEO",
-  aeo: "AEO readiness",
+const DIMENSION_KEYS: Record<string, string> = {
+  value_proposition: "dimValue",
+  icp_clarity: "dimIcp",
+  conversion: "dimConversion",
+  cta: "dimCta",
+  trust: "dimTrust",
+  pricing_clarity: "dimPricing",
+  seo: "dimSeo",
+  aeo: "dimAeo",
 };
+
+type Translate = ReturnType<typeof useTranslations>;
+
+function dimensionLabel(t: Translate, dimension: string): string {
+  const key = DIMENSION_KEYS[dimension];
+  return key ? t(key) : dimension;
+}
 
 const JUDGED = new Set(["value_proposition", "icp_clarity", "conversion"]);
 
 function ScoreRing({ score, band }: { score: number; band: string }) {
+  const t = useTranslations("audit");
   return (
     <div className="flex items-baseline gap-2">
       <span className="tabular text-5xl font-semibold tracking-tight text-fg">
         {score}
       </span>
-      <span className="text-sm text-fg-subtle">/100</span>
+      <span className="text-sm text-fg-subtle">{t("outOf")}</span>
       <Badge tone={scoreBand(score)} className="ml-2 capitalize">
-        {band}
+        {{ high: t("bandHigh"), medium: t("bandMedium"), low: t("bandLow") }[band] ?? band}
       </Badge>
     </div>
   );
@@ -68,13 +77,14 @@ function DimensionRow({
   score: number;
   note?: string;
 }) {
+  const t = useTranslations("audit");
   return (
     <li className="space-y-1 py-2">
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-sm text-fg">
-          {DIMENSION_LABELS[dimension] ?? dimension}
+          {dimensionLabel(t, dimension)}
           <span className="ml-2 text-xs text-fg-subtle">
-            {JUDGED.has(dimension) ? "judged" : "measured"}
+            {JUDGED.has(dimension) ? t("judged") : t("measured")}
           </span>
         </span>
         <span className="tabular text-sm text-fg-muted">{score}</span>
@@ -98,6 +108,7 @@ function DimensionRow({
 }
 
 function CheckRow({ check }: { check: WebsiteAuditCheck }) {
+  const t = useTranslations("audit");
   return (
     <li className="flex gap-2 py-2">
       {check.passed ? (
@@ -110,13 +121,14 @@ function CheckRow({ check }: { check: WebsiteAuditCheck }) {
         {check.fix ? <p className="text-xs text-fg-muted">{check.fix}</p> : null}
       </div>
       <span className="ml-auto shrink-0 text-xs text-fg-subtle">
-        {DIMENSION_LABELS[check.dimension] ?? check.dimension}
+        {dimensionLabel(t, check.dimension)}
       </span>
     </li>
   );
 }
 
 function Result({ audit }: { audit: WebsiteAudit }) {
+  const t = useTranslations("audit");
   const [showPassing, setShowPassing] = React.useState(false);
   const passing = audit.checks.filter((check) => check.passed);
 
@@ -134,14 +146,14 @@ function Result({ audit }: { audit: WebsiteAudit }) {
             {audit.what_they_sell ? (
               <div className="max-w-sm text-sm text-fg-muted">
                 <p>
-                  <span className="text-fg-subtle">Reads as: </span>
+                  <span className="text-fg-subtle">{t("readsAs")}</span>
                   {audit.what_they_sell}
                 </p>
                 <p>
-                  <span className="text-fg-subtle">For: </span>
+                  <span className="text-fg-subtle">{t("forWho")}</span>
                   {audit.who_its_for || (
                     <span className="text-signal-warm">
-                      the page does not say who it is for
+                      {t("noAudience")}
                     </span>
                   )}
                 </p>
@@ -154,8 +166,7 @@ function Result({ audit }: { audit: WebsiteAudit }) {
             // that three of the eight dimensions are missing from this run.
             <p className="flex items-start gap-1.5 text-xs text-signal-warm">
               <AlertTriangle aria-hidden className="mt-0.5 size-3 shrink-0" />
-              The measured checks ran, but the judgement pass did not. Value proposition,
-              ICP clarity and conversion are not scored here.
+              {t("noJudgement")}
             </p>
           ) : null}
 
@@ -175,12 +186,10 @@ function Result({ audit }: { audit: WebsiteAudit }) {
       {audit.failed_checks.length ? (
         <section>
           <h2 className="text-sm font-semibold text-fg">
-            {audit.failed_checks.length} thing
-            {audit.failed_checks.length === 1 ? "" : "s"} to fix
+            {t("toFix", { count: audit.failed_checks.length })}
           </h2>
           <p className="mt-1 text-sm text-fg-muted">
-            Heaviest first. Every one of these was counted from your HTML, so you can
-            check it yourself.
+            {t("heaviest")}
           </p>
           <Card className="mt-3">
             <CardContent className="p-4">
@@ -194,13 +203,13 @@ function Result({ audit }: { audit: WebsiteAudit }) {
         </section>
       ) : (
         <p className="text-sm text-fg-muted">
-          Every measured check passed. That is rare.
+          {t("allPassed")}
         </p>
       )}
 
       {audit.recommendations.length ? (
         <section>
-          <h2 className="text-sm font-semibold text-fg">What to do about it</h2>
+          <h2 className="text-sm font-semibold text-fg">{t("whatToDo")}</h2>
           <ul className="mt-3 space-y-3">
             {audit.recommendations.map((item, index) => (
               <li key={index}>
@@ -211,9 +220,9 @@ function Result({ audit }: { audit: WebsiteAudit }) {
                       {/* Impact and effort together are what make a list of
                           suggestions an order of work. */}
                       <Badge tone={item.impact === "high" ? "accent" : "neutral"}>
-                        {item.impact} impact
+                        {t("impact", { level: levelLabel(t, item.impact) })}
                       </Badge>
-                      <Badge tone="neutral">{item.effort} effort</Badge>
+                      <Badge tone="neutral">{t("effort", { level: levelLabel(t, item.effort) })}</Badge>
                     </div>
                     {item.detail ? (
                       <p className="mt-1 text-sm text-fg-muted">{item.detail}</p>
@@ -227,10 +236,9 @@ function Result({ audit }: { audit: WebsiteAudit }) {
       ) : null}
 
       <section>
-        <h2 className="text-sm font-semibold text-fg">Performance observations</h2>
+        <h2 className="text-sm font-semibold text-fg">{t("performance")}</h2>
         <p className="mt-1 text-sm text-fg-muted">
-          Measurements, not a score — real performance needs a browser and a network
-          trace, and a number here would be false precision.
+          {t("performanceNote")}
         </p>
         <Card className="mt-3">
           <CardContent className="p-4">
@@ -263,7 +271,7 @@ function Result({ audit }: { audit: WebsiteAudit }) {
         </Card>
       ) : (
         <Button variant="ghost" size="sm" onClick={() => setShowPassing(true)}>
-          Show the {passing.length} checks that passed
+          {t("showPassing", { count: passing.length })}
         </Button>
       )}
 
@@ -271,18 +279,17 @@ function Result({ audit }: { audit: WebsiteAudit }) {
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
           <div>
             <p className="text-sm font-medium text-fg">
-              This is one page. Bridgga reads your whole site.
+              {t("ctaTitle")}
             </p>
             <p className="text-sm text-fg-muted">
-              Then it finds the companies most likely to need what you sell, and tells you
-              why to contact each one.
+              {t("ctaBody")}
             </p>
           </div>
           <Link
             href="/auth/signup"
             className="inline-flex h-11 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-accent px-6 text-sm font-medium text-accent-fg transition-colors hover:bg-accent-hover"
           >
-            Find my customers
+            {t("ctaButton")}
             <ArrowRight aria-hidden className="size-4" />
           </Link>
         </CardContent>
@@ -291,7 +298,14 @@ function Result({ audit }: { audit: WebsiteAudit }) {
   );
 }
 
+/** The server sends "high", "medium" and "low" as words; show them in the page's language. */
+function levelLabel(t: Translate, level: string): string {
+  const key = { high: "levelHigh", medium: "levelMedium", low: "levelLow" }[level];
+  return key ? t(key) : level;
+}
+
 export function WebsiteAuditTool() {
+  const t = useTranslations("audit");
   const [url, setUrl] = React.useState("");
   const [audit, setAudit] = React.useState<WebsiteAudit | null>(null);
   const [running, setRunning] = React.useState(false);
@@ -310,15 +324,15 @@ export function WebsiteAuditTool() {
       });
       setAudit(result);
       if (result.status !== "ready") {
-        setError(result.error_reason || "That page could not be read.");
+        setError(result.error_reason || t("unreadable"));
       }
     } catch (caught) {
       // A throttle is the likely failure here, and "too many requests" is a
       // sentence, not a status code.
       setError(
         caught instanceof ApiError && caught.status === 429
-          ? "That is a lot of audits. Give it a minute and try again."
-          : "Something went wrong running the audit. Try again in a moment.",
+          ? t("tooMany")
+          : t("failed"),
       );
     } finally {
       setRunning(false);
@@ -328,22 +342,20 @@ export function WebsiteAuditTool() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-16 sm:py-24">
       <h1 className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">
-        What does your homepage tell a buyer?
+        {t("heading")}
       </h1>
       <p className="mt-3 max-w-2xl text-fg-muted">
-        Paste a URL. You will get eight scores, every finding with the fix for it, and no
-        account. Five of the eight are counted directly from your HTML, so you can check
-        them yourself.
+        {t("intro")}
       </p>
 
       <form onSubmit={submit} className="mt-6 flex flex-wrap items-end gap-3">
         <Input
-          label="Website"
+          label={t("website")}
           type="text"
           inputMode="url"
           value={url}
           onChange={(event) => setUrl(event.target.value)}
-          placeholder="yourcompany.com"
+          placeholder={t("placeholder")}
           className="min-w-64 flex-1"
           autoComplete="url"
         />
@@ -353,7 +365,7 @@ export function WebsiteAuditTool() {
           ) : (
             <Search aria-hidden className="size-4" />
           )}
-          Audit my site
+          {t("run")}
         </Button>
       </form>
 

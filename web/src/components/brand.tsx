@@ -49,14 +49,21 @@ export function Wordmark({ height = 28, priority = false, className }: WordmarkP
 
 interface WordmarkLinkProps extends WordmarkProps {
   href?: string;
+  /** The link's accessible name, in the reader's language. */
+  label?: string;
 }
 
 /** The wordmark as a link home. */
-export function WordmarkLink({ href = "/", className, ...props }: WordmarkLinkProps) {
+export function WordmarkLink({
+  href = "/",
+  className,
+  label = "Bridgga — home",
+  ...props
+}: WordmarkLinkProps) {
   return (
     <Link
       href={href}
-      aria-label="Bridgga — home"
+      aria-label={label}
       className={cn(
         "inline-flex items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent",
         className,

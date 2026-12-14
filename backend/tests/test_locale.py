@@ -129,6 +129,7 @@ TRANSLATED_MODULES = [
     "apps/messaging/dns_checks.py",
     "apps/notifications/messages.py",
     "apps/leads/scoring.py",
+    "apps/intelligence/audit_checks.py",
 ]
 
 _MARKERS = {"_", "gettext", "gettext_lazy"}
@@ -303,3 +304,20 @@ def test_score_sentences_are_built_in_the_readers_language() -> None:
         assert result.reason().startswith("Rien de ce qui a été évalué")
         assert result.recommendation_text() == "Faible opportunité"
     assert result.recommendation == "Low opportunity"
+
+
+def test_the_website_audit_findings_read_in_french() -> None:
+    from django.utils import translation
+
+    from apps.intelligence import audit_checks
+
+    facts = audit_checks.measure(
+        "<html><head></head><body><p>Hello</p></body></html>", url="https://x.example/"
+    )
+    english = {check.id: check.detail for check in audit_checks.run_checks(facts)}
+    with translation.override("fr"):
+        french = {check.id: check for check in audit_checks.run_checks(facts)}
+    assert english["viewport"] == "No viewport meta tag."
+    assert french["viewport"].detail == "Aucune balise meta viewport."
+    assert french["viewport"].fix.startswith("Ajoutez une balise meta viewport")
+    assert french["pricing_published"].detail == "Aucun prix sur cette page."

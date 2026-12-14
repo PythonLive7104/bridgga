@@ -53,7 +53,14 @@ function readStoredTheme(): Theme {
   return "system";
 }
 
-export function ThemeToggle({ className }: { className?: string }) {
+export function ThemeToggle({
+  className,
+  labels = LABELS,
+}: {
+  className?: string;
+  /** The three tooltips, in the reader's language. English when not given. */
+  labels?: Record<Theme, string>;
+}) {
   // Starts as "system" on both server and client so the first render matches
   // and hydration does not warn; the stored value is adopted in the effect.
   const [theme, setTheme] = React.useState<Theme>("system");
@@ -89,8 +96,8 @@ export function ThemeToggle({ className }: { className?: string }) {
       // value, so keep it out of the accessibility tree for that first beat.
       aria-hidden={!mounted}
       tabIndex={mounted ? 0 : -1}
-      aria-label={LABELS[theme]}
-      title={LABELS[theme]}
+      aria-label={labels[theme]}
+      title={labels[theme]}
       className={cn(
         "grid size-9 place-items-center rounded-[var(--radius-control)]",
         "text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg",
