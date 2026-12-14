@@ -500,7 +500,10 @@ MESSAGE_PERSONALIZATION = register(
         # "Hi Kwame," the platform had already written, so the message said
         # his name twice in two lines. Grounded, truthful, and obviously
         # machine-made to the one person who mattered.
-        version=2,
+        # v3 adds a LANGUAGE block to the input and the rule below: write in
+        # the prospect's language, and do not greet (still the platform's job,
+        # now in that language too).
+        version=3,
         # Standard tier. This is the highest-volume paid call in the product:
         # one per message, not one per prospect, so a three-step sequence to
         # four hundred people is twelve hundred calls. The advanced tier would
@@ -571,6 +574,10 @@ Rules for the whole message:
   observation itself.
 - Never write a name you were not given, and never put one in brackets.
 - Write as one person to another. Short sentences. No bullet points.
+- Write in the language the LANGUAGE section names, in natural business
+  prose of that language rather than a translation of English. Use the formal
+  "vous" or "usted" register unless the template is plainly informal. `grounded_in`
+  quotes stay verbatim in the language of the source.
 """,
     )
 )

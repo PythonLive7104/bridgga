@@ -52,6 +52,7 @@ import structlog
 
 from apps.ai.runner import run_prompt
 from apps.ai.schemas import PersonalizedMessage
+from apps.campaigns import language as language_module
 from apps.intelligence.research_agents import MIN_QUOTE_CHARS, quote_is_grounded
 
 logger = structlog.get_logger(__name__)
@@ -75,6 +76,19 @@ TELLS = (
     "per our conversation",
     "as promised",
     "following up on our",
+    # The same tells in the other languages the platform writes in.
+    "j'espère que vous allez bien",
+    "je me permets de vous contacter",
+    "n'hésitez pas à me contacter",
+    "comme vous le savez",
+    "dans le monde actuel",
+    "leader du marché",
+    "espero que esté bien",
+    "me permito contactarle",
+    "como usted sabe",
+    "espero que esteja bem",
+    "venho por este meio",
+    "como sabe",
 )
 
 #: Claims of a relationship that does not exist. Worse than a tell: these are
@@ -117,7 +131,10 @@ NUMERIC_CLAIM = re.compile(
 #: also lower-case the ``[A-Z][a-z]+`` and match "hi there" and "hello again".
 #: The capital on the following word is the whole signal: it is what
 #: distinguishes a name from an ordinary greeting.
-NAMED_GREETING = re.compile(r"\b(?:[Hh]i|[Hh]ello|[Hh]ey|[Dd]ear)\s+[A-Z][a-z]+")
+NAMED_GREETING = re.compile(
+    r"\b(?:[Hh]i|[Hh]ello|[Hh]ey|[Dd]ear|[Bb]onjour|[Bb]onsoir|[Ss]alut|[Cc]her|[Cc]hère"
+    r"|[Hh]ola|[Ee]stimad[oa]|[Oo]lá|[Cc]aro|[Pp]rezad[oa])\s+[A-ZÀ-Ý][a-zà-ÿ]+"
+)
 
 
 def _normalise(text: str) -> str:
@@ -228,11 +245,11 @@ def strip_salutation(opening: str, first_name: str) -> str:
     if not text:
         return ""
 
-    pattern = r"^(?:hi|hello|hey|dear)?[\s,]*"
+    pattern = r"^(?:hi|hello|hey|dear|bonjour|bonsoir|salut|hola|olá|ola)?[\s,]*"
     if first_name:
         pattern += re.escape(first_name) + r"\s*[,:;.—-]+\s*"
     else:
-        pattern += r"(?:there)?\s*[,:;.—-]+\s*"
+        pattern += r"(?:there|à vous|a todos)?\s*[,:;.—-]+\s*"
 
     stripped = re.sub(pattern, "", text, count=1, flags=re.IGNORECASE)
     if not stripped.strip():
@@ -241,15 +258,16 @@ def strip_salutation(opening: str, first_name: str) -> str:
     return stripped[0].upper() + stripped[1:]
 
 
-def assemble(message: PersonalizedMessage, *, recipient_first_name: str = "") -> tuple[str, str]:
+def assemble(
+    message: PersonalizedMessage, *, recipient_first_name: str = "", language: str = "en"
+) -> tuple[str, str]:
     """Turn a verified message into the subject and body that get sent.
 
     Assembled here rather than asked of the model, so the greeting and the
     paragraph breaks are the platform's doing. A model asked for a complete
     email spends tokens on formatting and occasionally invents a signature.
     """
-    greeting = f"Hi {recipient_first_name}," if recipient_first_name else "Hi,"
-    parts = [greeting, ""]
+    parts = [language_module.greeting(language, recipient_first_name), ""]
     opening = strip_salutation(message.opening, recipient_first_name)
     if opening:
         parts += [opening, ""]
@@ -344,6 +362,21 @@ def build_material(*, person: Any, company: Any, offer: Any = None) -> str:
     return "\n".join(part for part in parts if part)
 
 
+def language_instruction(language: str) -> str:
+    """Tell the model which language to write in."""
+    if language in language_module.SUPPORTED:
+        name = language_module.SUPPORTED[language]
+        return (
+            f"LANGUAGE\nWrite the whole message in {name}, whatever language the template "
+            "or the seller's profile is in. Quotes in `grounded_in` stay exactly as they "
+            "appear in the material, in whatever language that is."
+        )
+    return (
+        "LANGUAGE\nWe do not know which language this person reads. Write in the "
+        "language of the template."
+    )
+
+
 def build_template_context(*, subject: str, body: str) -> str:
     """The salesperson's own copy, as a shape to follow rather than fill."""
     return "\n".join(
@@ -398,7 +431,14 @@ def personalize(
     material = build_material(person=person, company=company, offer=offer)
     first_name = (person.first_name or "").strip()
 
-    user_content = "\n\n".join([material, build_template_context(subject=subject, body=body)])
+    language = language_module.prospect_language(person=person, company=company)
+    user_content = "\n\n".join(
+        [
+            material,
+            build_template_context(subject=subject, body=body),
+            language_instruction(language),
+        ]
+    )
 
     try:
         result = run_prompt(
@@ -441,7 +481,9 @@ def personalize(
             job=result.job,
         )
 
-    written_subject, written_body = assemble(output, recipient_first_name=first_name)
+    written_subject, written_body = assemble(
+        output, recipient_first_name=first_name, language=language or "en"
+    )
     return Personalized(
         subject=written_subject,
         body=written_body,

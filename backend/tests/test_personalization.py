@@ -813,3 +813,79 @@ def test_every_step_mode_costs_more_than_first_step(
         every_step = services.estimate(campaign=campaign)["estimated_ai_cost_micro_usd"]
 
     assert every_step == first_step * 2, "two steps, so twice the calls"
+
+
+# --------------------------------------------------------------------------- #
+# The prospect's language
+# --------------------------------------------------------------------------- #
+
+
+class _Where:
+    def __init__(self, country: str = "") -> None:
+        self.country = country
+        self.company = None
+
+
+def test_language_follows_the_country_only_where_one_language_dominates() -> None:
+    from apps.campaigns import language
+
+    assert language.prospect_language(person=_Where("SN")) == "fr"
+    assert language.prospect_language(person=_Where("AO")) == "pt"
+    assert language.prospect_language(person=_Where("NG")) == "en"
+    # Mixed or unknown places give no answer, so the template's own language is kept.
+    assert language.prospect_language(person=_Where("CH")) == ""
+    assert language.prospect_language(person=_Where("")) == ""
+
+
+def test_the_pages_declared_language_beats_the_country(organization: Any, make_person: Any) -> None:
+    from apps.campaigns import language
+    from apps.intelligence.models import WebsiteSnapshot
+
+    person = make_person("amadou@dakarshop.example")
+    company = person.company
+    with tenant_context(organization=organization):
+        WebsiteSnapshot.objects.create(
+            organization=organization,
+            company=company,
+            requested_url="https://dakarshop.example/",
+            language="en-GB",
+        )
+    company.country = "SN"
+    assert language.prospect_language(person=person, company=company) == "en"
+
+
+def test_the_greeting_is_written_in_the_prospects_language() -> None:
+    plain = message(opening="")
+    _, fr = personalization.assemble(plain, recipient_first_name="Awa", language="fr")
+    assert fr.startswith("Bonjour Awa,")
+    _, es = personalization.assemble(plain, recipient_first_name="", language="es")
+    assert es.startswith("Hola,")
+    _, fallback = personalization.assemble(plain, recipient_first_name="Kwame", language="de")
+    assert fallback.startswith("Hi Kwame,")
+
+
+def test_a_model_greeting_in_french_is_not_doubled() -> None:
+    opening = personalization.strip_salutation("Bonjour Awa, vous recrutez deux acheteurs.", "Awa")
+    assert opening == "Vous recrutez deux acheteurs."
+
+
+def test_a_french_template_tell_rejects_the_message() -> None:
+    verdict = personalization.verify(
+        message(body="J'espère que vous allez bien. Nous construisons des rapports."),
+        source="We are hiring two paid media buyers to join our Accra team",
+    )
+    assert not verdict.accepted
+
+
+def test_a_named_greeting_without_a_name_is_caught_in_french() -> None:
+    verdict = personalization.verify(
+        message(body="Bonjour Amadou, nous construisons des rapports."),
+        source="We are hiring two paid media buyers to join our Accra team",
+        recipient_first_name="",
+    )
+    assert not verdict.accepted
+
+
+def test_the_model_is_told_which_language() -> None:
+    assert "in French" in personalization.language_instruction("fr")
+    assert "language of the template" in personalization.language_instruction("")
