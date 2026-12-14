@@ -315,8 +315,8 @@ def pause(*, campaign: Any, reason: str = "") -> Any:
     notify(
         organization=campaign.organization,
         kind=Kind.CAMPAIGN_PAUSED,
-        title=f"Campaign paused: {campaign.name}",
-        body=reason or "Paused by a person.",
+        code="campaign.paused",
+        params={"name": campaign.name, "reason": reason or ""},
         link="/campaigns",
         dedupe_key=f"paused:{campaign.public_id}:{timezone.localdate()}",
     )

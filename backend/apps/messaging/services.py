@@ -53,8 +53,8 @@ def verify_mailbox(*, mailbox: MailboxConnection, provider: Any = None) -> Mailb
             notify(
                 organization=mailbox.organization,
                 kind=Kind.INTEGRATION_ERROR,
-                title=f"Mailbox {mailbox.email_address} could not connect",
-                body=str(exc)[:255],
+                code="mailbox.error",
+                params={"email": mailbox.email_address, "body": str(exc)[:255]},
                 link="/integrations",
                 dedupe_key=f"mailbox-error:{mailbox.public_id}:{timezone.localdate()}",
             )

@@ -4422,11 +4422,14 @@ class AIBudgetView(APIView):
 
 
 def _notification_json(row: Any) -> dict[str, Any]:
+    from apps.notifications.messages import for_row
+
+    title, body = for_row(row)
     return {
         "id": str(row.public_id),
         "kind": row.kind,
-        "title": row.title,
-        "body": row.body,
+        "title": title,
+        "body": body,
         "link": row.link,
         "read": row.read_at is not None,
         "created_at": row.created_at.isoformat(),

@@ -427,7 +427,8 @@ def move(
         notify(
             organization=opportunity.organization,
             kind=Kind.OPPORTUNITY,
-            title=f"Deal won: {opportunity.title}",
+            code="deal.won",
+            params={"title": opportunity.title},
             link="/opportunities",
             dedupe_key=f"won:{opportunity.public_id}",
         )

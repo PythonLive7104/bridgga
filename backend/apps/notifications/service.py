@@ -60,13 +60,26 @@ def notify(
     *,
     organization: Any,
     kind: str,
-    title: str,
+    title: str = "",
     body: str = "",
     link: str = "",
     dedupe_key: str = "",
+    code: str = "",
+    params: dict[str, Any] | None = None,
 ) -> int:
-    """Tell everyone entitled and interested. Returns how many were notified."""
+    """Tell everyone entitled and interested. Returns how many were notified.
+
+    Pass ``code`` and ``params`` (see ``messages.py``) and the wording is built
+    at read time in the reader's language; ``title`` and ``body`` are then the
+    English fallback, filled in here if left empty.
+    """
     try:
+        if code and not title:
+            from apps.notifications.messages import render
+
+            built = render(code, params, language="en")
+            if built:
+                title, body = built[0], body or built[1]
         return _notify(
             organization=organization,
             kind=kind,
@@ -74,13 +87,15 @@ def notify(
             body=body,
             link=link,
             dedupe_key=dedupe_key,
+            code=code,
+            params=params or {},
         )
     except Exception as exc:
         logger.warning("notify_failed", kind=str(kind), error=type(exc).__name__)
         return 0
 
 
-def _notify(*, organization, kind, title, body, link, dedupe_key) -> int:
+def _notify(*, organization, kind, title, body, link, dedupe_key, code, params) -> int:
     if kind not in Kind.values:
         raise ValueError(f"unknown notification kind {kind!r}")
     if link and not link.startswith("/"):
@@ -102,6 +117,8 @@ def _notify(*, organization, kind, title, body, link, dedupe_key) -> int:
                 title=title[:200],
                 body=body,
                 link=link,
+                code=code,
+                params=params,
                 dedupe_key=key,
                 in_app=in_app,
             )

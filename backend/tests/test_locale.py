@@ -127,6 +127,8 @@ TRANSLATED_MODULES = [
     "apps/leads/importing.py",
     "apps/billing/spend.py",
     "apps/messaging/dns_checks.py",
+    "apps/notifications/messages.py",
+    "apps/leads/scoring.py",
 ]
 
 _MARKERS = {"_", "gettext", "gettext_lazy"}
@@ -259,3 +261,45 @@ def test_the_renderer_translates_known_sentences_and_leaves_data_alone() -> None
         assert localise({"detail": "You cannot remove yourself."})["detail"] == (
             "You cannot remove yourself."
         )
+
+
+# --- Notifications are stored as a code plus values --------------------------
+
+
+@pytest.mark.django_db
+def test_a_notification_reads_in_the_readers_language() -> None:
+    from apps.notifications.messages import for_row, render
+
+    assert render("campaign.paused", {"name": "Spring", "reason": ""}, language="fr") == (
+        "Campagne en pause : Spring",
+        "Mise en pause par une personne.",
+    )
+    assert render("reply.replied", {"who": "", "body": "Ok"}, language="fr")[0] == (
+        "Un prospect a répondu"
+    )
+    assert (
+        render("billing.failed", {"reason": "", "grace": "2026-03-05T10:00:00"}, language="en")[1]
+        == "The card was declined. Update your payment method before 05 March."
+    )
+    assert "5 mars" in render("billing.failed", {"grace": "2026-03-05"}, language="fr")[1]
+
+    class Old:  # a row written before codes existed
+        code, params, title, body = "", {}, "Old title", "Old body"
+
+    assert for_row(Old, language="fr") == ("Old title", "Old body")
+    assert render("no.such.code", {}) is None
+
+
+def test_score_sentences_are_built_in_the_readers_language() -> None:
+    from django.utils import translation
+
+    from apps.leads import scoring
+
+    result = scoring.ScoreResult(
+        score=10, band="low", confidence=10, coverage=0.1, components=[], weights={}
+    )
+    assert result.reason() == "Nothing assessed so far supports contacting this company."
+    with translation.override("fr"):
+        assert result.reason().startswith("Rien de ce qui a été évalué")
+        assert result.recommendation_text() == "Faible opportunité"
+    assert result.recommendation == "Low opportunity"

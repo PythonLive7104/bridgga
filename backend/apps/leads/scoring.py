@@ -41,6 +41,8 @@ from typing import Any
 
 import structlog
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from apps.ai.schemas import SignalType
 from apps.common.models import UNSENDABLE_CONTACT_STATUSES, ContactStatus
@@ -170,6 +172,14 @@ class ScoreResult:
             "low": "Low opportunity",
         }[self.band]
 
+    def recommendation_text(self) -> str:
+        """The recommendation in the reader's language."""
+        return {
+            "high": _("High opportunity"),
+            "medium": _("Medium opportunity"),
+            "low": _("Low opportunity"),
+        }[self.band]
+
     def effective_weight(self, component: ComponentScore) -> float:
         total = sum(item.weight for item in self.assessed)
         if not total or not component.available:
@@ -184,14 +194,17 @@ class ScoreResult:
             reverse=True,
         )
         if not contributors:
-            return "Nothing assessed so far supports contacting this company."
+            return _("Nothing assessed so far supports contacting this company.")
 
         leading = ", ".join(c.label.lower() for c in contributors[:2])
-        sentence = f"{self.recommendation.lower().capitalize()}, mostly on {leading}."
+        sentence = _("%(band)s, mostly on %(leading)s.") % {
+            "band": self.recommendation_text(),
+            "leading": leading,
+        }
 
         if self.missing:
             unassessed = ", ".join(c.label.lower() for c in self.missing)
-            sentence += f" Not assessed: {unassessed}."
+            sentence += " " + _("Not assessed: %(list)s.") % {"list": unassessed}
         return sentence
 
     def evidence(self) -> list[dict[str, Any]]:
@@ -336,6 +349,20 @@ def _evidence(
         "strength": strength,
         "icp_pain": icp_pain,
     }
+
+
+def _criterion(name: str) -> str:
+    return {
+        "industry": _("industry"),
+        "country": _("country"),
+        "size": _("size"),
+        "business model": _("business model"),
+    }.get(name, name)
+
+
+def _signal_name(signal_type: str) -> str:
+    """A signal type as a phrase. Unknown types read as their own words."""
+    return signal_type.replace("_", " ")
 
 
 def _evidence_from_signal(signal: Any, *, icp_pain: str = "") -> dict[str, Any]:
@@ -503,7 +530,7 @@ def score_icp_fit(context: ScoringContext, weight: int) -> ComponentScore:
             component=ScoreComponent.ICP_FIT,
             weight=weight,
             value=None,
-            reason="No active ICP to compare against.",
+            reason=_("No active ICP to compare against."),
         )
 
     company = context.company
@@ -511,11 +538,11 @@ def score_icp_fit(context: ScoringContext, weight: int) -> ComponentScore:
 
     if icp.industries:
         matched = _matches_any(company.industry, icp.industries)
-        checks.append(("industry", bool(matched), matched or company.industry or "not recorded"))
+        checks.append(("industry", bool(matched), matched or company.industry or _("not recorded")))
     if icp.countries:
         wanted = {str(code).upper() for code in icp.countries}
         checks.append(
-            ("country", company.country.upper() in wanted, company.country or "not recorded")
+            ("country", company.country.upper() in wanted, company.country or _("not recorded"))
         )
     if icp.employee_range and company.employee_range:
         overlap = ranges_overlap(icp.employee_range, company.employee_range)
@@ -523,17 +550,17 @@ def score_icp_fit(context: ScoringContext, weight: int) -> ComponentScore:
             checks.append(("size", overlap, f"{company.employee_range} vs {icp.employee_range}"))
     if icp.business_models:
         matched = _matches_any(company.business_model, icp.business_models)
-        checks.append(("business model", bool(matched), matched or "not recorded"))
+        checks.append(("business model", bool(matched), matched or _("not recorded")))
 
     if not checks:
         return ComponentScore(
             component=ScoreComponent.ICP_FIT,
             weight=weight,
             value=None,
-            reason="The ICP does not specify anything comparable to this record.",
+            reason=_("The ICP does not specify anything comparable to this record."),
         )
 
-    hits = [name for name, ok, _ in checks if ok]
+    hits = [name for name, ok, _detail in checks if ok]
     value = len(hits) / len(checks)
 
     return ComponentScore(
@@ -541,13 +568,20 @@ def score_icp_fit(context: ScoringContext, weight: int) -> ComponentScore:
         weight=weight,
         value=value,
         reason=(
-            f"Matches {len(hits)} of {len(checks)} ICP criteria: {', '.join(hits)}."
+            _("Matches %(hits)d of %(total)d ICP criteria: %(names)s.")
+            % {"hits": len(hits), "total": len(checks), "names": ", ".join(map(_criterion, hits))}
             if hits
-            else f"Matches none of the {len(checks)} ICP criteria checked."
+            else ngettext(
+                "Matches none of the %(total)d ICP criterion checked.",
+                "Matches none of the %(total)d ICP criteria checked.",
+                len(checks),
+            )
+            % {"total": len(checks)}
         ),
         evidence=[
             _evidence(
-                claim=f"{name.capitalize()} matches the ICP: {detail}",
+                claim=_("%(name)s matches the ICP: %(detail)s")
+                % {"name": _criterion(name).capitalize(), "detail": detail},
                 source_type="icp_match",
                 source_url=company.website,
                 confidence="high",
@@ -557,7 +591,7 @@ def score_icp_fit(context: ScoringContext, weight: int) -> ComponentScore:
         ],
         detail={
             "matched": hits,
-            "missed": [name for name, ok, _ in checks if not ok],
+            "missed": [name for name, ok, _detail in checks if not ok],
             "icp": icp.name or str(icp.public_id),
         },
     )
@@ -577,7 +611,7 @@ def _signal_component(
             weight=weight,
             value=None,
             # The distinction this whole module is built around.
-            reason="This company has not been examined for signals yet.",
+            reason=_("This company has not been examined for signals yet."),
         )
 
     matching = context.live_signals(types)
@@ -588,8 +622,11 @@ def _signal_component(
         weight=weight,
         value=value,
         reason=(
-            f"{len(matching)} live signal(s): "
-            + ", ".join(sorted({s.signal_type.replace("_", " ") for s in matching}))
+            _("%(count)d live signal(s): %(types)s")
+            % {
+                "count": len(matching),
+                "types": ", ".join(sorted({_signal_name(s.signal_type) for s in matching})),
+            }
             if matching
             else nothing_found
         ),
@@ -607,7 +644,7 @@ def score_buying_intent(context: ScoringContext, weight: int) -> ComponentScore:
         component=ScoreComponent.BUYING_INTENT,
         weight=weight,
         types=INTENT_SIGNALS,
-        nothing_found="No live signals of a buying posture.",
+        nothing_found=_("No live signals of a buying posture."),
     )
 
 
@@ -617,7 +654,7 @@ def score_company_growth(context: ScoringContext, weight: int) -> ComponentScore
         component=ScoreComponent.COMPANY_GROWTH,
         weight=weight,
         types=GROWTH_SIGNALS,
-        nothing_found="No live growth signals.",
+        nothing_found=_("No live growth signals."),
     )
 
 
@@ -640,14 +677,14 @@ def score_pain_evidence(context: ScoringContext, weight: int) -> ComponentScore:
             component=ScoreComponent.PAIN_EVIDENCE,
             weight=weight,
             value=None,
-            reason="The ICP names no observable pain signals to look for.",
+            reason=_("The ICP names no observable pain signals to look for."),
         )
     if not context.examined:
         return ComponentScore(
             component=ScoreComponent.PAIN_EVIDENCE,
             weight=weight,
             value=None,
-            reason="This company has not been examined for signals yet.",
+            reason=_("This company has not been examined for signals yet."),
         )
 
     matching = context.live_signals(frozenset(wanted))
@@ -665,11 +702,15 @@ def score_pain_evidence(context: ScoringContext, weight: int) -> ComponentScore:
         weight=weight,
         value=min(value, 1.0),
         reason=(
-            "Shows "
-            + ", ".join(t.replace("_", " ") for t in matched_types)
-            + f" — {len(matched_types)} of the {len(wanted)} pain signals the ICP watches for."
+            _("Shows %(types)s — %(count)d of the %(total)d pain signals the ICP watches for.")
+            % {
+                "types": ", ".join(_signal_name(t) for t in matched_types),
+                "count": len(matched_types),
+                "total": len(wanted),
+            }
             if matched_types
-            else f"None of the {len(wanted)} pain signals the ICP watches for are present."
+            else _("None of the %(total)d pain signals the ICP watches for are present.")
+            % {"total": len(wanted)}
         ),
         evidence=[
             _evidence_from_signal(signal, icp_pain=descriptions.get(signal.signal_type, ""))
@@ -692,14 +733,14 @@ def score_technology_fit(context: ScoringContext, weight: int) -> ComponentScore
             component=ScoreComponent.TECHNOLOGY_FIT,
             weight=weight,
             value=None,
-            reason="The ICP does not name any technologies.",
+            reason=_("The ICP does not name any technologies."),
         )
     if not context.technologies:
         return ComponentScore(
             component=ScoreComponent.TECHNOLOGY_FIT,
             weight=weight,
             value=None,
-            reason="Nothing is known about this company's technology yet.",
+            reason=_("Nothing is known about this company's technology yet."),
         )
 
     present = {technology.name.strip().lower(): technology for technology in context.technologies}
@@ -711,13 +752,13 @@ def score_technology_fit(context: ScoringContext, weight: int) -> ComponentScore
         weight=weight,
         value=min(value, 1.0),
         reason=(
-            f"Uses {', '.join(matched)}, which the ICP names."
+            _("Uses %(names)s, which the ICP names.") % {"names": ", ".join(matched)}
             if matched
-            else "Uses none of the technologies the ICP names."
+            else _("Uses none of the technologies the ICP names.")
         ),
         evidence=[
             _evidence(
-                claim=f"{name} detected in use",
+                claim=_("%(name)s detected in use") % {"name": name},
                 source_type=present[name.strip().lower()].source or "technology_detection",
                 source_url=present[name.strip().lower()].source_url,
                 confidence=present[name.strip().lower()].confidence,
@@ -738,14 +779,14 @@ def score_geographic_fit(context: ScoringContext, weight: int) -> ComponentScore
             component=ScoreComponent.GEOGRAPHIC_FIT,
             weight=weight,
             value=None,
-            reason="No country recorded for this company.",
+            reason=_("No country recorded for this company."),
         )
     if not icp_countries and not selected:
         return ComponentScore(
             component=ScoreComponent.GEOGRAPHIC_FIT,
             weight=weight,
             value=None,
-            reason="No target markets chosen or implied by the ICP.",
+            reason=_("No target markets chosen or implied by the ICP."),
         )
 
     country = company.country.upper()
@@ -755,11 +796,18 @@ def score_geographic_fit(context: ScoringContext, weight: int) -> ComponentScore
     # A market the customer *chose* outranks one the agent merely suggested.
     # The selection is a decision; the ICP's country list is a recommendation.
     if in_selected:
-        value, reason = 1.0, f"{country} is one of the markets this workspace selected."
+        value, reason = (
+            1.0,
+            _("%(country)s is one of the markets this workspace selected.") % {"country": country},
+        )
     elif in_icp:
-        value, reason = 0.85, f"{country} is in the ICP's countries but is not a selected market."
+        value, reason = (
+            0.85,
+            _("%(country)s is in the ICP's countries but is not a selected market.")
+            % {"country": country},
+        )
     else:
-        value, reason = 0.0, f"{country} is not a target market."
+        value, reason = 0.0, _("%(country)s is not a target market.") % {"country": country}
 
     return ComponentScore(
         component=ScoreComponent.GEOGRAPHIC_FIT,
@@ -791,7 +839,7 @@ def score_contact_quality(context: ScoringContext, weight: int) -> ComponentScor
             component=ScoreComponent.CONTACT_QUALITY,
             weight=weight,
             value=None,
-            reason="No contact identified at this company yet.",
+            reason=_("No contact identified at this company yet."),
         )
 
     best_value = 0.0
@@ -818,7 +866,9 @@ def score_contact_quality(context: ScoringContext, weight: int) -> ComponentScor
             value=0.0,
             # Assessed, and the answer is nothing: we have contacts and none
             # of them can be written to. That is a real negative, not a gap.
-            reason="Contacts exist but none can be contacted (bounced, invalid or unsubscribed).",
+            reason=_(
+                "Contacts exist but none can be contacted (bounced, invalid or unsubscribed)."
+            ),
             detail={"contacts": len(context.people), "contactable": 0},
         )
 
@@ -827,15 +877,16 @@ def score_contact_quality(context: ScoringContext, weight: int) -> ComponentScor
         weight=weight,
         value=best_value,
         reason=(
-            f"{best_person.display_name or 'A contact'}"
+            (best_person.display_name or _("A contact"))
             + (f" ({best_person.job_title})" if best_person.job_title else "")
-            + f" with a {best_person.email_status} email address"
-            + (", a decision maker" if best_person.is_decision_maker else "")
+            + " "
+            + _("with a %(status)s email address") % {"status": best_person.email_status}
+            + (_(", a decision maker") if best_person.is_decision_maker else "")
             + "."
         ),
         evidence=[
             _evidence(
-                claim=f"Contact found: {best_person.display_name}",
+                claim=_("Contact found: %(name)s") % {"name": best_person.display_name},
                 source_type=best_person.email_source or best_person.source or "contact",
                 source_url=best_person.linkedin_url,
                 confidence=(
@@ -863,7 +914,7 @@ def score_engagement(context: ScoringContext, weight: int) -> ComponentScore:
         component=ScoreComponent.ENGAGEMENT,
         weight=weight,
         value=None,
-        reason="No campaign activity to measure yet.",
+        reason=_("No campaign activity to measure yet."),
     )
 
 
@@ -917,7 +968,7 @@ def score_prospect(
                     component=component,
                     weight=weight,
                     value=None,
-                    reason="This component could not be calculated.",
+                    reason=_("This component could not be calculated."),
                 )
             )
 

@@ -299,11 +299,7 @@ def handle_success(
                 f"Expected {payment.amount_minor} {payment.currency}; received {amount} {currency}."
             )[:255]
             payment.save(update_fields=["status", "charge_id", "failure_reason", "updated_at"])
-            _notify_billing(
-                payment.organization,
-                "A payment needs review",
-                "A payment arrived that does not match the request. Nothing was changed.",
-            )
+            _notify_billing(payment.organization, "billing.review")
             return "mismatch"
 
         now = timezone.now()
@@ -394,9 +390,9 @@ def handle_failure(payment: Payment, reason: str) -> str:
     grace = subscription.grace_ends_at if subscription else None
     _notify_billing(
         payment.organization,
-        "Your payment failed",
-        (payment.failure_reason or "The card was declined.")
-        + (f" Update your payment method before {grace:%d %B}." if grace else ""),
+        "billing.failed",
+        reason=payment.failure_reason or "",
+        grace=grace.isoformat() if grace else "",
     )
     return "failed"
 
@@ -492,11 +488,7 @@ def downgrade_to_free(subscription: Subscription, *, why: str) -> None:
         subscription.pending_plan = None
         subscription.grace_ends_at = None
         subscription.save()
-    _notify_billing(
-        subscription.organization,
-        "Your workspace is on the Free plan",
-        why + " Your data is untouched; plan limits now apply.",
-    )
+    _notify_billing(subscription.organization, "billing.free", why=why)
 
 
 def _charge(payment: Payment, profile: BillingProfile) -> str:
@@ -648,11 +640,7 @@ def _renew_one(subscription: Subscription, now: datetime) -> str:
         subscription.save(update_fields=["status", "grace_ends_at", "updated_at"])
     _send_pay_link(subscription, payment, profile)
     _notify_billing(
-        organization,
-        "Your renewal needs a payment",
-        f"No card is saved, so we emailed a payment link. Pay before "
-        f"{subscription.grace_ends_at:%d %B} "
-        "to keep your plan.",
+        organization, "billing.renewal_link", date=subscription.grace_ends_at.isoformat()
     )
     return "link sent"
 
@@ -702,15 +690,15 @@ def renew_due(now: datetime | None = None) -> dict[str, int]:
     return outcomes
 
 
-def _notify_billing(organization: Any, title: str, body: str) -> None:
+def _notify_billing(organization: Any, code: str, **params: Any) -> None:
     from apps.notifications.models import Kind
     from apps.notifications.service import notify
 
     notify(
         organization=organization,
         kind=Kind.BILLING,
-        title=title,
-        body=body,
+        code=code,
+        params=params,
         link="/billing",
-        dedupe_key=f"billing:{title}:{timezone.localdate()}",
+        dedupe_key=f"billing:{code}:{timezone.localdate()}",
     )

@@ -13,6 +13,9 @@ msgstr " Plusieurs points ne peuvent pas encore être jugés, faute de données 
 msgid " and "
 msgstr " et "
 
+msgid "%(band)s, mostly on %(leading)s."
+msgstr "%(band)s, surtout grâce à : %(leading)s."
+
 msgid "%(bounced)d of %(sent)d messages bounced (%(pct)s). Bounces waste sends and damage the sending address's reputation, which makes every later message less likely to arrive."
 msgstr "%(bounced)d messages sur %(sent)d ont été rejetés (%(pct)s). Les rejets gaspillent des envois et nuisent à la réputation de l'adresse d'envoi, ce qui rend chaque message suivant moins susceptible d'arriver."
 
@@ -27,6 +30,9 @@ msgstr "%(count)d réponses intéressées n'ont aucune opportunité derrière el
 
 msgid "%(count)d interested replies, no meeting booked."
 msgstr "%(count)d réponses intéressées, aucun rendez-vous réservé."
+
+msgid "%(count)d live signal(s): %(types)s"
+msgstr "%(count)d signal(aux) actif(s) : %(types)s"
 
 msgid "%(count)d meetings did not happen."
 msgstr "%(count)d rendez-vous n'ont pas eu lieu."
@@ -43,6 +49,15 @@ msgstr "%(count)d prospects ne peuvent pas du tout être contactés par e-mail."
 msgid "%(count)d sends were lost to bounces."
 msgstr "%(count)d envois ont été perdus à cause de rejets."
 
+msgid "%(country)s is in the ICP's countries but is not a selected market."
+msgstr "%(country)s fait partie des pays de l'ICP mais n'est pas un marché choisi."
+
+msgid "%(country)s is not a target market."
+msgstr "%(country)s n'est pas un marché cible."
+
+msgid "%(country)s is one of the markets this workspace selected."
+msgstr "%(country)s fait partie des marchés choisis par cet espace de travail."
+
 msgid "%(declined)d of %(total)d replies say 'not interested' or 'wrong person'. The people being reached are mostly not the right ones."
 msgstr "%(declined)d réponses sur %(total)d disent « pas intéressé » ou « mauvaise personne ». Les personnes touchées ne sont, pour la plupart, pas les bonnes."
 
@@ -51,6 +66,12 @@ msgstr "%(held)d rendez-vous ont eu lieu et aucune affaire n'a été gagnée. Ce
 
 msgid "%(hostile)d of %(total)d replies are unsubscribes, angry or spam complaints. The message, or who it goes to, is landing badly."
 msgstr "%(hostile)d réponses sur %(total)d sont des désinscriptions, des réponses agacées ou des plaintes pour spam. Le message, ou ses destinataires, passe mal."
+
+msgid "%(name)s detected in use"
+msgstr "%(name)s détecté en usage"
+
+msgid "%(name)s matches the ICP: %(detail)s"
+msgstr "%(name)s correspond à l'ICP : %(detail)s"
 
 msgid "%(positive)d replies show interest and no meeting has been booked."
 msgstr "%(positive)d réponses montrent de l'intérêt et aucun rendez-vous n'a été réservé."
@@ -67,6 +88,15 @@ msgstr "%(rate)s des destinataires ont signalé ceci comme spam. Au-delà de 0,3
 msgid "%(replies)d replies from %(sent)d messages (%(pct).1f%%). Few people are answering."
 msgstr "%(replies)d réponses pour %(sent)d messages (%(pct).1f %%). Peu de gens répondent."
 
+msgid "%(when)s UTC"
+msgstr "%(when)s UTC"
+
+msgid "%(who)s is interested"
+msgstr "%(who)s est intéressé(e)"
+
+msgid "%(who)s replied"
+msgstr "%(who)s a répondu"
+
 msgid "'%(pipeline)s' has no open stage to put an opportunity in."
 msgstr "« %(pipeline)s » n'a aucune étape ouverte où placer une opportunité."
 
@@ -75,6 +105,9 @@ msgstr "« %(pipeline)s » n'a pas d'étape pour une affaire perdue."
 
 msgid "'%(pipeline)s' has no stage for a won deal."
 msgstr "« %(pipeline)s » n'a pas d'étape pour une affaire gagnée."
+
+msgid ", a decision maker"
+msgstr ", décideur"
 
 msgid "A call or demo is booked or has happened."
 msgstr "Un appel ou une démo est réservé ou a eu lieu."
@@ -87,6 +120,9 @@ msgstr "Une campagne « %(status)s » ne peut pas être mise en pause."
 
 msgid "A clearer offer in the opening lines raises the share of interested replies."
 msgstr "Une offre plus claire dans les premières lignes augmente la part de réponses intéressées."
+
+msgid "A contact"
+msgstr "Un contact"
 
 msgid "A deal needs a currency. 400000 is not an amount on its own."
 msgstr "Une affaire a besoin d'une devise. 400000 n'est pas un montant en soi."
@@ -102,6 +138,15 @@ msgstr "Un indicateur de diagnostic. La section 8.8 interdit qu'il domine un éc
 
 msgid "A narrower audience gives a higher share of interested replies."
 msgstr "Une audience plus ciblée donne une plus grande part de réponses intéressées."
+
+msgid "A payment arrived that does not match the request. Nothing was changed."
+msgstr "Un paiement reçu ne correspond pas à la demande. Rien n'a été modifié."
+
+msgid "A payment needs review"
+msgstr "Un paiement doit être vérifié"
+
+msgid "A prospect"
+msgstr "Un prospect"
 
 msgid "A shorter message with one question gets more replies than the current one."
 msgstr "Un message plus court avec une seule question obtient plus de réponses que l'actuel."
@@ -184,6 +229,9 @@ msgstr "Journal d'audit des actions de l'agent"
 msgid "Bridgga does not handle website-visitor data -- no tracking snippet, no event ingestion, no visitor identifiers (owner's decision, 2026-10-10). This is permanent, not pending."
 msgstr "Bridgga ne traite pas les données des visiteurs d'un site web : pas de script de suivi, pas de collecte d'événements, pas d'identifiants de visiteurs (décision du propriétaire, 2026-10-10). C'est définitif, pas en attente."
 
+msgid "Campaign paused: %(name)s"
+msgstr "Campagne en pause : %(name)s"
+
 msgid "Churn is leavers over customers who could have left. Nobody was a customer at the start of this window, so there is no denominator -- which is not a churn rate of zero."
 msgstr "Le taux de départ est le nombre de départs rapporté aux clients qui auraient pu partir. Personne n'était client au début de cette période : il n'y a donc pas de dénominateur, ce qui n'est pas un taux de départ de zéro."
 
@@ -202,8 +250,14 @@ msgstr "Entreprises avec un signal actif"
 msgid "Completed"
 msgstr "Terminée"
 
+msgid "Contact found: %(name)s"
+msgstr "Contact trouvé : %(name)s"
+
 msgid "Contacted"
 msgstr "Contacté"
+
+msgid "Contacts exist but none can be contacted (bounced, invalid or unsubscribed)."
+msgstr "Des contacts existent mais aucun ne peut être joint (rebond, invalide ou désinscrit)."
 
 msgid "Counted from provider delivery events."
 msgstr "Compté à partir des événements de livraison du fournisseur."
@@ -225,6 +279,9 @@ msgstr "Enregistrement DMARC publié."
 
 msgid "DMARC reporting"
 msgstr "Rapports DMARC"
+
+msgid "Deal won: %(title)s"
+msgstr "Affaire gagnée : %(title)s"
 
 msgid "Deals won"
 msgstr "Affaires gagnées"
@@ -331,6 +388,9 @@ msgstr "Google n'a pas pu lire les créneaux occupés de cet agenda."
 msgid "Group the objections by what they say, and answer the most common one in the first message or the follow-up, before it is raised."
 msgstr "Regroupez les objections selon ce qu'elles disent, et répondez à la plus fréquente dans le premier message ou la relance, avant qu'elle soit soulevée."
 
+msgid "High opportunity"
+msgstr "Forte opportunité"
+
 msgid "ICPs defined"
 msgstr "Profils de client idéal définis"
 
@@ -361,11 +421,26 @@ msgstr "Regardez les chiffres ci-dessus et décidez ce qu'il faut changer."
 msgid "Lost"
 msgstr "Perdu"
 
+msgid "Low opportunity"
+msgstr "Faible opportunité"
+
+msgid "Mailbox %(email)s could not connect"
+msgstr "La boîte mail %(email)s n'a pas pu se connecter"
+
 msgid "Map at least one of company, website or email, or rows cannot be matched."
 msgstr "Associez au moins une colonne parmi entreprise, site web ou e-mail, sinon les lignes ne peuvent pas être rapprochées."
 
+msgid "Matches %(hits)d of %(total)d ICP criteria: %(names)s."
+msgstr "Correspond à %(hits)d critères de l'ICP sur %(total)d : %(names)s."
+
+msgid "Medium opportunity"
+msgstr "Opportunité moyenne"
+
 msgid "Meeting"
 msgstr "Rendez-vous"
+
+msgid "Meeting booked with %(who)s"
+msgstr "Rendez-vous réservé avec %(who)s"
 
 msgid "Meetings are happening and not turning into deals. Review what is said on those calls, whether the people you meet can actually buy, and whether the offer and price fit them. This advisor cannot see any of that."
 msgstr "Les rendez-vous ont lieu mais ne deviennent pas des affaires. Examinez ce qui se dit pendant ces appels, si les personnes rencontrées peuvent réellement acheter, et si l'offre et le prix leur conviennent. Ce conseiller ne voit rien de tout cela."
@@ -418,11 +493,26 @@ msgstr "Aucun hôte SMTP n'est configuré pour cette boîte."
 msgid "No SPF record published."
 msgstr "Aucun enregistrement SPF publié."
 
+msgid "No active ICP to compare against."
+msgstr "Aucun profil client idéal (ICP) actif à comparer."
+
 msgid "No active subscription."
 msgstr "Aucun abonnement actif."
 
+msgid "No campaign activity to measure yet."
+msgstr "Aucune activité de campagne à mesurer pour l'instant."
+
+msgid "No card is saved, so we emailed a payment link. Pay before %(date)s to keep your plan."
+msgstr "Aucune carte n'est enregistrée ; nous vous avons envoyé un lien de paiement par e-mail. Payez avant le %(date)s pour conserver votre forfait."
+
 msgid "No connected mailbox on this campaign, so nobody can be enrolled."
 msgstr "Aucune boîte d'envoi connectée sur cette campagne : personne ne peut être inscrit."
+
+msgid "No contact identified at this company yet."
+msgstr "Aucun contact identifié dans cette entreprise pour l'instant."
+
+msgid "No country recorded for this company."
+msgstr "Aucun pays enregistré pour cette entreprise."
 
 msgid "No customers yet, so there is nothing to compare spend against."
 msgstr "Aucun client pour l'instant : il n'y a rien à comparer aux dépenses."
@@ -445,6 +535,12 @@ msgstr "Aucune clé trouvée sur les sélecteurs que nous connaissons. Le vôtre
 msgid "No key found at the selectors used by %(provider)s."
 msgstr "Aucune clé trouvée sur les sélecteurs utilisés par %(provider)s."
 
+msgid "No live growth signals."
+msgstr "Aucun signal actif de croissance."
+
+msgid "No live signals of a buying posture."
+msgstr "Aucun signal actif d'intention d'achat."
+
 msgid "No reply from this campaign has been classified yet."
 msgstr "Aucune réponse à cette campagne n'a encore été classée."
 
@@ -463,8 +559,17 @@ msgstr "Aucun abonnement."
 msgid "No such website."
 msgstr "Site web introuvable."
 
+msgid "No target markets chosen or implied by the ICP."
+msgstr "Aucun marché cible choisi ni suggéré par l'ICP."
+
 msgid "No-shows"
 msgstr "Absences"
+
+msgid "None of the %(total)d pain signals the ICP watches for are present."
+msgstr "Aucun des %(total)d signaux de difficulté surveillés par l'ICP n'est présent."
+
+msgid "Not assessed: %(list)s."
+msgstr "Non évalué : %(list)s."
 
 msgid "Not estimated."
 msgstr "Non estimé."
@@ -472,11 +577,17 @@ msgstr "Non estimé."
 msgid "Not found."
 msgstr "Introuvable."
 
+msgid "Nothing assessed so far supports contacting this company."
+msgstr "Rien de ce qui a été évalué jusqu'ici ne justifie de contacter cette entreprise."
+
 msgid "Nothing has been sent yet."
 msgstr "Rien n'a encore été envoyé."
 
 msgid "Nothing in the figures we can read is clearly broken.%(thin)s That is not the same as everything being fine: this checks only what is listed below."
 msgstr "Rien dans les chiffres que nous pouvons lire n'est clairement cassé.%(thin)s Cela ne veut pas dire que tout va bien : cette analyse ne vérifie que ce qui est listé ci-dessous."
+
+msgid "Nothing is known about this company's technology yet."
+msgstr "On ne sait encore rien de la technologie de cette entreprise."
 
 msgid "Objection replies"
 msgstr "Réponses avec objection"
@@ -528,6 +639,9 @@ msgstr "Suspendez l'envoi aux adresses rejetées, retirez-les et vérifiez le re
 
 msgid "Paused"
 msgstr "En pause"
+
+msgid "Paused by a person."
+msgstr "Mise en pause par une personne."
 
 msgid "People are answering but not with interest. Make the offer clearer: say what you do, for whom, and what they get, in the first two sentences."
 msgstr "Les gens répondent mais sans intérêt. Clarifiez l'offre : dites ce que vous faites, pour qui et ce qu'ils obtiennent, dans les deux premières phrases."
@@ -658,6 +772,9 @@ msgstr "Part des réponses qui soulèvent une objection, dans chaque variante."
 msgid "Shorten the first message and make it about the recipient's situation, not your product. End with one easy question. Check first that messages are arriving in the inbox and not spam."
 msgstr "Raccourcissez le premier message et parlez de la situation du destinataire, pas de votre produit. Terminez par une question simple. Vérifiez d'abord que les messages arrivent en boîte de réception et non en spam."
 
+msgid "Shows %(types)s — %(count)d of the %(total)d pain signals the ICP watches for."
+msgstr "Montre %(types)s — %(count)d des %(total)d signaux de difficulté surveillés par l'ICP."
+
 msgid "Sign in with Google and choose a calendar."
 msgstr "Connectez-vous avec Google et choisissez un agenda."
 
@@ -724,11 +841,23 @@ msgstr "L'offre Gratuite n'a pas été configurée sur ce serveur."
 msgid "The Free plan has nothing to cancel."
 msgstr "L'offre Gratuite n'a rien à résilier."
 
+msgid "The ICP does not name any technologies."
+msgstr "L'ICP ne nomme aucune technologie."
+
+msgid "The ICP does not specify anything comparable to this record."
+msgstr "L'ICP ne précise rien de comparable à cette fiche."
+
+msgid "The ICP names no observable pain signals to look for."
+msgstr "L'ICP ne nomme aucun signal de difficulté observable à rechercher."
+
 msgid "The agent has no approved set of facts about your product to answer from. Today it may only restate what is already in the thread or your company profile."
 msgstr "L'agent n'a aucun ensemble de faits approuvés sur votre produit pour répondre. Aujourd'hui, il ne peut que reformuler ce qui figure déjà dans la conversation ou dans le profil de votre entreprise."
 
 msgid "The calendar provider refused access. Reconnect this calendar."
 msgstr "Le fournisseur d'agenda a refusé l'accès. Reconnectez cet agenda."
+
+msgid "The card was declined."
+msgstr "La carte a été refusée."
 
 msgid "The default process, from first contact to a signature."
 msgstr "Le processus par défaut, du premier contact à la signature."
@@ -741,6 +870,9 @@ msgstr "Le premier problème que nous voyons : %(first)s%(more)s"
 
 msgid "The file has no header row."
 msgstr "Le fichier n'a pas de ligne d'en-tête."
+
+msgid "The last payment was not made within the grace period."
+msgstr "Le dernier paiement n'a pas été effectué pendant le délai de grâce."
 
 msgid "The mailbox has no stored credential."
 msgstr "La boîte n'a pas d'identifiant enregistré."
@@ -829,6 +961,12 @@ msgstr "Cet agenda contient trop d'événements pour être lu en toute sécurit�
 msgid "This campaign has messages, which are the record of what was sent and when. Stop the campaign instead of deleting it."
 msgstr "Cette campagne contient des messages, qui sont la trace de ce qui a été envoyé et quand. Arrêtez la campagne plutôt que de la supprimer."
 
+msgid "This company has not been examined for signals yet."
+msgstr "Cette entreprise n'a pas encore été analysée pour détecter des signaux."
+
+msgid "This component could not be calculated."
+msgstr "Ce critère n'a pas pu être calculé."
+
 msgid "This invitation link is invalid or has expired."
 msgstr "Ce lien d'invitation est invalide ou a expiré."
 
@@ -904,6 +1042,15 @@ msgstr "Réponses de désinscription, de colère ou de spam"
 msgid "Unsupported file type. Accepted: %(types)s."
 msgstr "Type de fichier non pris en charge. Types acceptés : %(types)s."
 
+msgid "Update your payment method before %(date)s."
+msgstr "Mettez à jour votre moyen de paiement avant le %(date)s."
+
+msgid "Uses %(names)s, which the ICP names."
+msgstr "Utilise %(names)s, que l'ICP nomme."
+
+msgid "Uses none of the technologies the ICP names."
+msgstr "N'utilise aucune des technologies que l'ICP nomme."
+
 msgid "We have reached out and heard nothing back."
 msgstr "Nous avons pris contact et n'avons rien reçu en retour."
 
@@ -918,6 +1065,9 @@ msgstr "Écrivez à qui vous vendez : secteurs, taille d'entreprise, pays et fon
 
 msgid "You are already on that plan."
 msgstr "Vous êtes déjà sur cette offre."
+
+msgid "You can change which of these you get under Settings > Notifications."
+msgstr "Vous pouvez choisir lesquelles recevoir dans Paramètres > Notifications."
 
 msgid "You cannot change your own role."
 msgstr "Vous ne pouvez pas modifier votre propre rôle."
@@ -937,11 +1087,35 @@ msgstr "Vous ne pouvez pas vous retirer vous-même."
 msgid "You cannot yet say which replies must always go to a person."
 msgstr "Vous ne pouvez pas encore dire quelles réponses doivent toujours aller à une personne."
 
+msgid "Your data is untouched; plan limits now apply."
+msgstr "Vos données sont intactes ; les limites du forfait s'appliquent désormais."
+
+msgid "Your payment failed"
+msgstr "Votre paiement a échoué"
+
+msgid "Your plan changed as scheduled."
+msgstr "Votre forfait a changé comme prévu."
+
+msgid "Your renewal needs a payment"
+msgstr "Votre renouvellement nécessite un paiement"
+
+msgid "Your subscription ended as requested."
+msgstr "Votre abonnement s'est terminé comme demandé."
+
+msgid "Your workspace is on the Free plan"
+msgstr "Votre espace de travail est passé au forfait Gratuit"
+
 msgid "advertising spend"
 msgstr "les dépenses publicitaires"
 
+msgid "business model"
+msgstr "modèle économique"
+
 msgid "classified replies to read a pattern from"
 msgstr "réponses classées pour y lire une tendance"
+
+msgid "country"
+msgstr "pays"
 
 msgid "credit"
 msgstr "avoir"
@@ -958,6 +1132,9 @@ msgstr "rendez-vous terminés avant de pouvoir juger la présence ou la conclusi
 msgid "in_app and email must be true or false."
 msgstr "in_app et email doivent valoir true ou false."
 
+msgid "industry"
+msgstr "secteur"
+
 msgid "interested replies before follow-up can be judged"
 msgstr "réponses intéressées avant de pouvoir juger le suivi"
 
@@ -966,6 +1143,9 @@ msgstr "facture"
 
 msgid "messages sent before a reply rate means anything"
 msgstr "messages envoyés avant qu'un taux de réponse ait un sens"
+
+msgid "not recorded"
+msgstr "non renseigné"
 
 msgid "payment"
 msgstr "paiement"
@@ -981,6 +1161,12 @@ msgstr "réponses avant que leur contenu dise quelque chose"
 
 msgid "salaries and commission"
 msgstr "les salaires et commissions"
+
+msgid "size"
+msgstr "taille"
+
+msgid "with a %(status)s email address"
+msgstr "avec une adresse e-mail %(status)s"
 
 msgid "%(count)d open opportunity carries no figure at all."
 msgid_plural "%(count)d open opportunities carry no figure at all."
@@ -1011,6 +1197,11 @@ msgid "%(count)d reply has not been classified."
 msgid_plural "%(count)d replies have not been classified."
 msgstr[0] "%(count)d réponse n'a pas été classée."
 msgstr[1] "%(count)d réponses n'ont pas été classées."
+
+msgid "Matches none of the %(total)d ICP criterion checked."
+msgid_plural "Matches none of the %(total)d ICP criteria checked."
+msgstr[0] "Ne correspond à aucun des %(total)d critère de l'ICP vérifié."
+msgstr[1] "Ne correspond à aucun des %(total)d critères de l'ICP vérifiés."
 
 msgid "Your %(plan)s plan includes %(count)d website. Upgrade your plan to add more."
 msgid_plural "Your %(plan)s plan includes %(count)d websites. Upgrade your plan to add more."

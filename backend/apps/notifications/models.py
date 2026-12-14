@@ -66,6 +66,11 @@ class Notification(TenantOwnedModel):
     #: An in-app path such as ``/meetings``. Never an absolute URL: it is joined
     #: to the frontend address when emailed, so it cannot point off-site.
     link = models.CharField(_("link"), max_length=255, blank=True)
+    #: Which sentence this is, and the values in it. The wording is built from
+    #: these when read, in the reader's language; ``title`` and ``body`` hold
+    #: the English version as a fallback. See ``messages.py``.
+    code = models.CharField(_("message code"), max_length=48, blank=True)
+    params = models.JSONField(_("message values"), default=dict, blank=True)
     #: One notification per person per event. Retrying the code that emits (a
     #: re-run classifier, a re-delivered webhook) must not ring twice.
     dedupe_key = models.CharField(_("dedupe key"), max_length=160, blank=True)

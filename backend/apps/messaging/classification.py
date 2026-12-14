@@ -328,12 +328,15 @@ def _announce(row: Any) -> None:
     if category in _QUIET:
         return
     hot = category in _HOT
-    who = row.from_address or "A prospect"
+    who = row.from_address or ""
     notify(
         organization=row.organization,
         kind=Kind.HOT_LEAD if hot else Kind.REPLY,
-        title=f"{who} is interested" if hot else f"{who} replied",
-        body=(row.category_next_step or parsing.first_paragraph(row.new_text))[:300],
+        code="reply.interested" if hot else "reply.replied",
+        params={
+            "who": who,
+            "body": (row.category_next_step or parsing.first_paragraph(row.new_text))[:300],
+        },
         link="/inbox",
         dedupe_key=f"reply:{row.public_id}",
     )

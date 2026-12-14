@@ -155,8 +155,8 @@ def book(
     notify(
         organization=organization,
         kind=Kind.MEETING,
-        title=f"Meeting booked with {guest_name or guest_email}",
-        body=f"{starts_at:%A %d %B, %H:%M} UTC",
+        code="meeting.booked",
+        params={"who": guest_name or guest_email, "starts_at": starts_at.isoformat()},
         link="/meetings",
         dedupe_key=f"meeting:{meeting.public_id}",
     )
