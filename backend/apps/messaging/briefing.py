@@ -48,6 +48,7 @@ from typing import Any
 import structlog
 from django.utils import timezone
 
+from apps.ai import language as ai_language
 from apps.ai.runner import run_prompt
 from apps.ai.schemas import ConversationBrief, NextAction
 
@@ -325,6 +326,10 @@ def brief_conversation(*, conversation: Any, provider: Any = None, force: bool =
             user_content=source,
             cacheable_context=seller,
             feature="conversation_brief",
+            language_note=ai_language.reader_and_other_note(
+                other_fields="`draft_reply`",
+                other="the language of the latest message in the thread",
+            ),
             subject=conversation,
             provider=provider,
         )

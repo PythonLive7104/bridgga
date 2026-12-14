@@ -80,6 +80,7 @@ def build_completion_request(
     user_content: str,
     cacheable_context: str = "",
     untrusted: bool = True,
+    language_note: str = "",
 ) -> CompletionRequest:
     """Assemble the exact request production would send.
 
@@ -87,7 +88,11 @@ def build_completion_request(
     the real untrusted-content fencing rather than a copy that can drift.
     """
     return CompletionRequest(
-        instructions=prompt.render_instructions(),
+        # The language goes with the instructions, never with the user content:
+        # anything inside the untrusted block is data the model is told to
+        # ignore as a command.
+        instructions=prompt.render_instructions()
+        + (f"\n\nLANGUAGE\n{language_note.strip()}\n" if language_note else ""),
         user_content=wrap_untrusted(user_content) if untrusted else user_content,
         cacheable_context=(
             wrap_untrusted(cacheable_context)
@@ -113,6 +118,7 @@ def run_prompt(
     requested_by: Any = None,
     provider: AIProvider | None = None,
     untrusted: bool = True,
+    language_note: str = "",
 ) -> AgentResult:
     """Run one prompt and return its validated output.
 
@@ -138,6 +144,7 @@ def run_prompt(
         user_content=user_content,
         cacheable_context=cacheable_context,
         untrusted=untrusted,
+        language_note=language_note,
     )
     body = request.user_content
 

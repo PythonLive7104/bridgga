@@ -31,6 +31,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.ai import language as ai_language
 from apps.ai.runner import run_prompt
 from apps.intelligence import audit_checks as checks_module
 from apps.intelligence.audit_checks import (
@@ -108,6 +109,7 @@ def judge(
             # every definition the platform has.
             user_content=checks_module.describe_for_prompt(facts, checks),
             feature="website_audit",
+            language_note=ai_language.reader_note(),
             subject=audit,
             requested_by=requested_by,
             provider=provider,

@@ -33,6 +33,7 @@ from apps.ai.schemas import (
     ProspectResearch,
     ReplyClassification,
     SignalInterpretation,
+    TranslatedTemplate,
     WebsiteAuditJudgement,
 )
 
@@ -578,6 +579,31 @@ Rules for the whole message:
   prose of that language rather than a translation of English. Use the formal
   "vous" or "usted" register unless the template is plainly informal. `grounded_in`
   quotes stay verbatim in the language of the source.
+""",
+    )
+)
+
+
+TEMPLATE_TRANSLATION = register(
+    Prompt(
+        name="template_translation",
+        version=1,
+        # Standard tier: short text, but it is sent to a stranger, so a cheap
+        # model's stiffness in a second language is worth paying to avoid. The
+        # checks that matter (no new figures, no new links) run in code.
+        tier=Tier.STANDARD,
+        output_schema=TranslatedTemplate,
+        max_output_tokens=2_000,
+        instructions="""You translate one sales email template into the language the LANGUAGE
+section names.
+
+You are given the subject and body a salesperson wrote. Translate them. Do not
+improve, shorten, extend or reorder them, and add nothing: no new claim, no
+new number, no new link, no greeting or signature that was not there.
+
+Every number, price, date, name and link must come through exactly as written.
+Keep the salesperson's voice and the length. Write as a native speaker would,
+not word for word: natural business prose, not a translation of English.
 """,
     )
 )

@@ -20,6 +20,7 @@ from typing import Any
 import structlog
 from django.db import transaction
 
+from apps.ai import language as ai_language
 from apps.ai.runner import run_prompt
 from apps.ai.schemas import MarketRecommendations
 from apps.common.tenancy import tenant_context
@@ -118,6 +119,7 @@ def recommend_markets(
             ]
         ),
         feature="market_recommendation",
+        language_note=ai_language.reader_note(),
         subject=icp,
         requested_by=requested_by,
         provider=provider,

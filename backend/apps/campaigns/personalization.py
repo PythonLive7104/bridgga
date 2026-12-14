@@ -50,6 +50,7 @@ from typing import Any
 
 import structlog
 
+from apps.ai import language as ai_language
 from apps.ai.runner import run_prompt
 from apps.ai.schemas import PersonalizedMessage
 from apps.campaigns import language as language_module
@@ -362,21 +363,6 @@ def build_material(*, person: Any, company: Any, offer: Any = None) -> str:
     return "\n".join(part for part in parts if part)
 
 
-def language_instruction(language: str) -> str:
-    """Tell the model which language to write in."""
-    if language in language_module.SUPPORTED:
-        name = language_module.SUPPORTED[language]
-        return (
-            f"LANGUAGE\nWrite the whole message in {name}, whatever language the template "
-            "or the seller's profile is in. Quotes in `grounded_in` stay exactly as they "
-            "appear in the material, in whatever language that is."
-        )
-    return (
-        "LANGUAGE\nWe do not know which language this person reads. Write in the "
-        "language of the template."
-    )
-
-
 def build_template_context(*, subject: str, body: str) -> str:
     """The salesperson's own copy, as a shape to follow rather than fill."""
     return "\n".join(
@@ -432,13 +418,7 @@ def personalize(
     first_name = (person.first_name or "").strip()
 
     language = language_module.prospect_language(person=person, company=company)
-    user_content = "\n\n".join(
-        [
-            material,
-            build_template_context(subject=subject, body=body),
-            language_instruction(language),
-        ]
-    )
+    user_content = "\n\n".join([material, build_template_context(subject=subject, body=body)])
 
     try:
         result = run_prompt(
@@ -449,6 +429,7 @@ def personalize(
             feature="message_personalization",
             subject=person,
             provider=provider,
+            language_note=ai_language.recipient_note(language),
         )
     except Exception as exc:
         logger.warning(
@@ -472,11 +453,19 @@ def personalize(
             problems=verdict.problems[:3],
             fabricated=len(verdict.fabricated_quotes),
         )
-        return Personalized(
+        out_subject, out_body, how = translate_template_for(
+            organization=organization,
             subject=subject,
             body=body,
+            language=language,
+            person=person,
+            provider=provider,
+        )
+        return Personalized(
+            subject=out_subject,
+            body=out_body,
             personalized=False,
-            note=f"Used the template: {verdict.reason}",
+            note=f"Used the template{how}: {verdict.reason}",
             output=output,
             job=result.job,
         )
@@ -492,6 +481,84 @@ def personalize(
         output=output,
         job=result.job,
     )
+
+
+# --------------------------------------------------------------------------- #
+# The fallback, in the prospect's language
+# --------------------------------------------------------------------------- #
+
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+_LINK = re.compile(r"https?://[^\s)>\]]+")
+
+
+def translation_problems(original_subject: str, original_body: str, translated: Any) -> list[str]:
+    """What is wrong with a translated template. Empty means it may be used.
+
+    A translation is allowed to change words and nothing else, so the figures
+    and links must be the same set, no placeholder may appear, and the length
+    must be in the same neighbourhood.
+    """
+    problems: list[str] = []
+    original = f"{original_subject}\n{original_body}"
+    result = f"{translated.subject}\n{translated.body}"
+    if not translated.subject.strip() or not translated.body.strip():
+        return ["The translation was empty."]
+    if sorted(_NUMBER.findall(original)) != sorted(_NUMBER.findall(result)):
+        problems.append("The figures changed in translation.")
+    if set(_LINK.findall(original)) != set(_LINK.findall(result)):
+        problems.append("The links changed in translation.")
+    if PLACEHOLDER.search(result) and not PLACEHOLDER.search(original):
+        problems.append("The translation contains a placeholder.")
+    ratio = len(result) / max(len(original), 1)
+    if not 0.5 <= ratio <= 2.0:
+        problems.append("The translation is a very different length.")
+    return problems
+
+
+def translate_template_for(
+    *,
+    organization: Any,
+    subject: str,
+    body: str,
+    language: str,
+    person: Any = None,
+    provider: Any = None,
+) -> tuple[str, str, str]:
+    """The template to send when personalising failed: (subject, body, note).
+
+    Sent as written when the prospect's language is not known, is the template's
+    own, or the translation does not hold up. Never raises: this is already the
+    fallback, and a fallback that can fail has nothing under it.
+    """
+    if language not in language_module.SUPPORTED:
+        return subject, body, ""
+    template_language = language_module.detect_language(f"{subject}\n{body}")
+    # Unclear counts as "the same": better the seller's own words than a
+    # translation of something we could not read.
+    if not template_language or template_language == language:
+        return subject, body, ""
+
+    try:
+        result = run_prompt(
+            organization=organization,
+            prompt="template_translation",
+            user_content=f"Subject: {subject}\n\n{body}",
+            feature="template_translation",
+            subject=person,
+            provider=provider,
+            language_note=f"Translate into {language_module.SUPPORTED[language]}.",
+        )
+    except Exception as exc:
+        logger.warning("template_translation_failed", error=str(exc)[:200])
+        return subject, body, ""
+
+    problems = translation_problems(subject, body, result.output)
+    if problems:
+        logger.info("template_translation_rejected", problems=problems)
+        return subject, body, ""
+    translated = result.output
+    name = language_module.SUPPORTED[language]
+    return translated.subject.strip(), translated.body.strip(), f", translated into {name}"
 
 
 # --------------------------------------------------------------------------- #

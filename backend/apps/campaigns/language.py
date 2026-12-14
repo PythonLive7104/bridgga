@@ -80,3 +80,36 @@ GREETING = {
 def greeting(language: str, first_name: str) -> str:
     named, anonymous = GREETING.get(language, GREETING["en"])
     return named.format(name=first_name) if first_name else anonymous
+
+
+# --------------------------------------------------------------------------- #
+# Which language a piece of text is in
+# --------------------------------------------------------------------------- #
+
+#: Function words that are common in one language and rare in the others. Not a
+#: detector for the world's languages; it only has to tell the four the platform
+#: writes in apart, on text of a few sentences.
+_WORDS = {
+    "en": "the and to of you your for with is are we our that this have can".split(),
+    "fr": "le la les des et vous votre pour avec est sont nous notre que ce cette avez".split(),
+    "pt": "o os as do da dos das e você para com é são nós nosso que este esta tem".split(),
+    "es": "el los las del y usted para con es son nosotros nuestro que este esta tiene".split(),
+}
+
+
+def detect_language(text: str) -> str:
+    """The most likely supported language of ``text``, or ``""`` if unclear."""
+    import re
+
+    words = re.findall(r"[a-zà-ÿ']+", (text or "").lower())
+    if len(words) < 8:
+        return ""
+    scores = {code: sum(word in vocab for word in words) for code, vocab in _vocab().items()}
+    best = max(scores, key=lambda code: scores[code])
+    runner_up = sorted(scores.values())[-2]
+    # Needs a clear lead, or "unclear" is the honest answer.
+    return best if scores[best] >= 3 and scores[best] > runner_up * 1.4 else ""
+
+
+def _vocab() -> dict[str, frozenset[str]]:
+    return {code: frozenset(words) for code, words in _WORDS.items()}

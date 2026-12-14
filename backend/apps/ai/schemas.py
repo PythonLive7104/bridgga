@@ -762,6 +762,13 @@ class PitchFit(StrEnum):
     WEAK = "weak"
 
 
+class TranslatedTemplate(StrictModel):
+    """An email template put into another language, and nothing else."""
+
+    subject: str = Field(max_length=200)
+    body: str = Field(max_length=6000)
+
+
 class PitchDraft(StrictModel):
     """A freelancer's reply to a job post or a call for help (freelancer setup).
 

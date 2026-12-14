@@ -886,6 +886,110 @@ def test_a_named_greeting_without_a_name_is_caught_in_french() -> None:
     assert not verdict.accepted
 
 
-def test_the_model_is_told_which_language() -> None:
-    assert "in French" in personalization.language_instruction("fr")
-    assert "language of the template" in personalization.language_instruction("")
+def test_the_language_note_goes_in_the_instructions_not_the_fenced_content() -> None:
+    from apps.ai import language as ai_language
+    from apps.ai.prompts import get_prompt
+    from apps.ai.runner import build_completion_request
+
+    request = build_completion_request(
+        prompt=get_prompt("message_personalization"),
+        user_content="MATERIAL",
+        language_note=ai_language.recipient_note("fr"),
+    )
+    assert "in French" in request.instructions
+    assert "French" not in request.user_content
+    assert "language of the template" in ai_language.recipient_note("")
+    assert ai_language.reader_note("en") == ""
+    assert "Portuguese" in ai_language.reader_note("pt")
+
+
+# --------------------------------------------------------------------------- #
+# The fallback, in the prospect's language
+# --------------------------------------------------------------------------- #
+
+ENGLISH_BODY = (
+    "We build reporting that keeps per-account margin visible as your team grows. "
+    "Plans start at 40 dollars a month, and you can see more at https://example.com/plans."
+)
+
+
+def test_the_template_language_is_detected() -> None:
+    from apps.campaigns import language
+
+    assert language.detect_language(ENGLISH_BODY) == "en"
+    assert (
+        language.detect_language(
+            "Nous construisons des rapports que vous pouvez lire avec votre équipe, "
+            "pour que la marge soit visible et que nous soyons utiles."
+        )
+        == "fr"
+    )
+    assert language.detect_language("ok") == ""
+
+
+def test_a_translation_may_not_change_figures_or_links() -> None:
+    from apps.ai.schemas import TranslatedTemplate
+
+    good = TranslatedTemplate(
+        subject="Rapports",
+        body=(
+            "Nous construisons des rapports qui gardent la marge par compte visible. "
+            "Les forfaits débutent à 40 dollars par mois : https://example.com/plans."
+        ),
+    )
+    assert personalization.translation_problems("Reports", ENGLISH_BODY, good) == []
+
+    changed = TranslatedTemplate(
+        subject="Rapports",
+        body=good.body.replace("40", "20"),
+    )
+    assert "figures" in " ".join(
+        personalization.translation_problems("Reports", ENGLISH_BODY, changed)
+    )
+
+    other_link = TranslatedTemplate(subject="Rapports", body=good.body.replace("plans", "offers"))
+    assert "links" in " ".join(
+        personalization.translation_problems("Reports", ENGLISH_BODY, other_link)
+    )
+
+
+def test_the_template_is_translated_only_when_it_is_in_another_language(
+    organization: Any,
+) -> None:
+    from apps.ai.schemas import TranslatedTemplate
+
+    french = TranslatedTemplate(
+        subject="Rapports",
+        body=(
+            "Nous construisons des rapports qui gardent la marge par compte visible. "
+            "Les forfaits débutent à 40 dollars par mois : https://example.com/plans."
+        ),
+    )
+    with tenant_context(organization=organization):
+        _, body, note = personalization.translate_template_for(
+            organization=organization,
+            subject="Reports",
+            body=ENGLISH_BODY,
+            language="fr",
+            provider=StubProvider(responses=[french]),
+        )
+        assert body == french.body and "French" in note
+
+        # Same language, unknown language: sent as written, no model call.
+        for language in ("en", ""):
+            assert personalization.translate_template_for(
+                organization=organization,
+                subject="Reports",
+                body=ENGLISH_BODY,
+                language=language,
+                provider=ExplodingProvider(AIProviderError("must not be called")),
+            ) == ("Reports", ENGLISH_BODY, "")
+
+        # A failing model leaves the template alone.
+        assert personalization.translate_template_for(
+            organization=organization,
+            subject="Reports",
+            body=ENGLISH_BODY,
+            language="fr",
+            provider=ExplodingProvider(AIProviderError("down")),
+        ) == ("Reports", ENGLISH_BODY, "")

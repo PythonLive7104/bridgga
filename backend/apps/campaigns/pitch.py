@@ -35,6 +35,7 @@ from typing import Any
 
 import structlog
 
+from apps.ai import language as ai_language
 from apps.ai.runner import run_prompt
 from apps.ai.schemas import PitchDraft, PitchFit
 from apps.campaigns.personalization import FALSE_FAMILIARITY, TELLS
@@ -151,6 +152,9 @@ def draft_pitch(*, organization: Any, post: str, provider: Any = None) -> Pitche
             user_content=f"THE POST\n{text}",
             cacheable_context=seller,
             feature="freelancer_pitch",
+            language_note=ai_language.reader_and_other_note(
+                other_fields="`subject` and `message`", other="the language of the post"
+            ),
             provider=provider,
         )
     except Exception as exc:
