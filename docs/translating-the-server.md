@@ -21,9 +21,28 @@ they write is stored in English.
 4. Add the module to `TRANSLATED_MODULES` in `tests/test_locale.py`. That test
    fails for any marked string with no French entry.
 
+## Sentences raised from services
+
+A service raises `RevenueError("A deal needs an agreed amount.")` and a view
+returns it; neither knows the reader's language. `apps/common/renderers.py`
+translates, on the way out, any JSON string that is *exactly* a sentence in the
+catalogue. So a fixed sentence needs only its French entry in the `.po` file,
+not a code change. `tests/test_locale.py` (`ERROR_MODULES`) fails when a
+sentence raised in those modules has no entry. Single words ("Meeting") are
+never swapped: they are far likelier to be a customer's own data.
+
+A sentence with a number or a name in it still needs `ngettext` / `%(name)s`
+at its source, because the renderer only matches whole fixed sentences.
+
+Entries that exist only for the renderer have no `_()` in the code, so GNU
+`makemessages` would mark them obsolete. This project does not run it; keep
+adding to the `.po` by hand.
+
 ## Rules that have bitten before
 
-- **Stored text keeps the language it was written in.** A saved advisor report
+- **Stored text keeps the language it was written in** (the renderer still
+  translates stored *fixed* sentences, such as old DNS-check findings, at read
+  time). A saved advisor report
   includes the language in its cache key, so switching language re-makes it.
   Notifications, score explanations and AI-written content are stored text and
   are *not* translated yet.

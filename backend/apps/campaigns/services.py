@@ -20,6 +20,7 @@ from typing import Any
 import structlog
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from apps.campaigns import assignment, personalization
 from apps.campaigns.models import (
@@ -245,7 +246,8 @@ def launch(*, campaign: Any, user: Any = None, now: Any = None) -> Any:
     now = now or timezone.now()
     if campaign.status not in LAUNCHABLE_STATUSES:
         raise CampaignError(
-            f"A {campaign.get_status_display().lower()} campaign cannot be launched."
+            _("A campaign that is %(status)s cannot be launched.")
+            % {"status": str(campaign.get_status_display()).lower()}
         )
 
     # The pre-launch panel is not advisory. A panel that says "you may not
@@ -298,7 +300,10 @@ def pause(*, campaign: Any, reason: str = "") -> Any:
     anything reconstructed can come back different.
     """
     if campaign.status not in {CampaignStatus.RUNNING, CampaignStatus.SCHEDULED}:
-        raise CampaignError(f"A {campaign.get_status_display().lower()} campaign cannot be paused.")
+        raise CampaignError(
+            _("A campaign that is %(status)s cannot be paused.")
+            % {"status": str(campaign.get_status_display()).lower()}
+        )
     campaign.status = CampaignStatus.PAUSED
     campaign.stop_reason = reason[:255]
     campaign.save(update_fields=["status", "stop_reason", "updated_at"])

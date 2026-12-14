@@ -50,7 +50,9 @@ from typing import Any
 
 import structlog
 from django.db.models import Sum
-from django.utils import timezone
+from django.utils import formats, timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from apps.common.tenancy import tenant_context
 
@@ -61,7 +63,7 @@ logger = structlog.get_logger(__name__)
 #: evaluating the product will use. A script will meet it, which is the point.
 DEFAULT_CAP_MINOR = 500
 
-MAX_OVERSHOOT_NOTE = (
+MAX_OVERSHOOT_NOTE = gettext_lazy(
     "Spend stops within one call of the cap. A model can return more than it "
     "was estimated to, so the last call may carry the total slightly past."
 )
@@ -120,7 +122,7 @@ class Verdict:
             "period_start": self.period_start.isoformat() if self.period_start else None,
             "period_end": self.period_end.isoformat() if self.period_end else None,
             "message": self.message,
-            "overshoot": MAX_OVERSHOOT_NOTE,
+            "overshoot": str(MAX_OVERSHOOT_NOTE),
         }
 
 
@@ -263,23 +265,30 @@ def check(*, organization: Any, estimate_minor: int = 0, now: datetime | None = 
 
     if spent >= cap:
         verdict.allowed = False
-        verdict.message = (
-            f"This workspace has used its AI budget for the period "
-            f"({spent / 100:.2f} of {cap / 100:.2f} USD). "
-            "An owner or admin can raise it in Billing, or it resets on "
-            f"{end:%d %b}."
-        )
+        verdict.message = _(
+            "This workspace has used its AI budget for the period "
+            "(%(spent).2f of %(cap).2f USD). "
+            "An owner or admin can raise it in Billing, or it resets on %(date)s."
+        ) % {
+            "spent": spent / 100,
+            "cap": cap / 100,
+            "date": formats.date_format(end, "j M"),
+        }
         return verdict
 
     if spent + verdict.estimate_minor > cap:
         verdict.allowed = False
-        verdict.message = (
-            f"That would take this workspace past its AI budget for the period "
-            f"({spent / 100:.2f} of {cap / 100:.2f} USD used, and this needs "
-            f"about {verdict.estimate_minor / 100:.2f} more). "
-            "An owner or admin can raise it in Billing, or it resets on "
-            f"{end:%d %b}."
-        )
+        verdict.message = _(
+            "That would take this workspace past its AI budget for the period "
+            "(%(spent).2f of %(cap).2f USD used, and this needs "
+            "about %(more).2f more). "
+            "An owner or admin can raise it in Billing, or it resets on %(date)s."
+        ) % {
+            "spent": spent / 100,
+            "cap": cap / 100,
+            "more": verdict.estimate_minor / 100,
+            "date": formats.date_format(end, "j M"),
+        }
 
     return verdict
 

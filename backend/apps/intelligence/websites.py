@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from django.db import transaction
+from django.utils.translation import ngettext
 
 from apps.billing.spend import website_limit
 from apps.common.tenancy import tenant_context
@@ -49,8 +50,13 @@ def add_website(*, organization: Any, url: str) -> CompanyProfile:
         limit, plan_name = website_limit(organization=organization)
         if limit is not None and len(existing) >= limit:
             raise WebsiteError(
-                f"Your {plan_name} plan includes {limit} "
-                f"website{'' if limit == 1 else 's'}. Upgrade your plan to add more."
+                ngettext(
+                    "Your %(plan)s plan includes %(count)d website. Upgrade your plan to add more.",
+                    "Your %(plan)s plan includes %(count)d websites. Upgrade your plan to "
+                    "add more.",
+                    limit,
+                )
+                % {"plan": plan_name, "count": limit}
             )
         if any(_host(profile.website) == _host(cleaned) for profile in existing):
             raise WebsiteError("That website is already in this workspace.")

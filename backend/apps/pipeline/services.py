@@ -22,6 +22,8 @@ import structlog
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from apps.audit.services import record_audit
 from apps.common.tenancy import tenant_context
@@ -128,8 +130,14 @@ def delete_stage(*, stage: Stage, move_to: Stage | None = None, actor: Any = Non
         held = Opportunity.objects.filter(stage=stage).count()
         if held and move_to is None:
             raise PipelineError(
-                f"{held} opportunit{'y is' if held == 1 else 'ies are'} in "
-                f"'{stage.name}'. Choose a stage to move them to first."
+                ngettext(
+                    "%(count)d opportunity is in '%(stage)s'. Choose a stage to move them "
+                    "to first.",
+                    "%(count)d opportunities are in '%(stage)s'. Choose a stage to move "
+                    "them to first.",
+                    held,
+                )
+                % {"count": held, "stage": stage.name}
             )
         if move_to is not None and move_to.pipeline_id != pipeline.pk:
             raise PipelineError("Opportunities can only be moved within the same pipeline.")
@@ -222,7 +230,10 @@ def open_opportunity(
 
         landing = stage or pipeline.first_stage()
         if landing is None:
-            raise PipelineError(f"'{pipeline.name}' has no open stage to put an opportunity in.")
+            raise PipelineError(
+                _("'%(pipeline)s' has no open stage to put an opportunity in.")
+                % {"pipeline": pipeline.name}
+            )
 
         with transaction.atomic():
             opportunity = Opportunity.objects.create(
@@ -449,7 +460,12 @@ def close(
     target = pipeline.won_stage() if won else pipeline.lost_stage()
     if target is None:
         raise PipelineError(
-            f"'{pipeline.name}' has no stage for a {'won' if won else 'lost'} deal."
+            (
+                _("'%(pipeline)s' has no stage for a won deal.")
+                if won
+                else _("'%(pipeline)s' has no stage for a lost deal.")
+            )
+            % {"pipeline": pipeline.name}
         )
 
     moved = move(opportunity=opportunity, to_stage=target, actor=actor, note=reason, at=at)

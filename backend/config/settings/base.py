@@ -304,6 +304,7 @@ HEADLESS_FRONTEND_URLS = {
 # --------------------------------------------------------------------------- #
 
 REST_FRAMEWORK = {
+    "DEFAULT_RENDERER_CLASSES": ["apps.common.renderers.LocalisedJSONRenderer"],
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
     ],

@@ -38,6 +38,7 @@ from typing import Any
 import structlog
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from apps.audit.services import record_audit
 from apps.common.currencies import UnsupportedCurrency, normalize_currency
@@ -52,6 +53,14 @@ from apps.revenue.models import (
     RevenueKind,
     customer_for,
 )
+
+#: The kind as a word in a sentence, in the reader's language.
+_KIND_WORDS = {
+    "refund": _("refund"),
+    "credit": _("credit"),
+    "payment": _("payment"),
+    "invoiced": _("invoice"),
+}
 
 logger = structlog.get_logger(__name__)
 
@@ -187,9 +196,18 @@ def record_revenue(
         raise RevenueError(str(exc)) from exc
 
     if kind in {RevenueKind.REFUND, RevenueKind.CREDIT} and amount_minor > 0:
-        raise RevenueError(f"A {kind} is money going out, so it is recorded as a negative amount.")
+        raise RevenueError(
+            _(
+                "An entry of type '%(kind)s' is money going out, so it is recorded as "
+                "a negative amount."
+            )
+            % {"kind": _KIND_WORDS.get(str(kind), str(kind))}
+        )
     if kind in {RevenueKind.PAYMENT, RevenueKind.INVOICED} and amount_minor < 0:
-        raise RevenueError(f"A {kind} cannot be negative. Record a refund instead.")
+        raise RevenueError(
+            _("An entry of type '%(kind)s' cannot be negative. Record a refund instead.")
+            % {"kind": _KIND_WORDS.get(str(kind), str(kind))}
+        )
 
     with tenant_context(organization=organization):
         try:

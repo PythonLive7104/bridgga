@@ -19,7 +19,9 @@ from apps.common.locale import UserLocaleMiddleware, resolve_language
 LOCALE = Path(__file__).resolve().parent.parent / "locale"
 
 
-def _request(*, cookie: str | None = None, accept: str | None = None, user_locale: str | None = None):
+def _request(
+    *, cookie: str | None = None, accept: str | None = None, user_locale: str | None = None
+):
     request = RequestFactory().get("/")
     if cookie:
         request.COOKIES["bridgga_locale"] = cookie
@@ -55,7 +57,7 @@ def test_unsupported_language_falls_back_to_english() -> None:
 def test_middleware_activates_and_then_releases_the_language() -> None:
     seen: list[str] = []
 
-    def view(request):  # noqa: ANN001, ANN202
+    def view(request):
         seen.append(translation.get_language())
         from django.http import HttpResponse
 
@@ -90,8 +92,16 @@ def test_a_plural_note_agrees_with_its_number() -> None:
     from django.utils.translation import ngettext
 
     with translation.override("fr"):
-        one = ngettext("%(count)d reply has not been classified.", "%(count)d replies have not been classified.", 1)
-        many = ngettext("%(count)d reply has not been classified.", "%(count)d replies have not been classified.", 3)
+        one = ngettext(
+            "%(count)d reply has not been classified.",
+            "%(count)d replies have not been classified.",
+            1,
+        )
+        many = ngettext(
+            "%(count)d reply has not been classified.",
+            "%(count)d replies have not been classified.",
+            3,
+        )
     assert "n'a pas" in one
     assert "n'ont pas" in many
 
@@ -110,6 +120,13 @@ TRANSLATED_MODULES = [
     "apps/advisor/playbook.py",
     "apps/advisor/agent.py",
     "apps/pipeline/names.py",
+    "apps/intelligence/websites.py",
+    "apps/pipeline/services.py",
+    "apps/campaigns/services.py",
+    "apps/revenue/services.py",
+    "apps/leads/importing.py",
+    "apps/billing/spend.py",
+    "apps/messaging/dns_checks.py",
 ]
 
 _MARKERS = {"_", "gettext", "gettext_lazy"}
@@ -125,7 +142,9 @@ def _marked_strings(path: Path) -> tuple[set[str], set[tuple[str, str]]]:
         if not isinstance(node, ast.Call):
             continue
         name = node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", "")
-        args = [a.value for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+        args = [
+            a.value for a in node.args if isinstance(a, ast.Constant) and isinstance(a.value, str)
+        ]
         if name in _MARKERS and args:
             singular.add(args[0])
         elif name in _PLURAL_MARKERS and len(args) >= 2:
@@ -150,3 +169,93 @@ def test_every_marked_string_has_a_french_entry(module: str) -> None:
     missing = sorted(s for s in singular if s not in catalogue)
     missing += sorted(f"{a} || {b}" for a, b in plural if f"{a}\0{b}" not in catalogue)
     assert not missing, "No French entry for:\n  " + "\n  ".join(m[:110] for m in missing)
+
+
+# --- Sentences raised from services -----------------------------------------
+#
+# A service raises ``RevenueError("A deal needs an agreed amount.")`` and a view
+# returns it; neither knows the reader's language. ``LocalisedJSONRenderer``
+# translates any response string that is exactly a catalogue sentence, so what
+# has to be true is that the sentence *is* in the catalogue.
+
+ERROR_MODULES = [
+    "apps/api/v1/views.py",
+    "apps/api/v1/serializers.py",
+    "apps/organizations/services.py",
+    "apps/billing/payments.py",
+    "apps/pipeline/services.py",
+    "apps/revenue/services.py",
+    "apps/datarights/deletion.py",
+    "apps/intelligence/websites.py",
+    "apps/leads/importing.py",
+    "apps/messaging/oauth.py",
+    "apps/meetings/providers.py",
+    "apps/meetings/services.py",
+    "apps/campaigns/services.py",
+]
+
+#: Sentences aimed at a developer, not at a person using the product.
+DEVELOPER_FACING = {
+    "No country profiles are seeded. Run `manage.py seed_countries` first.",
+    'Send {"preferences": [{kind, in_app, email}, ...]}.',
+}
+
+
+def _raised_sentences(path: Path) -> set[str]:
+    import ast
+
+    found: set[str] = set()
+    suffixes = ("Error", "Denied", "NotFound", "Exception")
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        candidates: list[ast.expr] = []
+        if isinstance(node, ast.Call):
+            name = (
+                node.func.id if isinstance(node.func, ast.Name) else getattr(node.func, "attr", "")
+            )
+            if name.endswith(suffixes):
+                candidates = list(node.args)
+        elif isinstance(node, ast.Dict):
+            candidates = [
+                v
+                for k, v in zip(node.keys, node.values, strict=False)
+                if isinstance(k, ast.Constant) and k.value in {"detail", "error", "message"}
+            ]
+        for value in candidates:
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                if len(value.value) > 10 and " " in value.value:
+                    found.add(value.value)
+    return found
+
+
+@pytest.mark.parametrize("module", ERROR_MODULES)
+def test_every_raised_sentence_has_a_french_entry(module: str) -> None:
+    catalogue = _catalogue()
+    missing = sorted(
+        s
+        for s in _raised_sentences(LOCALE.parent / module) - DEVELOPER_FACING
+        if s not in catalogue
+    )
+    assert not missing, "No French entry for:" + "".join(f"\n  {m[:110]}" for m in missing)
+
+
+def test_the_renderer_translates_known_sentences_and_leaves_data_alone() -> None:
+    from apps.common.renderers import localise
+
+    with translation.override("fr"):
+        out = localise(
+            {
+                "detail": "You cannot remove yourself.",
+                "title": "Meeting",
+                "name": "Proposal for Acme and a long note nobody translated",
+                "nested": ["You cannot remove yourself."],
+            }
+        )
+    assert out["detail"] == "Vous ne pouvez pas vous retirer vous-même."
+    assert out["nested"] == ["Vous ne pouvez pas vous retirer vous-même."]
+    assert out["title"] == "Meeting"
+    assert out["name"].startswith("Proposal for Acme")
+
+    with translation.override("en"):
+        assert localise({"detail": "You cannot remove yourself."})["detail"] == (
+            "You cannot remove yourself."
+        )

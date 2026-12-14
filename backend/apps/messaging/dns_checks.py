@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import structlog
+from django.utils.translation import gettext as _
 
 logger = structlog.get_logger(__name__)
 
@@ -200,10 +201,8 @@ def check_spf(
                 label="SPF",
                 status="fail",
                 detail="No SPF record published.",
-                fix=(
-                    "Add a TXT record at the domain root: "
-                    f"v=spf1 {SPF_INCLUDES.get(provider, 'include:your-provider')} ~all"
-                ),
+                fix=_("Add a TXT record at the domain root: v=spf1 %(include)s ~all")
+                % {"include": SPF_INCLUDES.get(provider, "include:your-provider")},
             )
         ]
 
@@ -225,7 +224,8 @@ def check_spf(
                 id="spf_single",
                 label="SPF is unique",
                 status="fail",
-                detail=f"{len(spf)} SPF records found. Receivers treat this as an error.",
+                detail=_("%(count)d SPF records found. Receivers treat this as an error.")
+                % {"count": len(spf)},
                 fix="Merge them into one record. A domain may publish exactly one v=spf1 TXT.",
             )
         )
@@ -238,8 +238,9 @@ def check_spf(
                 id="spf_includes_sender",
                 label="SPF names this sender",
                 status="fail",
-                detail=f"The record does not include {expected}.",
-                fix=f"Add {expected} to the existing record, before the all mechanism.",
+                detail=_("The record does not include %(expected)s.") % {"expected": expected},
+                fix=_("Add %(expected)s to the existing record, before the all mechanism.")
+                % {"expected": expected},
                 record=record,
             )
         )
@@ -277,7 +278,7 @@ def check_spf(
                 id="spf_lookups",
                 label="SPF lookup limit",
                 status="fail",
-                detail=f"About {lookups} DNS lookups; the limit is 10.",
+                detail=_("About %(lookups)d DNS lookups; the limit is 10.") % {"lookups": lookups},
                 fix="Flatten or remove includes. Over the limit, SPF fails for every message.",
                 record=record,
             )
@@ -303,7 +304,7 @@ def check_dkim(
                     id="dkim_present",
                     label="DKIM",
                     status="pass",
-                    detail=f"Key published at selector {selector}.",
+                    detail=_("Key published at selector %(selector)s.") % {"selector": selector},
                     record=key[:120],
                 )
             ]
@@ -316,7 +317,7 @@ def check_dkim(
             # and this only knows the common ones.
             status="fail" if provider else "unknown",
             detail=(
-                f"No key found at the selectors used by {provider}."
+                _("No key found at the selectors used by %(provider)s.") % {"provider": provider}
                 if provider
                 else "No key found at any selector we know. Yours may use a different one."
             ),
@@ -436,7 +437,8 @@ def check_domain(
             label="Receiving mail",
             status="pass" if mx else "warn",
             detail=(
-                f"{len(mx)} MX record(s): {', '.join(mx[:3])}"
+                _("%(count)d MX record(s): %(records)s")
+                % {"count": len(mx), "records": ", ".join(mx[:3])}
                 if mx
                 else "No MX records, so this domain cannot receive replies."
             ),

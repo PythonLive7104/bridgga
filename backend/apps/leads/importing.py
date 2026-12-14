@@ -18,6 +18,7 @@ from collections.abc import Iterator
 from typing import Any, BinaryIO
 
 from django.conf import settings
+from django.utils.translation import gettext as _
 
 #: The fields PRD section 51 names, plus the few the data model needs to
 #: deduplicate on. Order is the order a mapping UI should offer them in.
@@ -225,7 +226,9 @@ def open_file(
         return read_csv(stream)
 
     allowed = sorted(set(settings.IMPORT_ALLOWED_TYPES.values()))
-    raise ImportFileError(f"Unsupported file type. Accepted: {', '.join(allowed)}.")
+    raise ImportFileError(
+        _("Unsupported file type. Accepted: %(types)s.") % {"types": ", ".join(allowed)}
+    )
 
 
 def preview(stream: BinaryIO, *, filename: str, limit: int = 5) -> dict[str, Any]:

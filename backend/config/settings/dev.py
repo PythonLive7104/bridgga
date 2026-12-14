@@ -15,7 +15,7 @@ INSTALLED_APPS = [*INSTALLED_APPS, "django_extensions"]
 REST_FRAMEWORK = {
     **REST_FRAMEWORK,
     "DEFAULT_RENDERER_CLASSES": [
-        "rest_framework.renderers.JSONRenderer",
+        "apps.common.renderers.LocalisedJSONRenderer",
         "rest_framework.renderers.BrowsableAPIRenderer",
     ],
 }

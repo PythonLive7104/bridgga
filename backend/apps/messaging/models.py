@@ -291,16 +291,16 @@ class MailboxConnection(TenantOwnedModel):
         if self.sent_total < 50:
             return ""
         if self.complaint_rate >= 0.003:
-            return (
-                f"{self.complaint_rate:.1%} of recipients marked this as spam. "
-                "Above 0.3% mailbox providers begin filtering; pause and review "
+            return _(
+                "%(rate)s of recipients marked this as spam. "
+                "Above 0.3%% mailbox providers begin filtering; pause and review "
                 "the targeting before sending more."
-            )
+            ) % {"rate": f"{self.complaint_rate:.1%}"}
         if self.bounce_rate >= 0.05:
-            return (
-                f"{self.bounce_rate:.1%} of messages bounced. Above 5% suggests "
+            return _(
+                "%(rate)s of messages bounced. Above 5%% suggests "
                 "the list is unverified, and continuing damages the domain."
-            )
+            ) % {"rate": f"{self.bounce_rate:.1%}"}
         return ""
 
     @property
