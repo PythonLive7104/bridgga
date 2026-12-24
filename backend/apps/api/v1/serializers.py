@@ -50,7 +50,7 @@ from apps.intelligence.models import (
     WebsiteAudit,
     WebsiteSnapshot,
 )
-from apps.leads.models import DiscoveryRun, ImportJob, ScoringProfile
+from apps.leads.models import DiscoveryRun, ImportJob, NeedSearch, ScoringProfile
 from apps.leads.scoring_models import DEFAULT_WEIGHTS, ScoreComponent, merge_weights
 from apps.meetings.models import (
     BookingLink,
@@ -2433,3 +2433,28 @@ class RevenueEventSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = fields
+
+
+class NeedSearchSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(source="public_id", read_only=True)
+
+    class Meta:
+        model = NeedSearch
+        fields = [
+            "id",
+            "kind",
+            "offer",
+            "place",
+            "status",
+            "results",
+            "dropped",
+            "error_message",
+            "created_at",
+        ]
+        read_only_fields = fields
+
+
+class NeedSearchRequestSerializer(serializers.Serializer):
+    kind = serializers.CharField(max_length=16)
+    offer = serializers.CharField(max_length=1000)
+    place = serializers.CharField(max_length=120, required=False, allow_blank=True)

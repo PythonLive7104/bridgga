@@ -21,7 +21,7 @@ export const metadata: Metadata = {
     template: "%s | Bridgga",
   },
   description:
-    "Find the companies most likely to need what you sell, reach the right decision makers, and connect every conversation to revenue.",
+    "Work out who is most likely to need what you sell, reach the right decision makers, and connect every conversation to revenue.",
   applicationName: "Bridgga",
   openGraph: {
     type: "website",

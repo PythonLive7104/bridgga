@@ -30,6 +30,7 @@ from apps.ai.pricing import (
 )
 from apps.ai.prompts import GUARDRAILS_VERSION, Prompt, get_prompt
 from apps.ai.providers.base import (
+    WEB_SEARCH_MICRO_USD,
     AIOutputInvalid,
     AIProvider,
     AIProviderError,
@@ -101,6 +102,7 @@ def build_completion_request(
         ),
         output_schema=prompt.output_schema,
         max_output_tokens=prompt.max_output_tokens,
+        web_searches=prompt.web_searches,
         # How hard to think is a property of what the call is for, not of the
         # text, so it comes from the tier the prompt declared.
         reasoning_effort=reasoning_effort_for(prompt.tier),
@@ -132,6 +134,8 @@ def run_prompt(
     spec = resolve_model(prompt.tier)
     provider = provider or get_provider()
     feature = feature or prompt.name
+    if prompt.web_searches and not provider.supports_web_search:
+        raise AIProviderError("The configured AI provider cannot search the web.")
 
     subject_type = ""
     subject_id = ""
@@ -175,6 +179,7 @@ def run_prompt(
                 input_tokens=provider.count_tokens(request, spec=spec),
                 output_tokens=prompt.max_output_tokens,
             )
+            + prompt.web_searches * WEB_SEARCH_MICRO_USD
         )
     except Exception as exc:
         logger.warning(
@@ -290,6 +295,7 @@ def _record_success(job: AIJob, response: Any, spec: Any) -> None:
             "cache_write_tokens": usage.cache_write_tokens,
             "reasoning_tokens": usage.reasoning_tokens,
             "cost_micro_usd": cost_micro,
+            "web_searches": usage.web_searches,
         },
     )
 

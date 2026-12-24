@@ -12,6 +12,7 @@ import {
   LayoutDashboard,
   Plug,
   Radar,
+  Search,
   Settings,
   Sparkles,
   Target,
@@ -78,6 +79,7 @@ const NAV: NavGroup[] = [
       { href: "/signals", label: "signals", icon: Radar, capability: "prospect.view" },
       { href: "/icp", label: "icp", icon: Sparkles, capability: "prospect.view" },
       { href: "/markets", label: "markets", icon: Globe2, capability: "prospect.view" },
+      { href: "/demand", label: "demand", icon: Search, capability: "prospect.view" },
     ],
   },
   {

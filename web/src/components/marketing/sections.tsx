@@ -252,13 +252,14 @@ const MARKETS: [string, string][] = [
   ["CI", "Côte d'Ivoire"],
 ];
 
-const CHANNEL_MIX: { code: string; name: string; channels: string; currency: string }[] = [
-  { code: "NG", name: "Nigeria", channels: "emailWhatsapp", currency: "NGN" },
-  { code: "KE", name: "Kenya", channels: "emailWhatsapp", currency: "KES" },
-  { code: "ZA", name: "South Africa", channels: "emailLinkedin", currency: "ZAR" },
-  { code: "GH", name: "Ghana", channels: "emailWhatsapp", currency: "GHS" },
-  { code: "FR", name: "France", channels: "emailOnly", currency: "EUR" },
-];
+const CHANNEL_MIX: { code: string; name: string; channels: string; currency: string }[] =
+  [
+    { code: "NG", name: "Nigeria", channels: "emailWhatsapp", currency: "NGN" },
+    { code: "KE", name: "Kenya", channels: "emailWhatsapp", currency: "KES" },
+    { code: "ZA", name: "South Africa", channels: "emailLinkedin", currency: "ZAR" },
+    { code: "GH", name: "Ghana", channels: "emailWhatsapp", currency: "GHS" },
+    { code: "FR", name: "France", channels: "emailOnly", currency: "EUR" },
+  ];
 
 export function AfricaSection() {
   const t = useTranslations("africa");
@@ -319,11 +320,14 @@ export function AfricaSection() {
 
 /** Product names are not translated; only the group headings are. */
 const INTEGRATION_GROUPS = [
-  { group: "email", items: ["Gmail", "Outlook", "SMTP", "Amazon SES", "SendGrid", "Postmark"] },
-  { group: "calendar", items: ["Google Calendar", "Microsoft Calendar", "Calendly", "Cal.com"] },
-  { group: "crm", items: ["HubSpot", "Salesforce", "Pipedrive", "Zoho", "Close"] },
-  { group: "messaging", items: ["WhatsApp Business Platform", "SMS"] },
-  { group: "payments", items: ["Paystack", "Flutterwave", "Stripe"] },
+  {
+    group: "email",
+    items: ["Gmail", "Outlook", "SMTP", "Amazon SES", "SendGrid", "Postmark"],
+  },
+  {
+    group: "calendar",
+    items: ["Google Calendar", "Microsoft Calendar", "Calendly", "Cal.com"],
+  },
 ];
 
 export function IntegrationsSection() {
@@ -338,7 +342,7 @@ export function IntegrationsSection() {
         />
       </Reveal>
 
-      <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-12 grid gap-4 sm:grid-cols-2">
         {INTEGRATION_GROUPS.map((group, index) => (
           <Reveal key={group.group} delay={index * 60}>
             <Card className="h-full">

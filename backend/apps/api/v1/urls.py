@@ -31,6 +31,7 @@ router.register(
 )
 router.register("leads/imports", views.ImportJobViewSet, basename="importjob")
 router.register("leads/discovery", views.DiscoveryViewSet, basename="discoveryrun")
+router.register("leads/needs", views.NeedSearchViewSet, basename="needsearch")
 router.register("prospects", views.ProspectViewSet, basename="prospect")
 router.register("signals", views.SignalViewSet, basename="leadsignal")
 router.register("saved-searches", views.SavedSearchViewSet, basename="savedsearch")

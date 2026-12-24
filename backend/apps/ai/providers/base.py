@@ -72,6 +72,10 @@ class AIRefused(AIProviderError):
         self.category = category
 
 
+#: One web search. OpenAI and Anthropic both list $10 per 1,000.
+WEB_SEARCH_MICRO_USD = 10_000
+
+
 @dataclass(slots=True)
 class TokenUsage:
     input_tokens: int = 0
@@ -82,6 +86,8 @@ class TokenUsage:
     #: ``output_tokens``. Recorded separately for cost analysis and excluded
     #: from the total, because adding it would bill the same tokens twice.
     reasoning_tokens: int = 0
+    #: Web searches the model ran, each billed on top of the tokens.
+    web_searches: int = 0
 
     @property
     def total_tokens(self) -> int:
@@ -93,7 +99,7 @@ class TokenUsage:
         )
 
     def cost_micro_usd(self, spec: ModelSpec) -> int:
-        return spec.cost_micro_usd(
+        return self.web_searches * WEB_SEARCH_MICRO_USD + spec.cost_micro_usd(
             input_tokens=self.input_tokens,
             output_tokens=self.output_tokens,
             cache_write_tokens=self.cache_write_tokens,
@@ -123,6 +129,8 @@ class CompletionRequest:
     #: "low", "medium", "high" or "" for the vendor default. Set from the
     #: prompt's tier; ignored by providers whose models do not reason.
     reasoning_effort: str = ""
+    #: The most web searches the model may run. Zero means it may not search.
+    web_searches: int = 0
     metadata: dict[str, Any] = field(default_factory=dict)
 
 
@@ -140,6 +148,8 @@ class AIProvider(abc.ABC):
     """A vendor that can return a schema-valid structured completion."""
 
     name: str = "base"
+    #: Whether ``CompletionRequest.web_searches`` is honoured.
+    supports_web_search: bool = False
 
     @abc.abstractmethod
     def complete(self, request: CompletionRequest, *, spec: ModelSpec) -> CompletionResponse:

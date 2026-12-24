@@ -41,10 +41,10 @@
   "hero": {
     "badge": "Système d'acquisition de clients par l'IA",
     "title": "Transformez votre site web en <accent>machine à acquérir des clients</accent>",
-    "sub": "L'IA trouve les entreprises les plus susceptibles d'avoir besoin de votre produit, identifie les bons décideurs, engage des conversations pertinentes et aide à transformer des prospects en clients payants.",
+    "sub": "L'IA lit votre site, détermine qui a le plus de chances d'avoir besoin de votre produit, note les entreprises de votre liste, rédige des messages que vous validez et suit le tout jusqu'au revenu.",
     "primary": "Trouver mes clients",
     "secondary": "Voir comment ça marche",
-    "note": "Commencez gratuitement. Aucune liste à importer, aucune carte demandée pour voir vos premiers prospects.",
+    "note": "Commencez gratuitement, sans carte bancaire. Apportez votre propre liste de prospects au format CSV ou Excel.",
     "launchMarkets": "Marchés de lancement :",
     "more": "+5 autres"
   },
@@ -70,7 +70,7 @@
     "title": "Trois questions. Tout le reste est là pour y répondre.",
     "p1Label": "Connaissance des prospects",
     "p1Question": "À qui devrais-je vendre ?",
-    "p1Answer": "Un profil de client idéal construit à partir de votre propre site, puis une liste classée d'entreprises qui lui correspondent. Vous modifiez chaque champ ; rien n'est une boîte noire.",
+    "p1Answer": "Un profil de client idéal construit à partir de votre site, puis votre liste de prospects classée selon la correspondance de chaque entreprise. Vous modifiez chaque champ ; rien n'est une boîte noire.",
     "p2Label": "Signaux et preuves",
     "p2Question": "Pourquoi les contacter maintenant ?",
     "p2Answer": "Un signal d'achat avec une source, une date et un indice de confiance. Si nous ne pouvons pas vous montrer la preuve, nous le disons au lieu de l'inventer.",
@@ -98,9 +98,9 @@
   },
   "agent": {
     "eyebrow": "Agent commercial IA",
-    "title": "Vous décidez de ce que l'IA a le droit de faire",
-    "description": "Trois modes, et le plus autonome est conditionné par des règles que vous fixez. Une autonomie que l'on ne peut pas encadrer est un risque, pas une fonctionnalité.",
-    "footnote": "L'agent classe une réponse, rédige une réponse, repère une objection, propose un rendez-vous, et cesse de contacter quelqu'un dès que cette personne le demande."
+    "title": "Vous gardez la main sur ce que fait l'IA",
+    "description": "Les modes Manuel et Copilote fonctionnent aujourd'hui. Le pilote automatique est prévu et n'est pas encore disponible.",
+    "footnote": "L'agent classe les réponses et rédige des brouillons, et Bridgga cesse de contacter toute personne qui le demande."
   },
   "revenue": {
     "eyebrow": "Attribution du chiffre d'affaires",
@@ -119,52 +119,49 @@
   "africa": {
     "eyebrow": "L'Afrique d'abord, pas seulement l'Afrique",
     "title": "Conçu pour les entreprises africaines. Prêt pour le monde.",
-    "description": "Des données d'entreprises éparpillées, des acheteurs qui passent d'abord par WhatsApp, plusieurs devises et la complexité transfrontalière sont ici des exigences de conception, pas des cas particuliers.",
+    "description": "Des données d'entreprise dispersées, des acheteurs qui privilégient WhatsApp, plusieurs devises et la complexité transfrontalière sont les problèmes pour lesquels nous construisons le produit, pas des cas particuliers.",
     "body": "Cela fonctionne dans les deux sens : des entreprises africaines qui vendent à l'étranger, et des entreprises internationales qui entrent sur les marchés africains.",
-    "channelMix": "Canaux par marché",
-    "channelNote": "Valeurs par défaut modifiables pour chaque espace de travail.",
+    "channelMix": "Comment les acheteurs de chaque marché aiment être contactés",
+    "channelNote": "Bridgga envoie des e-mails aujourd'hui. WhatsApp est prévu et n'est pas encore disponible.",
     "emailWhatsapp": "E-mail + WhatsApp",
     "emailLinkedin": "E-mail + LinkedIn",
     "emailOnly": "E-mail"
   },
   "integrations": {
     "eyebrow": "Intégrations",
-    "title": "Compatible avec les outils que vous payez déjà",
-    "description": "Connectez votre propre messagerie et votre propre CRM. Nous ne vous demandons de rien migrer pour commencer.",
+    "title": "Fonctionne avec la messagerie et l'agenda que vous utilisez déjà",
+    "description": "Connectez votre propre messagerie et votre agenda. Nous ne vous demandons de rien migrer pour commencer.",
     "email": "E-mail",
     "calendar": "Agenda",
-    "crm": "CRM",
-    "messaging": "Messagerie",
-    "payments": "Paiements",
-    "note": "L'e-mail et l'agenda d'abord. La synchronisation CRM, WhatsApp et les paiements suivent : une feuille de route, pas une promesse."
+    "note": "Les connexions CRM et WhatsApp sont prévues et ne sont pas encore disponibles."
   },
   "faq": {
     "heading": "Questions fréquentes",
     "q1": "De quoi ai-je besoin pour commencer ?",
-    "a1": "Un site web et quelque chose que vous vendez à d'autres entreprises. Nous lisons le site, rédigeons votre profil de client idéal et vous le corrigez. Aucune liste à importer, aucun CRM à migrer au préalable.",
+    "a1": "Un site web et quelque chose que vous vendez à d'autres entreprises. Nous lisons le site et préparons votre profil de client idéal, que vous corrigez. Pour noter des prospects, vous importez votre propre liste au format CSV ou Excel. Aucun CRM n'est nécessaire.",
     "q2": "Est-ce simplement une base de leads ?",
     "a2": "Non. Une base de données répond à « qui a une adresse e-mail ». La question plus difficile est de savoir quelles entreprises méritent votre attention cette semaine, et pourquoi. C'est ce que nous évaluons, expliquons et suivons jusqu'au chiffre d'affaires.",
     "q3": "Comment gérez-vous la conformité de la prospection ?",
-    "a3": "Les désinscriptions suppriment immédiatement une personne dans toute votre organisation et empêchent toute réinscription. L'e-mail passe par votre propre domaine vérifié, avec des conseils SPF, DKIM et DMARC, et WhatsApp fonctionne uniquement via la plateforme officielle Business.",
+    "a3": "Les désinscriptions excluent immédiatement la personne dans toute votre organisation et empêchent de la réinscrire. Les e-mails partent de votre propre domaine vérifié, avec des conseils SPF, DKIM et DMARC.",
     "q4": "L'IA envoie-t-elle des messages toute seule ?",
-    "a4": "Seulement si vous l'activez, et uniquement dans les limites que vous fixez : une base de connaissances validée, des sujets interdits, des règles d'escalade et des limites de débit, chaque action étant consignée dans un journal d'audit. Par défaut, l'IA rédige et vous validez.",
+    "a4": "Non. L'IA rédige et vous validez. Un mode automatique est prévu et n'est pas encore disponible.",
     "q5": "D'où viennent vos données ?",
-    "a5": "De fournisseurs sous licence, d'informations d'entreprise publiques collectées légalement, de vos propres imports et de nos propres recherches. Chaque fiche conserve sa source, l'URL d'où elle provient et la date de collecte, pour que vous puissiez vérifier chacune de nos affirmations.",
+    "a5": "Vos propres imports, des pages web publiques et nos propres recherches. Nous n'avons pas encore connecté de fournisseur de données payant. Chaque fiche conserve sa source, pour que vous sachiez d'où elle vient.",
     "q6": "Pourquoi l'avoir conçu d'abord pour les marchés africains ?",
-    "a6": "Parce que des données d'entreprises éparpillées, des acheteurs qui passent d'abord par WhatsApp, plusieurs devises et la complexité transfrontalière sont ici des exigences de conception, pas des cas particuliers. Concevoir pour cela donne un système qui fonctionne aussi partout ailleurs."
+    "a6": "Parce que des données d'entreprise dispersées, des acheteurs qui privilégient WhatsApp, plusieurs devises et la complexité transfrontalière sont ici les problèmes pour lesquels nous construisons le produit, pas des cas particuliers. Les résoudre donne un système qui fonctionne aussi ailleurs."
   },
   "finalCta": {
     "title": "Découvrez qui a vraiment besoin de ce que vous vendez",
-    "body": "Partez de votre site web. Nous revenons avec un profil, un marché et une liste restreinte que vous pouvez contester.",
+    "body": "Commencez par votre site. Nous revenons avec un profil et un marché. Ajoutez votre liste de prospects et nous la classons, avec des raisons que vous pouvez contester.",
     "primary": "Trouver mes clients",
     "talk": "Nous contacter",
     "pricing": "Voir les tarifs"
   },
   "home": {
     "title": "Transformez votre site web en machine à acquérir des clients",
-    "description": "Donnez votre site web à Bridgga. Il trouve les entreprises les plus susceptibles d'avoir besoin de ce que vous vendez, rédige la prospection que vous validez et suit les réponses jusqu'au chiffre d'affaires.",
+    "description": "Donnez votre site à Bridgga. Il détermine qui a le plus de chances d'avoir besoin de ce que vous vendez, classe votre liste de prospects, rédige des messages que vous validez et suit les réponses jusqu'au revenu.",
     "ogTitle": "Bridgga — transformez votre site web en machine à acquérir des clients",
-    "ogDescription": "L'IA trouve les entreprises les plus susceptibles d'avoir besoin de votre produit, identifie les bons décideurs et relie chaque conversation au chiffre d'affaires. Conçu pour les entreprises africaines."
+    "ogDescription": "L'IA détermine qui a le plus de chances d'avoir besoin de votre produit, classe vos prospects et relie chaque conversation au revenu. Conçu pour les entreprises africaines."
   },
   "panels": {
     "prospectsFrame": "Prospects — Nigeria + Kenya · ICP : exploitants de flottes",
@@ -234,8 +231,8 @@
     "modeCopilotSummary": "L'IA rédige. Vous validez chaque message.",
     "modeCopilotDetail": "Les réponses sont classées et les réponses rédigées, mais rien ne part sans un clic.",
     "modeAutopilot": "Pilote automatique",
-    "modeAutopilotSummary": "L'IA agit dans les limites que vous définissez.",
-    "modeAutopilotDetail": "Exige une base de connaissances validée, des sujets interdits, des règles d'escalade et des limites de débit. Chaque action est consignée dans un journal d'audit.",
+    "modeAutopilotSummary": "Prévu. L'IA agit dans les limites que vous fixez.",
+    "modeAutopilotDetail": "Pas encore disponible. Il faudra une base de connaissances approuvée, des sujets interdits, des règles d'escalade et des limites de fréquence.",
     "default": "Par défaut",
     "pipelineFrame": "Pipeline — T4 Nigeria",
     "stageEngaged": "Engagés",
@@ -252,7 +249,8 @@
     "camp2": "Distribution à Nairobi — signal de recrutement",
     "camp3": "Chaîne du froid au Ghana — ICP large",
     "won": "{count} gagnés",
-    "revenueNote": "La troisième campagne perd de l'argent. C'est tout l'intérêt de la mesurer."
+    "revenueNote": "La troisième campagne perd de l'argent. C'est tout l'intérêt de la mesurer.",
+    "planned": "Prévu"
   },
   "walkthrough": {
     "eyebrow": "Comment ça marche",
@@ -289,7 +287,7 @@
     "s3Title": "Marchés recommandés",
     "s3Hint": "Chaque note est accompagnée de son raisonnement.",
     "mNigeria": "Nigeria",
-    "mNigeriaR": "Secteur du transport routier dense, joignable par e-mail et WhatsApp",
+    "mNigeriaR": "Secteur du transport dense, avec de nombreux exploitants de flottes",
     "mKenya": "Kenya",
     "mKenyaR": "Plaque tournante régionale de la distribution, forte adoption du SaaS",
     "mGhana": "Ghana",
@@ -356,13 +354,14 @@
     "q4": "Promettez-vous des résultats ?",
     "a4": "Non. Nous vous aidons à trouver des prospects mieux adaptés, à envoyer des messages pertinents et à voir quel travail s'est transformé en chiffre d'affaires. Les résultats dépendent de votre produit, de votre marché et de votre offre.",
     "q5": "Puis-je partir avec mes données ?",
-    "a5": "Oui. Vous pouvez exporter votre espace de travail et le supprimer depuis les Paramètres à tout moment."
+    "a5": "Oui. Vous pouvez exporter votre espace de travail et le supprimer depuis les Paramètres à tout moment.",
+    "needSearches": "{count, plural, one {# recherche de demande par mois} other {# recherches de demande par mois}}"
   },
   "freelancers": {
     "title": "Prospection par e-mail et réponses aux offres pour les freelances",
-    "description": "Donnez votre site portfolio à Bridgga. Il trouve des clients qui recrutent des profils comme le vôtre et rédige des propositions à partir de vos propres services et résultats. C'est vous qui les envoyez.",
+    "description": "Donnez à Bridgga votre site portfolio. Il détermine quels clients font appel à des profils comme le vôtre et rédige des propositions à partir de vos services et de vos résultats. C'est vous qui les envoyez.",
     "eyebrow": "Pour les freelances",
-    "lead": "Bridgga aide un freelance à trouver des clients et à leur écrire. Il lit votre site portfolio, détermine quels types de clients recrutent des profils comme le vôtre et rédige des propositions à partir des services et des résultats que vous lui indiquez, et rien d'autre.",
+    "lead": "Bridgga aide un indépendant à choisir qui approcher et à lui écrire. Il lit votre site portfolio, détermine quels types de clients font appel à des profils comme le vôtre, et rédige des propositions à partir des services et des résultats que vous lui indiquez, et de rien d'autre.",
     "startFree": "Commencer gratuitement",
     "seePricing": "Voir les tarifs",
     "howHeading": "Comment ça marche pour une personne",
@@ -572,7 +571,7 @@
     "performanceNote": "Des mesures, pas une note : la performance réelle demande un navigateur et une trace réseau, et un chiffre ici serait d'une fausse précision.",
     "showPassing": "{count, plural, one {Afficher la # vérification réussie} other {Afficher les # vérifications réussies}}",
     "ctaTitle": "Ceci est une seule page. Bridgga lit tout votre site.",
-    "ctaBody": "Il trouve ensuite les entreprises les plus susceptibles d'avoir besoin de ce que vous vendez, et vous dit pourquoi contacter chacune.",
+    "ctaBody": "Ensuite, il détermine qui a le plus de chances d'avoir besoin de ce que vous vendez, classe les entreprises de votre liste et vous dit pourquoi contacter chacune.",
     "ctaButton": "Trouver mes clients",
     "dimValue": "Proposition de valeur",
     "dimIcp": "Clarté de l'ICP",

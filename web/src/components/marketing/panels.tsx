@@ -256,6 +256,7 @@ export function AgentModesPanel() {
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold text-fg">{t(`mode${mode}`)}</h3>
             {index === 1 ? <Badge tone="accent">{t("default")}</Badge> : null}
+            {index === 2 ? <Badge>{t("planned")}</Badge> : null}
           </div>
           <p className="text-sm text-fg">{t(`mode${mode}Summary`)}</p>
           <p className="text-xs text-fg-subtle">{t(`mode${mode}Detail`)}</p>
@@ -337,7 +338,9 @@ export function RevenuePanel() {
               key={row.n}
               className="flex items-center justify-between gap-3 rounded-lg border border-border bg-bg px-3 py-2.5"
             >
-              <span className="min-w-0 truncate text-sm text-fg">{t(`camp${row.n}`)}</span>
+              <span className="min-w-0 truncate text-sm text-fg">
+                {t(`camp${row.n}`)}
+              </span>
               <span className="flex shrink-0 items-center gap-2">
                 <span className="tabular text-xs text-fg-muted">
                   {t("won", { count: row.won })}

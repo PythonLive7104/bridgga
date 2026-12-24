@@ -13,6 +13,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.utils import translation
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 from drf_spectacular.types import OpenApiTypes
@@ -73,10 +74,11 @@ from apps.intelligence.models import (
     active_profile,
 )
 from apps.leads import importing, scoring
+from apps.leads import needs as need_service
 from apps.leads import services as lead_services
 from apps.leads import tasks as tasks_leads
 from apps.leads.discovery import service as discovery_service
-from apps.leads.models import DiscoveryRun, ImportJob, ScoringProfile
+from apps.leads.models import DiscoveryRun, ImportJob, NeedSearch, ScoringProfile
 from apps.leads.scoring_models import default_weights
 from apps.meetings import services as meetings_services
 from apps.meetings.models import (
@@ -660,6 +662,9 @@ class PublicPlansView(APIView):
                         "max_workspaces": plan.max_workspaces,
                         "max_websites": plan.max_websites,
                         "max_prospects_per_month": plan.max_prospects_per_month,
+                        "need_searches_per_month": settings.NEED_SEARCH_MONTHLY_LIMITS.get(
+                            plan.tier, 0
+                        ),
                     }
                     for plan in plans
                 ]
@@ -1810,6 +1815,49 @@ class DiscoveryViewSet(TenantReadOnlyViewSet):
             request=request,
         )
         return Response(s.DiscoveryRunSerializer(record).data, status=status.HTTP_201_CREATED)
+
+
+class NeedSearchViewSet(TenantReadOnlyViewSet):
+    """People and businesses showing a need for what the customer sells.
+
+    ``GET`` lists past searches, which cost nothing to read again. ``POST run``
+    starts one: it spends money, so it takes the prospect-managing capability.
+    It runs in the background because a web search takes about a minute.
+    """
+
+    serializer_class = s.NeedSearchSerializer
+    queryset = NeedSearch.objects.all()
+    required_capability = Capability.PROSPECT_VIEW
+
+    def get_base_queryset(self) -> Any:
+        return NeedSearch.all_objects.all()
+
+    @extend_schema(responses={200: {"type": "object"}})
+    @action(detail=False, methods=["get"], url_path="status")
+    def plan_status(self, request: Request) -> Response:
+        return Response(need_service.status(request.organization))
+
+    @extend_schema(request=s.NeedSearchRequestSerializer, responses={202: s.NeedSearchSerializer})
+    @action(detail=False, methods=["post"], url_path="run")
+    def run(self, request: Request) -> Response:
+        if not request.membership.has_capability(Capability.PROSPECT_MANAGE):
+            self.permission_denied(request, message="Your role cannot search for prospects.")
+        serializer = s.NeedSearchRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            record = need_service.create(
+                organization=request.organization,
+                kind=serializer.validated_data["kind"],
+                offer=serializer.validated_data["offer"],
+                place=serializer.validated_data.get("place", ""),
+                user=request.user,
+            )
+        except need_service.NeedSearchRefused as exc:
+            raise ValidationError({"detail": [str(exc)]}) from exc
+
+        tasks_leads.run_need_search.delay(record.pk, translation.get_language() or "en")
+        record.refresh_from_db()
+        return Response(s.NeedSearchSerializer(record).data, status=status.HTTP_202_ACCEPTED)
 
 
 class ProspectViewSet(TenantReadOnlyViewSet):

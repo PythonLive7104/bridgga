@@ -23,7 +23,8 @@
     "advisor": "AI Advisor",
     "integrations": "Integrations",
     "billing": "Billing",
-    "settings": "Settings"
+    "settings": "Settings",
+    "demand": "Find demand"
   },
   "topbar": {
     "noOrganization": "No organization selected",
@@ -1444,5 +1445,31 @@
     "reasonLabel": "If you would like to say why, it helps. Entirely optional.",
     "reasonPlaceholder": "Too many emails, not relevant, wrong person…",
     "sendFeedback": "Send feedback"
+  },
+  "demand": {
+    "title": "Find demand",
+    "intro": "People and businesses showing a need for what you sell. Open each link and judge for yourself before you write.",
+    "paidOnly": "This search is part of the paid plans, Starter and above.",
+    "upgrade": "See the plans",
+    "looking": "I am looking for",
+    "customers": "Customers",
+    "gigs": "Freelance work",
+    "offer": "What do you sell, and who is it for?",
+    "offerCustomers": "Example: software that reads supplier invoices into a spreadsheet, for accounting firms.",
+    "offerGigs": "Example: I build Django and React web apps for startups.",
+    "place": "Where (optional)",
+    "placeHint": "A country or city",
+    "search": "Search",
+    "left": "{month} of {limit} searches left this month, {today} you can run today",
+    "searching": "Searching. This takes about a minute.",
+    "found": "{count, plural, one {# result} other {# results}}. {dropped} dropped by our checks.",
+    "checked": "Quote confirmed on the page",
+    "unchecked": "Not checked: open the link",
+    "posted": "Posted {date}",
+    "closes": "closes {date}",
+    "noDate": "No date shown on the page",
+    "copy": "Copy message",
+    "copied": "Copied",
+    "pitch": "Write a pitch for this"
   }
 }

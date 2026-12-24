@@ -1474,3 +1474,24 @@ msgid "Your %(plan)s plan includes %(count)d website. Upgrade your plan to add m
 msgid_plural "Your %(plan)s plan includes %(count)d websites. Upgrade your plan to add more."
 msgstr[0] "Votre offre %(plan)s inclut %(count)d site web. Changez d'offre pour en ajouter."
 msgstr[1] "Votre offre %(plan)s inclut %(count)d sites web. Changez d'offre pour en ajouter."
+
+msgid "This search is part of the paid plans. Upgrade in Billing to use it."
+msgstr "Cette recherche fait partie des formules payantes. Changez de formule dans Facturation pour l'utiliser."
+
+msgid "Choose what you are looking for."
+msgstr "Choisissez ce que vous recherchez."
+
+msgid "Say what you sell and who it is for, in 20 to 1,000 characters."
+msgstr "Dites ce que vous vendez et à qui, en 20 à 1 000 caractères."
+
+msgid "Today's search limit has been reached. Try again tomorrow."
+msgstr "La limite de recherches du jour est atteinte. Réessayez demain."
+
+msgid "The search did not work. Please try again."
+msgstr "La recherche a échoué. Veuillez réessayer."
+
+msgid "Your role cannot search for prospects."
+msgstr "Votre rôle ne permet pas de rechercher des prospects."
+
+msgid "This month's searches are used up."
+msgstr "Les recherches de ce mois sont épuisées."

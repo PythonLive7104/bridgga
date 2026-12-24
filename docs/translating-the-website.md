@@ -46,6 +46,9 @@ the browser's `Accept-Language`, otherwise English. The same rule now applies to
 the whole app (`src/i18n/request.ts`), and it is the rule the API uses, so a page
 and the answers it fetches agree.
 
-## Not translated
+## The 404 page
 
-The 404 page is English.
+One prerendered page serves every missing address, so it starts in English and
+switches in the browser: French under `/fr`, else the chosen language, else the
+browser's. Its words are in `components/layout/not-found-content.tsx`, not in
+`messages/`.

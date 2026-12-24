@@ -85,3 +85,25 @@ def score_organization_leads(self, organization_id: int, limit: int = 1_000) -> 
     count = rescore(organization=organization, limit=limit)
     logger.info("organization_leads_scored", organization_id=organization_id, leads=count)
     return count
+
+
+@shared_task(
+    name="apps.leads.tasks.run_need_search",
+    bind=True,
+    # No automatic retry: every attempt is a paid search.
+    max_retries=0,
+)
+def run_need_search(self, search_id: int, language: str = "en") -> None:
+    from apps.leads import needs
+    from apps.leads.models import NeedSearch, NeedSearchStatus
+
+    with unscoped():
+        record = (
+            NeedSearch.all_objects.select_related("organization", "requested_by")
+            .filter(pk=search_id, status=NeedSearchStatus.PENDING)
+            .first()
+        )
+    if record is None:
+        logger.warning("need_search_unknown", search_id=search_id)
+        return
+    needs.run(organization=record.organization, record=record, language=language)

@@ -66,6 +66,7 @@ def _is_quota_error(exc: Any) -> bool:
 
 class OpenAIProvider(AIProvider):
     name = "openai"
+    supports_web_search = True
 
     def __init__(self, api_key: str | None = None, *, client: Any = None) -> None:
         self._client = client
@@ -92,6 +93,10 @@ class OpenAIProvider(AIProvider):
         extra: dict[str, Any] = {}
         if spec.supports_reasoning and request.reasoning_effort:
             extra["reasoning"] = {"effort": request.reasoning_effort}
+
+        if request.web_searches:
+            extra["tools"] = [{"type": "web_search", "search_context_size": "medium"}]
+            extra["max_tool_calls"] = request.web_searches
 
         try:
             response = self.client.responses.parse(
@@ -245,7 +250,15 @@ class OpenAIProvider(AIProvider):
         # below zero if the vendor ever changes this.
         fresh_input = max(total_input - cached, 0)
 
+        output = getattr(response, "output", None)
+        searches = sum(
+            1
+            for item in (output if isinstance(output, list) else [])
+            if getattr(item, "type", "") == "web_search_call"
+        )
+
         return TokenUsage(
+            web_searches=searches,
             input_tokens=fresh_input,
             output_tokens=int(getattr(usage, "output_tokens", 0) or 0),
             cache_read_tokens=cached,

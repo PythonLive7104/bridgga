@@ -890,3 +890,24 @@ class ConversationBrief(StrictModel):
         description="What a salesperson would need to know that the thread does not say.",
     )
     confidence: Confidence = Confidence.MEDIUM
+
+
+class NeedLead(StrictModel):
+    """One person or business showing a need, with the words that show it.
+
+    ``quote`` and the dates are checked against the page in code.
+    """
+
+    who: str = Field(max_length=200)
+    place: str = Field(max_length=120)
+    need: str = Field(max_length=400)
+    quote: str = Field(max_length=300)
+    date_posted: str = Field(max_length=20)
+    closing_date: str = Field(max_length=20)
+    url: str = Field(max_length=600)
+    how_to_reach: str = Field(max_length=300)
+    message: str = Field(max_length=700)
+
+
+class NeedLeads(StrictModel):
+    leads: list[NeedLead] = Field(default_factory=list, max_length=15)

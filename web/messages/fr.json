@@ -23,7 +23,8 @@
     "advisor": "Conseiller IA",
     "integrations": "Intégrations",
     "billing": "Facturation",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "demand": "Trouver la demande"
   },
   "topbar": {
     "noOrganization": "Aucune organisation sélectionnée",
@@ -1444,5 +1445,31 @@
     "reasonLabel": "Si vous souhaitez dire pourquoi, cela nous aide. Entièrement facultatif.",
     "reasonPlaceholder": "Trop d'e-mails, non pertinent, mauvaise personne…",
     "sendFeedback": "Envoyer mon retour"
+  },
+  "demand": {
+    "title": "Trouver la demande",
+    "intro": "Des personnes et des entreprises qui ont besoin de ce que vous vendez. Ouvrez chaque lien et jugez par vous-même avant d'écrire.",
+    "paidOnly": "Cette recherche fait partie des formules payantes, à partir de Starter.",
+    "upgrade": "Voir les formules",
+    "looking": "Je cherche",
+    "customers": "Des clients",
+    "gigs": "Des missions freelance",
+    "offer": "Que vendez-vous, et à qui ?",
+    "offerCustomers": "Exemple : un logiciel qui transforme les factures fournisseurs en tableur, pour les cabinets comptables.",
+    "offerGigs": "Exemple : je développe des applications web Django et React pour des startups.",
+    "place": "Où (facultatif)",
+    "placeHint": "Un pays ou une ville",
+    "search": "Rechercher",
+    "left": "{month} recherches restantes sur {limit} ce mois-ci, dont {today} aujourd'hui",
+    "searching": "Recherche en cours. Cela prend environ une minute.",
+    "found": "{count, plural, one {# résultat} other {# résultats}}. {dropped} écartés par nos vérifications.",
+    "checked": "Citation confirmée sur la page",
+    "unchecked": "Non vérifié : ouvrez le lien",
+    "posted": "Publié le {date}",
+    "closes": "clôture le {date}",
+    "noDate": "La page n'indique aucune date",
+    "copy": "Copier le message",
+    "copied": "Copié",
+    "pitch": "Rédiger une proposition"
   }
 }

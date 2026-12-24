@@ -29,12 +29,15 @@ interface Plan {
   max_workspaces: number | null;
   max_websites: number | null;
   max_prospects_per_month: number | null;
+  need_searches_per_month: number;
 }
 
 /** The plans are the ones billing really charges. Names and descriptions come back in the page's language. */
 async function loadPlans(locale: Locale): Promise<Plan[] | null> {
   const base =
-    process.env.API_PROXY_URL ?? process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+    process.env.API_PROXY_URL ??
+    process.env.NEXT_PUBLIC_API_URL ??
+    "http://localhost:8000";
   try {
     const response = await fetch(`${base}/api/v1/public/plans`, {
       headers: { "Accept-Language": locale },
@@ -65,7 +68,10 @@ export async function PricingPage({ locale }: { locale: Locale }) {
         }).format(plan.monthly_price_minor / 100);
 
   /** "Unlimited" when the plan has no cap, otherwise the number with a correctly pluralised noun. */
-  const limit = (value: number | null, key: "prospects" | "seats" | "workspaces" | "websites") =>
+  const limit = (
+    value: number | null,
+    key: "prospects" | "seats" | "workspaces" | "websites",
+  ) =>
     value === null
       ? t(`unlimited${key.charAt(0).toUpperCase()}${key.slice(1)}`)
       : t(key, { count: value });
@@ -148,6 +154,9 @@ export async function PricingPage({ locale }: { locale: Locale }) {
                   <li>{limit(plan.max_seats, "seats")}</li>
                   <li>{limit(plan.max_workspaces, "workspaces")}</li>
                   <li>{limit(plan.max_websites, "websites")}</li>
+                  {plan.need_searches_per_month ? (
+                    <li>{t("needSearches", { count: plan.need_searches_per_month })}</li>
+                  ) : null}
                 </ul>
                 <Link
                   href="/auth/signup"

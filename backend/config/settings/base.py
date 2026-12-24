@@ -450,6 +450,7 @@ CELERY_TASK_ROUTES = {
     # behind a crawl backlog.
     "apps.intelligence.tasks.research_prospect": {"queue": "ai"},
     "apps.intelligence.tasks.research_top_prospects": {"queue": "ai"},
+    "apps.leads.tasks.run_need_search": {"queue": "ai"},
     "apps.intelligence.tasks.*": {"queue": "crawl"},
     # Same ordering rule as above: the specific signal tasks are declared
     # before the companies wildcard that would otherwise claim them. One
@@ -622,6 +623,22 @@ PROSPECT_ALLOW_SAMPLE = env("PROSPECT_ALLOW_SAMPLE", "") == "1"
 # Companies a single run may add, and a day's total per organization.
 DISCOVERY_MAX_PER_RUN = int(env("DISCOVERY_MAX_PER_RUN", "100"))
 DISCOVERY_DAILY_LIMIT = int(env("DISCOVERY_DAILY_LIMIT", "500"))
+# Web searches for people showing a need. Each one is a paid model call with
+# several paid searches inside it, so the count is small.
+# A day's allowance must let the month's be used: 5 a day could never reach 300.
+NEED_SEARCH_DAILY_LIMITS = {
+    "starter": int(env("NEED_SEARCH_DAILY_STARTER", "5")),
+    "growth": int(env("NEED_SEARCH_DAILY_GROWTH", "5")),
+    "agency": int(env("NEED_SEARCH_DAILY_AGENCY", "10")),
+    "enterprise": int(env("NEED_SEARCH_DAILY_ENTERPRISE", "15")),
+}
+# Per calendar month, by plan. A plan not named here (Free) gets none.
+NEED_SEARCH_MONTHLY_LIMITS = {
+    "starter": int(env("NEED_SEARCH_MONTHLY_STARTER", "20")),
+    "growth": int(env("NEED_SEARCH_MONTHLY_GROWTH", "60")),
+    "agency": int(env("NEED_SEARCH_MONTHLY_AGENCY", "150")),
+    "enterprise": int(env("NEED_SEARCH_MONTHLY_ENTERPRISE", "300")),
+}
 
 # --------------------------------------------------------------------------- #
 # Mailbox OAuth (PRD section 39): connecting Gmail and Microsoft 365

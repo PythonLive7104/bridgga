@@ -38,6 +38,7 @@ export const PRIVATE_PATHS = [
   "/company-profile",
   "/customers",
   "/dashboard",
+  "/demand",
   "/icp",
   "/inbox",
   "/integrations",

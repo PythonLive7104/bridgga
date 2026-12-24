@@ -34,6 +34,7 @@ class StubProvider(AIProvider):
     """Returns a schema-valid placeholder instance."""
 
     name = "stub"
+    supports_web_search = True
 
     def __init__(
         self,

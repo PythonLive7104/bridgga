@@ -13,6 +13,7 @@ rather than a query, and it is a question that gets asked at the worst moment.
 
 from __future__ import annotations
 
+from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -208,3 +209,47 @@ __all__ = [
     "ScoringProfile",
     "SourceKind",
 ]
+
+
+class NeedKind(models.TextChoices):
+    CUSTOMERS = "customers", _("Customers")
+    GIGS = "gigs", _("Freelance work")
+
+
+class NeedSearchStatus(models.TextChoices):
+    PENDING = "pending", _("Searching")
+    COMPLETED = "completed", _("Completed")
+    FAILED = "failed", _("Failed")
+
+
+class NeedSearch(TenantOwnedModel):
+    """One web search for people showing a need now, and what passed the checks.
+
+    Kept so that looking again costs nothing, and so the next search can leave
+    out what was already shown.
+    """
+
+    kind = models.CharField(_("looking for"), max_length=16, choices=NeedKind.choices)
+    offer = models.TextField(_("what is sold"), max_length=1000)
+    place = models.CharField(_("where"), max_length=120, blank=True)
+    status = models.CharField(
+        _("status"),
+        max_length=16,
+        choices=NeedSearchStatus.choices,
+        default=NeedSearchStatus.PENDING,
+    )
+    results = models.JSONField(_("results"), default=list, blank=True)
+    dropped = models.PositiveSmallIntegerField(_("dropped by checks"), default=0)
+    error_message = models.CharField(_("error"), max_length=500, blank=True)
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+
+    class Meta:
+        verbose_name = _("need search")
+        verbose_name_plural = _("need searches")
+        ordering = ["-created_at", "-id"]
