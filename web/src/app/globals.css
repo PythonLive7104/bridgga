@@ -235,3 +235,9 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* The skip link lives in the root layout, shared by static pages that cannot know
+   the language on the server. Both wordings ship; the page's lang shows one. */
+.skip-fr { display: none; }
+html[lang="fr"] .skip-fr { display: inline; }
+html[lang="fr"] .skip-en { display: none; }

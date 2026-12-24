@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
 
 import { UnsubscribeForm } from "@/components/marketing/unsubscribe-form";
 
@@ -18,10 +19,10 @@ import { UnsubscribeForm } from "@/components/marketing/unsubscribe-form";
  * them.
  */
 
-export const metadata: Metadata = {
-  title: "Unsubscribe",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("unsubscribe");
+  return { title: t("metaTitle"), robots: { index: false, follow: false } };
+}
 
 export default async function UnsubscribePage({
   params,

@@ -62,7 +62,8 @@ export default function RootLayout({
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-accent focus:px-4 focus:py-2 focus:text-accent-fg"
         >
-          Skip to content
+          <span className="skip-en">Skip to content</span>
+          <span className="skip-fr">Aller au contenu</span>
         </a>
         <Providers>{children}</Providers>
       </body>

@@ -1414,6 +1414,7 @@
     "backToSignIn": "Retour à la connexion"
   },
   "booking": {
+    "metaTitle": "Réserver un créneau",
     "unavailable": "Ce lien n'est pas disponible",
     "unavailableBody": "Il a peut-être été désactivé. Demandez-en un nouveau à la personne qui vous l'a envoyé.",
     "booked": "Votre rendez-vous est réservé",
@@ -1428,5 +1429,20 @@
     "note": "Quelque chose à nous signaler ?",
     "book": "Réserver",
     "failed": "Cela n'a pas fonctionné. Le créneau vient peut-être d'être pris : choisissez-en un autre."
+  },
+  "unsubscribe": {
+    "metaTitle": "Se désinscrire",
+    "title": "Se désinscrire{hasOrg, select, yes { de {organization}} other {}}",
+    "stopAddress": "Cela arrête tous les messages envoyés à {address}.",
+    "stopYou": "Cela arrête tous les messages envoyés à votre adresse.",
+    "oneClick": "Un seul clic, aucun compte nécessaire.",
+    "button": "Me désinscrire",
+    "doneTitle": "Vous êtes désinscrit(e)",
+    "doneAddress": "{address} ne recevra plus de messages{hasOrg, select, yes { de {organization}} other {}}. C'est immédiat et cela s'applique à toutes les campagnes, pas seulement à celle-ci.",
+    "doneYou": "Vous ne recevrez plus de messages{hasOrg, select, yes { de {organization}} other {}}. C'est immédiat et cela s'applique à toutes les campagnes, pas seulement à celle-ci.",
+    "thanks": "Merci, c'est noté.",
+    "reasonLabel": "Si vous souhaitez dire pourquoi, cela nous aide. Entièrement facultatif.",
+    "reasonPlaceholder": "Trop d'e-mails, non pertinent, mauvaise personne…",
+    "sendFeedback": "Envoyer mon retour"
   }
 }

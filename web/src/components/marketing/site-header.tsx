@@ -16,7 +16,14 @@ import { localePath, marketingTranslator } from "@/i18n/marketing";
  * Takes its language as an argument rather than reading the request's, because
  * the booking and unsubscribe pages share it and choose their own language.
  */
-export function SiteHeader({ locale }: { locale: Locale }) {
+export function SiteHeader({
+  locale,
+  languageLink = true,
+}: {
+  locale: Locale;
+  /** Off on pages that have no per-language address and follow the reader's own setting. */
+  languageLink?: boolean;
+}) {
   const t = marketingTranslator(locale);
   const nav = [
     { href: `${localePath(locale, "/")}#how-it-works`, label: t("header.howItWorks") },
@@ -48,11 +55,13 @@ export function SiteHeader({ locale }: { locale: Locale }) {
         </nav>
 
         <div className="flex items-center gap-2">
-          <LanguageLink
-            locale={locale}
-            label={t("header.otherLanguage")}
-            ariaLabel={t("header.otherLanguageLabel")}
-          />
+          {languageLink ? (
+            <LanguageLink
+              locale={locale}
+              label={t("header.otherLanguage")}
+              ariaLabel={t("header.otherLanguageLabel")}
+            />
+          ) : null}
           <ThemeToggle
             labels={{
               system: t("theme.system"),

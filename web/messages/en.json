@@ -1414,6 +1414,7 @@
     "backToSignIn": "Back to sign in"
   },
   "booking": {
+    "metaTitle": "Book a time",
     "unavailable": "This link is not available",
     "unavailableBody": "It may have been turned off. Ask whoever sent it for a new one.",
     "booked": "You are booked in",
@@ -1428,5 +1429,20 @@
     "note": "Anything we should know?",
     "book": "Book it",
     "failed": "That did not work. The time may have just been taken — pick another."
+  },
+  "unsubscribe": {
+    "metaTitle": "Unsubscribe",
+    "title": "Unsubscribe{hasOrg, select, yes { from {organization}} other {}}",
+    "stopAddress": "This stops all messages to {address}.",
+    "stopYou": "This stops all messages to your address.",
+    "oneClick": "One click, no account needed.",
+    "button": "Unsubscribe me",
+    "doneTitle": "You are unsubscribed",
+    "doneAddress": "{address} will not receive further messages{hasOrg, select, yes { from {organization}} other {}}. It takes effect immediately and applies to every campaign, not just this one.",
+    "doneYou": "You will not receive further messages{hasOrg, select, yes { from {organization}} other {}}. It takes effect immediately and applies to every campaign, not just this one.",
+    "thanks": "Thank you — that is noted.",
+    "reasonLabel": "If you would like to say why, it helps. Entirely optional.",
+    "reasonPlaceholder": "Too many emails, not relevant, wrong person…",
+    "sendFeedback": "Send feedback"
   }
 }

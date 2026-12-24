@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ interface Described {
 }
 
 export function UnsubscribeForm({ token }: { token: string }) {
+  const t = useTranslations("unsubscribe");
   const [described, setDescribed] = React.useState<Described | null>(null);
   const [done, setDone] = React.useState(false);
   const [working, setWorking] = React.useState(false);
@@ -66,7 +68,10 @@ export function UnsubscribeForm({ token }: { token: string }) {
     }
   }
 
-  const sender = described?.organization ? ` from ${described.organization}` : "";
+  const org = {
+    hasOrg: described?.organization ? "yes" : "no",
+    organization: described?.organization ?? "",
+  };
 
   return (
     <div className="mx-auto max-w-lg px-4 py-20">
@@ -76,20 +81,20 @@ export function UnsubscribeForm({ token }: { token: string }) {
             <>
               <h1 className="flex items-center gap-2 text-xl font-semibold text-fg">
                 <Check aria-hidden className="size-5 text-positive" />
-                You are unsubscribed
+                {t("doneTitle")}
               </h1>
               <p className="text-sm text-fg-muted">
-                {described?.address ? `${described.address} will ` : "You will "}
-                not receive further messages{sender}. It takes effect immediately and
-                applies to every campaign, not just this one.
+                {described?.address
+                  ? t("doneAddress", { ...org, address: described.address })
+                  : t("doneYou", org)}
               </p>
 
               {reasonSent ? (
-                <p className="text-sm text-fg-subtle">Thank you — that is noted.</p>
+                <p className="text-sm text-fg-subtle">{t("thanks")}</p>
               ) : (
                 <div className="space-y-2 border-t border-border pt-4">
                   <label htmlFor="reason" className="text-sm text-fg-muted">
-                    If you would like to say why, it helps. Entirely optional.
+                    {t("reasonLabel")}
                   </label>
                   <textarea
                     id="reason"
@@ -97,7 +102,7 @@ export function UnsubscribeForm({ token }: { token: string }) {
                     value={reason}
                     onChange={(event) => setReason(event.target.value)}
                     className="w-full rounded-[var(--radius-control)] border border-border bg-surface px-3 py-2 text-sm text-fg"
-                    placeholder="Too many emails, not relevant, wrong person…"
+                    placeholder={t("reasonPlaceholder")}
                   />
                   <Button
                     variant="secondary"
@@ -106,19 +111,19 @@ export function UnsubscribeForm({ token }: { token: string }) {
                     loading={working}
                     onClick={() => unsubscribe(true)}
                   >
-                    Send feedback
+                    {t("sendFeedback")}
                   </Button>
                 </div>
               )}
             </>
           ) : (
             <>
-              <h1 className="text-xl font-semibold text-fg">Unsubscribe{sender}</h1>
+              <h1 className="text-xl font-semibold text-fg">{t("title", org)}</h1>
               <p className="text-sm text-fg-muted">
                 {described?.address
-                  ? `This stops all messages to ${described.address}.`
-                  : "This stops all messages to your address."}{" "}
-                One click, no account needed.
+                  ? t("stopAddress", { address: described.address })
+                  : t("stopYou")}{" "}
+                {t("oneClick")}
               </p>
               <Button
                 onClick={() => unsubscribe(false)}
@@ -126,7 +131,7 @@ export function UnsubscribeForm({ token }: { token: string }) {
                 className="w-full"
               >
                 {working ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null}
-                Unsubscribe me
+                {t("button")}
               </Button>
             </>
           )}

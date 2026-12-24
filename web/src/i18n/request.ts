@@ -1,7 +1,7 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getRequestConfig } from "next-intl/server";
 
-import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale } from "./config";
+import { DEFAULT_LOCALE, LOCALE_COOKIE, isLocale, negotiateLocale } from "./config";
 
 /**
  * Two ways a page gets its language.
@@ -26,7 +26,10 @@ export default getRequestConfig(async ({ requestLocale }) => {
   }
 
   const stored = (await cookies()).get(LOCALE_COOKIE)?.value;
-  const locale = isLocale(stored) ? stored : DEFAULT_LOCALE;
+  // A chosen language wins; otherwise what the browser asks for; otherwise English.
+  const locale = isLocale(stored)
+    ? stored
+    : (negotiateLocale((await headers()).get("accept-language")) ?? DEFAULT_LOCALE);
   return {
     locale,
     messages: (await import(`../../messages/${locale}.json`)).default,

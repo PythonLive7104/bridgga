@@ -44,8 +44,9 @@ adding to the `.po` by hand.
   translates stored *fixed* sentences, such as old DNS-check findings, at read
   time). A saved advisor report
   includes the language in its cache key, so switching language re-makes it.
-  Notifications, score explanations and AI-written content are stored text and
-  are *not* translated yet.
+  Notifications and score explanations are not stored as wording: they are
+  built when read, in the reader's language. AI-written content is stored text,
+  so it stays in the language it was written in.
 - **The AI rewording of the advisor writes English**, so it is skipped when the
   reader is not using English and the hand-written advice is shown instead.
 - Default stage and pipeline names are translated only while they are still

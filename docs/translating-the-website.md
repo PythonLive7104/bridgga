@@ -37,7 +37,15 @@ The French privacy policy, terms and acceptable-use text are translations for
 convenience, and each says the English version prevails. They have not been
 reviewed by a lawyer or a native speaker. Do that before relying on them.
 
+## Pages with no per-language address
+
+The booking page and the unsubscribe page (`app/(public)/`) are reached from a
+link in an email, by someone with no account. They render on demand and take
+their language from the `bridgga_locale` cookie if there is one, otherwise from
+the browser's `Accept-Language`, otherwise English. The same rule now applies to
+the whole app (`src/i18n/request.ts`), and it is the rule the API uses, so a page
+and the answers it fetches agree.
+
 ## Not translated
 
-The booking and unsubscribe pages, the "Skip to content" link in the root
-layout, and the 404 page are English.
+The 404 page is English.
