@@ -29,6 +29,8 @@
   "topbar": {
     "noOrganization": "Aucune organisation sélectionnée",
     "signOut": "Se déconnecter",
+    "menu": "Menu",
+    "closeMenu": "Fermer le menu",
     "search": "Rechercher",
     "language": "Langue"
   },

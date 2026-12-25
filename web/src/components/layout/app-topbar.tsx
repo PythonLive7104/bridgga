@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { LocaleSwitcher } from "@/components/layout/locale-switcher";
+import { MobileNav } from "@/components/layout/mobile-nav";
 import { WebsiteSwitcher } from "@/components/layout/website-switcher";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -40,8 +41,9 @@ export function AppTopbar() {
       .finally(() => window.location.assign("/auth/login"));
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border bg-bg px-4">
-      <div className="flex min-w-0 items-center gap-2">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-bg px-3 sm:gap-3 sm:px-4">
+      <MobileNav />
+      <div className="hidden min-w-0 items-center gap-2 sm:flex">
         {isLoading ? (
           <span className="h-5 w-32 animate-pulse rounded bg-bg-subtle" />
         ) : organization ? (
@@ -62,13 +64,17 @@ export function AppTopbar() {
         <button
           type="button"
           aria-label={t("search")}
-          className="grid size-9 place-items-center rounded-[var(--radius-control)] text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg"
+          className="hidden size-9 place-items-center rounded-[var(--radius-control)] text-fg-muted transition-colors hover:bg-bg-subtle hover:text-fg sm:grid"
         >
           <Search className="size-4" />
         </button>
-        <LocaleSwitcher />
+        <div className="hidden lg:block">
+          <LocaleSwitcher />
+        </div>
         <NotificationBell />
-        <ThemeToggle />
+        <div className="hidden lg:block">
+          <ThemeToggle />
+        </div>
         <button
           type="button"
           onClick={signOut}
@@ -80,7 +86,7 @@ export function AppTopbar() {
         </button>
         <div
           aria-hidden
-          className="ml-1 grid size-8 place-items-center rounded-full bg-accent-subtle text-xs font-semibold text-accent"
+          className="ml-1 hidden size-8 place-items-center rounded-full bg-accent-subtle text-xs font-semibold text-accent sm:grid"
         >
           {me?.user.email.slice(0, 1).toUpperCase() ?? "?"}
         </div>
