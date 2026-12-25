@@ -163,11 +163,11 @@ msgstr "Une affaire a besoin d'une devise. 400000 n'est pas un montant en soi."
 msgid "A deal needs an agreed amount. An estimate is not an agreement."
 msgstr "Une affaire a besoin d'un montant convenu. Une estimation n'est pas un accord."
 
-msgid "A diagnostic, not a result. Section 8.8 forbids message volume leading a screen."
-msgstr "Un indicateur de diagnostic, pas un résultat. La section 8.8 interdit que le volume de messages domine un écran."
+msgid "Useful for spotting problems. Sending more is not a result."
+msgstr "Utile pour repérer les problèmes. Envoyer plus n'est pas un résultat."
 
-msgid "A diagnostic. Section 8.8 forbids it leading a screen."
-msgstr "Un indicateur de diagnostic. La section 8.8 interdit qu'il domine un écran."
+msgid "Useful for spotting problems, not a result."
+msgstr "Utile pour repérer les problèmes, ce n'est pas un résultat."
 
 msgid "A narrower audience gives a higher share of interested replies."
 msgstr "Une audience plus ciblée donne une plus grande part de réponses intéressées."
@@ -280,8 +280,8 @@ msgstr "Au moins un composant doit avoir un poids, sinon le score n'a aucun sens
 msgid "Audit log of agent actions"
 msgstr "Journal d'audit des actions de l'agent"
 
-msgid "Bridgga does not handle website-visitor data -- no tracking snippet, no event ingestion, no visitor identifiers (owner's decision, 2026-10-10). This is permanent, not pending."
-msgstr "Bridgga ne traite pas les données des visiteurs d'un site web : pas de script de suivi, pas de collecte d'événements, pas d'identifiants de visiteurs (décision du propriétaire, 2026-10-10). C'est définitif, pas en attente."
+msgid "Bridgga does not track visitors to your website. That is permanent."
+msgstr "Bridgga ne suit pas les visiteurs de votre site web. C'est définitif."
 
 msgid "Calls to action found: %(list)s"
 msgstr "Appels à l'action trouvés : %(list)s"
@@ -649,8 +649,8 @@ msgstr "Aucun événement de livraison n'est encore arrivé pour cette campagne.
 msgid "No email, phone or form."
 msgstr "Aucun e-mail, téléphone ni formulaire."
 
-msgid "No finished meeting has been marked as held or missed. A clock cannot tell the difference (ADR 0022)."
-msgstr "Aucun rendez-vous terminé n'a été marqué comme tenu ou manqué. Une horloge ne peut pas faire la différence (ADR 0022)."
+msgid "No finished meeting has been marked as held or missed yet."
+msgstr "Aucun rendez-vous terminé n'a encore été marqué comme tenu ou manqué."
 
 msgid "No ideal customer profile has been defined, so nothing says who to look for."
 msgstr "Aucun profil de client idéal n'a été défini : rien n'indique qui chercher."
@@ -691,8 +691,8 @@ msgstr "Aucun lien vers une politique de confidentialité."
 msgid "No reply from this campaign has been classified yet."
 msgstr "Aucune réponse à cette campagne n'a encore été classée."
 
-msgid "No reply has been classified yet, so there is nothing to read a sentiment from (section 42)."
-msgstr "Aucune réponse n'a encore été classée : il n'y a donc rien dont tirer un sentiment (section 42)."
+msgid "No reply has been read yet, so there is nothing to judge."
+msgstr "Aucune réponse n'a encore été lue : il n'y a donc rien à évaluer."
 
 msgid "No revenue has been attributed to this campaign, so there is nothing to divide. That is not a return of zero."
 msgstr "Aucun revenu n'a été attribué à cette campagne : il n'y a rien à diviser. Ce n'est pas un retour de zéro."
@@ -880,11 +880,11 @@ msgstr "Titres sous forme de question : %(count)d"
 msgid "Rate limits on replies"
 msgstr "Limites de débit des réponses"
 
-msgid "Read by the section 42 classifier: an interpretation."
-msgstr "Lu par le classificateur de la section 42 : une interprétation."
+msgid "Judged by AI."
+msgstr "Évalué par l'IA."
 
-msgid "Read from each reply by the section 42 classifier, so it is an interpretation rather than a count of something that happened."
-msgstr "Déduit de chaque réponse par le classificateur de la section 42 : c'est une interprétation, pas le décompte d'un fait."
+msgid "Read from each reply by AI, so it is a judgement and not an exact count."
+msgstr "Déduit de chaque réponse par l'IA : c'est une appréciation et non un décompte exact."
 
 msgid "Read the 'not interested' and 'wrong person' replies. They say who you are reaching that you should not be. Tighten the ideal customer profile (job title, company size or industry) to exclude them."
 msgstr "Lisez les réponses « pas intéressé » et « mauvaise personne ». Elles disent qui vous touchez et ne devriez pas toucher. Resserrez le profil de client idéal (fonction, taille d'entreprise ou secteur) pour les exclure."
@@ -1018,8 +1018,8 @@ msgstr "Quelqu'un qui vaut la peine d'être approché. Rien ne s'est encore pass
 msgid "Spend stops within one call of the cap. A model can return more than it was estimated to, so the last call may carry the total slightly past."
 msgstr "Les dépenses s'arrêtent à un appel près du plafond. Un modèle peut renvoyer plus que prévu : le dernier appel peut donc faire dépasser légèrement le total."
 
-msgid "Stage names belong to you, and nothing in this product matches a stage by name (ADR 0021). The pipeline is reported stage by stage instead."
-msgstr "Les noms d'étapes vous appartiennent, et rien dans ce produit ne reconnaît une étape par son nom (ADR 0021). Le pipeline est donc présenté étape par étape."
+msgid "You name your own stages, so proposals are not counted separately. See the pipeline stage by stage."
+msgstr "Vous nommez vous-même vos étapes : les propositions ne sont donc pas comptées à part. Consultez le pipeline étape par étape."
 
 msgid "Start with the companies that show a current buying signal, and hold the rest back until you have seen how the signalled ones respond."
 msgstr "Commencez par les entreprises qui montrent un signal d'achat actuel, et gardez les autres en réserve jusqu'à voir comment réagissent celles qui en ont un."

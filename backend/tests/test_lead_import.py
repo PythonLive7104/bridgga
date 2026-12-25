@@ -162,6 +162,7 @@ def test_an_unsupported_extension_is_refused() -> None:
     ("header", "field"),
     [
         ("Company Name", "company"),
+        ("Firm", "company"),
         ("company_name", "company"),
         ("ORGANISATION", "company"),
         ("Work Email", "email"),
@@ -569,3 +570,14 @@ def test_one_tenant_never_sees_another_import(
 
     assert response.status_code == 200
     assert response.data["results"] == []
+
+
+def test_imported_prospects_are_scored(
+    organization: Any, make_job: Callable[..., ImportJob]
+) -> None:
+    """Unscored leads showed as 0/100, beside an explanation saying otherwise."""
+    run_import(job=make_job())
+
+    leads = Lead.all_objects.filter(organization=organization)
+    assert leads and all(lead.scored_at for lead in leads)
+    assert all(lead.score > 0 for lead in leads)

@@ -84,8 +84,8 @@ def test_a_metric_note_is_translated() -> None:
         english = str(NO_VISITOR_DATA)
     with translation.override("fr"):
         french = str(NO_VISITOR_DATA)
-    assert english.startswith("Bridgga does not handle")
-    assert french.startswith("Bridgga ne traite pas")
+    assert english.startswith("Bridgga does not track")
+    assert french.startswith("Bridgga ne suit pas")
 
 
 def test_a_plural_note_agrees_with_its_number() -> None:

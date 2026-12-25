@@ -26,6 +26,7 @@ from apps.common.tenancy import tenant_context
 from apps.companies import services as company_services
 from apps.companies.models import normalise_domain
 from apps.contacts import services as contact_services
+from apps.leads import scoring
 from apps.leads import services as lead_services
 from apps.leads.import_models import ImportJob, ImportStatus
 from apps.leads.importing import ImportFileError, open_file
@@ -236,6 +237,15 @@ def run_import(*, job: ImportJob) -> ImportJob:
     except Exception as exc:
         logger.exception("import_failed", job_id=str(job.public_id))
         return _fail(job, f"The file could not be processed: {exc}")
+
+    # Before the job reads as finished, so the list is never shown unscored.
+    try:
+        with tenant_context(organization=job.organization):
+            scoring.score_organization_leads(
+                organization=job.organization, limit=settings.IMPORT_MAX_ROWS
+            )
+    except Exception:  # the rows are in; a scoring fault must not undo that
+        logger.exception("import_scoring_failed", job_id=str(job.public_id))
 
     with tenant_context(organization=job.organization):
         job.status = ImportStatus.PARTIAL if job.rows_failed else ImportStatus.COMPLETED

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
+from urllib.parse import unquote
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -180,3 +182,45 @@ def test_logging_in_twice_answers_409_with_no_error_body(api_client: Any, settin
 
     assert again.status_code == 409
     assert "errors" not in again.json()
+
+
+# --------------------------------------------------------------------------- #
+# Opening the confirmation link
+# --------------------------------------------------------------------------- #
+
+
+def _sign_up_and_read_key(client: Any, settings: Any, mailoutbox: list) -> str:
+    settings.ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+    settings.ACCOUNT_RATE_LIMITS = False
+    client.post(
+        SIGNUP_URL,
+        {"email": "link@example.test", "password": "a-long-enough-passphrase"},
+        format="json",
+    )
+    link = re.search(r"verify-email/(\S+)", mailoutbox[-1].body)
+    assert link
+    return unquote(link.group(1))
+
+
+def test_the_link_signs_in_the_browser_that_signed_up(
+    api_client: Any, settings: Any, mailoutbox: list
+) -> None:
+    key = _sign_up_and_read_key(api_client, settings, mailoutbox)
+
+    response = api_client.post("/auth/browser/v1/auth/email/verify", {"key": key}, format="json")
+
+    assert response.status_code == 200
+    assert response.json()["meta"]["is_authenticated"] is True
+
+
+def test_the_link_elsewhere_confirms_without_signing_in(
+    api_client: Any, settings: Any, mailoutbox: list
+) -> None:
+    key = _sign_up_and_read_key(api_client, settings, mailoutbox)
+    elsewhere = type(api_client)()
+
+    response = elsewhere.post("/auth/browser/v1/auth/email/verify", {"key": key}, format="json")
+
+    # The web page reads a 401 as "confirmed, now sign in".
+    assert response.status_code == 401
+    assert User.objects.get(email="link@example.test").emailaddress_set.get().verified

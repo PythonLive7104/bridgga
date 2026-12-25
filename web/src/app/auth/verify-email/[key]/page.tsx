@@ -23,7 +23,7 @@ import { AuthError, primeCsrf, resendVerification, verifyEmail } from "@/lib/api
  * implementation.
  */
 
-type State = "working" | "done" | "failed";
+type State = "working" | "done" | "signIn" | "failed";
 
 export default function VerifyEmailPage() {
   const t = useTranslations("verifyEmail");
@@ -54,6 +54,12 @@ export default function VerifyEmailPage() {
         setTimeout(() => router.replace("/onboarding"), 1200);
       } catch (caught) {
         if (cancelled) return;
+        // 401 without errors: the address is confirmed, but this browser is
+        // not the one that signed up, so there is nobody to sign in.
+        if (caught instanceof AuthError && caught.status === 401) {
+          setState("signIn");
+          return;
+        }
         setState("failed");
         setMessage(caught instanceof AuthError ? caught.message : t("unusable"));
       }
@@ -72,6 +78,20 @@ export default function VerifyEmailPage() {
         <h1 className="text-xl font-semibold tracking-tight text-fg">
           {t("confirming")}
         </h1>
+      </div>
+    );
+  }
+
+  if (state === "signIn") {
+    return (
+      <div className="space-y-3 text-center">
+        <div className="mx-auto grid size-11 place-items-center rounded-full bg-positive/15">
+          <CheckCircle2 aria-hidden className="size-5 text-positive" />
+        </div>
+        <h1 className="text-xl font-semibold tracking-tight text-fg">{t("confirmed")}</h1>
+        <Link href="/auth/login" className="font-medium text-accent hover:underline">
+          {t("signInNow")}
+        </Link>
       </div>
     );
   }

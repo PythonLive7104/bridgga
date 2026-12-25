@@ -54,6 +54,10 @@ export function useMarkRead() {
   });
 }
 
+// One shared empty list: a new one on every render restarts the screen's effect
+// again and again while the preferences load.
+const NONE: NotificationPreference[] = [];
+
 export function useNotificationPreferences() {
   const result = useQuery({
     queryKey: PREFS_KEY,
@@ -62,7 +66,7 @@ export function useNotificationPreferences() {
         "/api/v1/notifications/preferences",
       ),
   });
-  return { ...result, preferences: result.data?.preferences ?? [] };
+  return { ...result, preferences: result.data?.preferences ?? NONE };
 }
 
 export function useSavePreferences() {

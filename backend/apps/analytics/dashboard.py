@@ -280,7 +280,7 @@ def for_campaign(*, organization: Any, campaign: Any) -> CampaignAnalytics:
                 "Messages sent",
                 value=attempted.count(),
                 state=metrics_module.CAVEATED,
-                note=_("A diagnostic. Section 8.8 forbids it leading a screen."),
+                note=_("Useful for spotting problems, not a result."),
             ),
             _tile(
                 "delivered",
@@ -303,7 +303,7 @@ def for_campaign(*, organization: Any, campaign: Any) -> CampaignAnalytics:
                     "Positive replies",
                     value=classified.filter(category__in=["interested", "meeting_request"]).count(),
                     state=metrics_module.CAVEATED,
-                    note=_("Read by the section 42 classifier: an interpretation."),
+                    note=_("Judged by AI."),
                 )
             )
         else:

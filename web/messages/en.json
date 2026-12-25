@@ -28,6 +28,7 @@
   },
   "topbar": {
     "noOrganization": "No organization selected",
+    "signOut": "Sign out",
     "search": "Search",
     "language": "Language"
   },
@@ -237,7 +238,7 @@
       "confirmBody": "We sent a confirmation link to <b>{email}</b>. Open it to finish setting up your account.",
       "confirmSpam": "Check spam if it has not arrived in a minute or two.",
       "title": "Create your account",
-      "subtitle": "Start with your website. There is no list to upload.",
+      "subtitle": "Start with your website, then add the companies you want to reach.",
       "firstName": "First name",
       "lastName": "Last name",
       "email": "Work email",
@@ -1371,7 +1372,7 @@
       "eyebrow": "Built for African B2B",
       "headline": "Turn your website into a customer acquisition engine.",
       "body1": "Give us your website. We read what you sell, who you sell it to and how you make money, then draft the profile of the companies most likely to need it — and you correct anything we got wrong.",
-      "body2": "From there we search your markets for companies that match, watch for the events that mean they need you now, and tell you why each one is worth a conversation today. Every claim arrives with the page it came from and the date we read it."
+      "body2": "From there you bring your list of companies, and we score each one against that profile, draft the message for you to approve, and track it through to revenue. On paid plans we also search the web for people showing a need, with the page it came from."
     },
     "signin": {
       "eyebrow": "Welcome back",
@@ -1407,6 +1408,7 @@
     "confirming": "Confirming your email",
     "confirmed": "Email confirmed",
     "taking": "Taking you to your workspace.",
+    "signInNow": "Sign in to continue",
     "failedTitle": "That link did not work",
     "sent": "Sent. Check your inbox.",
     "emailAria": "Email address",

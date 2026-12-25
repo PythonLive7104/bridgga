@@ -77,9 +77,7 @@ FINANCIAL = "financial"
 #: than paraphrased, because somebody will ask again and the answer is not
 #: "not yet".
 NO_VISITOR_DATA = gettext_lazy(
-    "Bridgga does not handle website-visitor data -- no tracking snippet, no "
-    "event ingestion, no visitor identifiers (owner's decision, 2026-10-10). "
-    "This is permanent, not pending."
+    "Bridgga does not track visitors to your website. That is permanent."
 )
 
 
@@ -239,10 +237,7 @@ def collect(
                 # Section 8.8: a diagnostic, and it says so in its own data so
                 # a screen cannot promote it by accident.
                 state=CAVEATED,
-                note=_(
-                    "A diagnostic, not a result. Section 8.8 forbids message "
-                    "volume leading a screen."
-                ),
+                note=_("Useful for spotting problems. Sending more is not a result."),
             )
         )
         replies = _window(InboundMessage.objects.filter(is_human=True), "received_at", since, until)
@@ -258,9 +253,7 @@ def collect(
                     value=classified.filter(category__in=["interested", "meeting_request"]).count(),
                     state=CAVEATED,
                     note=_(
-                        "Read from each reply by the section 42 classifier, so it "
-                        "is an interpretation rather than a count of something "
-                        "that happened."
+                        "Read from each reply by AI, so it is a judgement and not an exact count."
                     )
                     + " "
                     + ngettext(
@@ -278,10 +271,7 @@ def collect(
                     label="Positive replies",
                     group=ENGAGEMENT,
                     state=UNAVAILABLE,
-                    note=_(
-                        "No reply has been classified yet, so there is nothing to "
-                        "read a sentiment from (section 42)."
-                    ),
+                    note=_("No reply has been read yet, so there is nothing to judge."),
                 )
             )
 
@@ -313,10 +303,7 @@ def collect(
                     label="Show rate",
                     group=SALES,
                     state=UNAVAILABLE,
-                    note=_(
-                        "No finished meeting has been marked as held or missed. "
-                        "A clock cannot tell the difference (ADR 0022)."
-                    ),
+                    note=_("No finished meeting has been marked as held or missed yet."),
                 )
             )
 
@@ -344,9 +331,8 @@ def collect(
                 group=SALES,
                 state=UNAVAILABLE,
                 note=_(
-                    "Stage names belong to you, and nothing in this product "
-                    "matches a stage by name (ADR 0021). The pipeline is "
-                    "reported stage by stage instead."
+                    "You name your own stages, so proposals are not counted separately. "
+                    "See the pipeline stage by stage."
                 ),
             )
         )

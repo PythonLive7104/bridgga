@@ -230,8 +230,7 @@ def test_visitors_is_permanently_unavailable_and_says_so(organization: Any) -> N
 
     assert visitors.state == metrics.UNAVAILABLE
     assert visitors.value is None
-    assert "permanent, not pending" in visitors.note
-    assert "2026-10-10" in visitors.note
+    assert "does not track visitors" in visitors.note
 
 
 def test_ltv_is_refused_and_the_floor_is_offered_under_its_own_name(
@@ -265,7 +264,7 @@ def test_proposals_is_refused_because_stage_names_belong_to_the_customer(organiz
     by_stage = metrics.pipeline_by_stage(organization=organization)
 
     assert proposals.state == metrics.UNAVAILABLE
-    assert "ADR 0021" in proposals.note
+    assert "You name your own stages" in proposals.note
     # What it gives instead: every stage, named by the customer.
     assert [row["stage"] for row in by_stage][:3] == ["New", "Contacted", "Engaged"]
 
@@ -324,7 +323,7 @@ def test_show_rate_is_unavailable_until_somebody_answers(organization: Any) -> N
     show_rate = metrics.collect(organization=organization).by_key()["show_rate"]
 
     assert show_rate.state == metrics.UNAVAILABLE
-    assert "clock" in show_rate.note
+    assert "held or missed" in show_rate.note
 
 
 def test_positive_replies_is_unavailable_until_something_is_classified(
@@ -336,7 +335,7 @@ def test_positive_replies_is_unavailable_until_something_is_classified(
     positive = metrics.collect(organization=organization).by_key()["positive_replies"]
 
     assert positive.state == metrics.UNAVAILABLE
-    assert "classified" in positive.note
+    assert "No reply has been read" in positive.note
 
 
 def test_positive_replies_is_marked_as_an_interpretation_once_it_exists(
@@ -368,7 +367,7 @@ def test_positive_replies_is_marked_as_an_interpretation_once_it_exists(
 
     assert positive.state == metrics.CAVEATED
     assert positive.value == 1
-    assert "interpretation" in positive.note
+    assert "judgement" in positive.note
 
 
 def test_messages_sent_is_marked_as_a_diagnostic_in_its_own_data(organization: Any) -> None:
@@ -376,7 +375,7 @@ def test_messages_sent_is_marked_as_a_diagnostic_in_its_own_data(organization: A
     messages = metrics.collect(organization=organization).by_key()["messages"]
 
     assert messages.state == metrics.CAVEATED
-    assert "8.8" in messages.note
+    assert "not a result" in messages.note
 
 
 def test_the_unavailable_block_is_listed_separately(organization: Any) -> None:

@@ -28,6 +28,7 @@
   },
   "topbar": {
     "noOrganization": "Aucune organisation sélectionnée",
+    "signOut": "Se déconnecter",
     "search": "Rechercher",
     "language": "Langue"
   },
@@ -237,7 +238,7 @@
       "confirmBody": "Nous avons envoyé un lien de confirmation à <b>{email}</b>. Ouvrez-le pour terminer la création de votre compte.",
       "confirmSpam": "Vérifiez vos courriers indésirables s’il n’est pas arrivé dans une minute ou deux.",
       "title": "Créez votre compte",
-      "subtitle": "Commencez par votre site web. Aucune liste à importer.",
+      "subtitle": "Commencez par votre site web, puis ajoutez les entreprises à contacter.",
       "firstName": "Prénom",
       "lastName": "Nom",
       "email": "E-mail professionnel",
@@ -1371,7 +1372,7 @@
       "eyebrow": "Conçu pour le B2B africain",
       "headline": "Transformez votre site web en machine à acquérir des clients.",
       "body1": "Donnez-nous votre site web. Nous lisons ce que vous vendez, à qui vous le vendez et comment vous gagnez de l'argent, puis nous rédigeons le profil des entreprises les plus susceptibles d'en avoir besoin, et vous corrigez ce que nous avons mal compris.",
-      "body2": "Ensuite, nous cherchons dans vos marchés les entreprises qui correspondent, nous surveillons les événements qui montrent qu'elles ont besoin de vous maintenant, et nous vous disons pourquoi chacune mérite une conversation aujourd'hui. Chaque affirmation arrive avec la page d'où elle vient et la date à laquelle nous l'avons lue."
+      "body2": "Ensuite, vous apportez votre liste d'entreprises : nous notons chacune par rapport à ce profil, rédigeons le message que vous validez et suivons le résultat jusqu'au chiffre d'affaires. Avec les offres payantes, nous cherchons aussi sur le web des personnes qui expriment un besoin, avec la page d'où cela vient."
     },
     "signin": {
       "eyebrow": "Bon retour",
@@ -1407,6 +1408,7 @@
     "confirming": "Confirmation de votre e-mail",
     "confirmed": "E-mail confirmé",
     "taking": "Redirection vers votre espace de travail.",
+    "signInNow": "Connectez-vous pour continuer",
     "failedTitle": "Ce lien n'a pas fonctionné",
     "sent": "Envoyé. Vérifiez votre boîte de réception.",
     "emailAria": "Adresse e-mail",
