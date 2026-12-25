@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Mail, Pause, Send, Square } from "lucide-react";
+import { AlertTriangle, Mail, Pause, Plus, Send, Square } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";
@@ -10,6 +10,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import type { Campaign, CampaignStatus } from "@/lib/api/types";
 import { useCampaigns } from "@/lib/hooks/use-campaigns";
+import { useSession } from "@/lib/hooks/use-session";
 import { cn } from "@/lib/utils";
 
 /**
@@ -97,12 +98,24 @@ function CampaignRow({ campaign }: { campaign: Campaign }) {
 export default function CampaignsPage() {
   const t = useTranslations("campaigns");
   const { campaigns, isLoading, isError } = useCampaigns();
+  const { can } = useSession();
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
-        <p className="mt-1 text-sm text-fg-subtle">{t("subtitle")}</p>
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-fg">{t("title")}</h1>
+          <p className="mt-1 text-sm text-fg-subtle">{t("subtitle")}</p>
+        </div>
+        {can("campaign.manage") ? (
+          <Link
+            href="/campaigns/new"
+            className="inline-flex h-10 items-center gap-2 rounded-[var(--radius-control)] bg-accent px-4 text-sm font-medium text-accent-fg hover:bg-accent-hover"
+          >
+            <Plus className="size-4" aria-hidden />
+            {t("new")}
+          </Link>
+        ) : null}
       </header>
 
       {isLoading ? (

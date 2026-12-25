@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useParams } from "next/navigation";
 import * as React from "react";
 
+import { CampaignMessages } from "@/components/layout/campaign-messages";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -311,6 +312,8 @@ export default function CampaignDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      <CampaignMessages campaign={record} />
 
       <Card className="mt-4">
         <CardHeader>
